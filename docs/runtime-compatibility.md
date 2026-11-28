@@ -1,15 +1,17 @@
 # Runtime compatibility
 
 `@worlds/sdk` is developed and tested with Bun (1.4.5) and published to JSR
-through the `jsr` npm package. Deno, Node.js/npm, pnpm, Yarn and Bun consume
-the same release through JSR's npm compatibility layer
-(`npx jsr add @worlds/sdk`, `bunx jsr add @worlds/sdk`,
-`yarn dlx jsr add @worlds/sdk`, `deno add jsr:@worlds/sdk`). `src/` uses no
+through the `jsr` npm package. Development does not use Deno, but the published
+package must run on it. Deno imports the release from JSR
+(`deno add jsr:@worlds/sdk`); Node.js/npm, pnpm, Yarn and Bun consume the same
+release through JSR's npm compatibility layer (`npx jsr add @worlds/sdk`,
+`bunx jsr add @worlds/sdk`, `yarn dlx jsr add @worlds/sdk`). `src/` uses no
 Deno-only APIs.
 
 Measured 2026-11-18 against `@worlds/sdk` 0.9.0 on Node 24.11, npm 11.6, Bun
-1.3.14; Yarn 4.9.2 measured 2026-11-20 against 0.9.1. Re-run after each publish
-with `node scripts/consumer-smoke.mjs <node|bun|yarn>`, which the
+1.3.14; Yarn 4.9.2 measured 2026-11-20 against 0.9.1; Deno 2.9.8 measured
+2026-11-28 against 0.11.0. Re-run after each publish with
+`node scripts/consumer-smoke.mjs <node|bun|yarn|deno>`, which the
 `Consumer smoke` workflow also runs after each `Publish`; it installs the
 published package into a throwaway project and runs import, search and SPARQL.
 
@@ -17,7 +19,7 @@ published package into a throwaway project and runs import, search and SPARQL.
 
 | Toolchain          | Install                        | Core + `/rdfjs` (import, search, SPARQL) | Every subpath imports | TypeScript types   |
 | ------------------ | ------------------------------ | ---------------------------------------- | --------------------- | ------------------ |
-| Deno               | `deno add jsr:@worlds/sdk`     | Not run in CI since the Bun cutover      | Not tested            | Not tested         |
+| Deno               | `deno add jsr:@worlds/sdk`     | Yes                                      | 12 of 12              | Yes                |
 | Node.js + npm      | `npx jsr add @worlds/sdk`      | Yes                                      | 11 of 12, see below   | Fails, see below   |
 | Bun                | `bunx jsr add @worlds/sdk`     | Yes (repo CI)                            | 12 of 12              | Yes (`bun run ci`) |
 | pnpm 12            | `pnpm dlx jsr add @worlds/sdk` | Yes                                      | 12 of 12              | Not tested         |
@@ -34,8 +36,10 @@ check needs a `wrangler` project and a deploy target that nothing here uses yet.
 Open an issue with the use case to change that.
 
 "Every subpath" means a bare `import("@worlds/sdk/<subpath>")` for each key in
-`jsr.json` `exports`. The Deno KV backend named in older docs is not an export
-of `@worlds/sdk` 0.9.0.
+`jsr.json` `exports`. The Deno figure comes from a one-time sweep
+([workspace#73](https://github.com/wazootech/workspace/issues/73)); the consumer
+smoke imports only the core and `/rdfjs`. The Deno KV backend named in older docs
+is not an export of `@worlds/sdk` 0.9.0.
 
 ## Known limitations
 

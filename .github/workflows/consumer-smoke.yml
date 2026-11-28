@@ -1,8 +1,9 @@
 name: Consumer smoke
 
-# Installs the published @worlds/sdk from JSR's npm layer and runs the
-# hello-world flow on Node.js, Bun and Yarn. It tests what is on JSR, not this
-# checkout, so it runs after Publish rather than on pull requests.
+# Installs the published @worlds/sdk and runs the hello-world flow on Deno (from
+# JSR) and on Node.js, Bun and Yarn (from JSR's npm layer). It tests what is on
+# JSR, not this checkout, so it runs after Publish rather than on pull requests.
+# Development does not use Deno; consumers still do.
 on:
   workflow_run:
     workflows: [Publish]
@@ -20,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runtime: [node, bun, yarn]
+        runtime: [node, bun, yarn, deno]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -32,5 +33,10 @@ jobs:
       - name: Enable Corepack
         if: matrix.runtime == 'yarn'
         run: corepack enable
+      - name: Install Deno
+        if: matrix.runtime == 'deno'
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.8
       - name: Run consumer smoke
         run: node scripts/consumer-smoke.mjs ${{ matrix.runtime }}

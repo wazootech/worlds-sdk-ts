@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.2 (2026-12-02)
 
 ### Added
 
@@ -10,6 +10,17 @@
   `WazooSparqlEngine` still satisfies the interface and ignores the field. The
   in-memory SDK does not record provenance for SPARQL updates.
 - `ProvenanceQueryRequest` accepts `limit`, the most quads to return.
+
+### Changed
+
+- `@worlds/sdk/wazoo` uses `@worlds/client` 0.8. Search result ids are the API's
+  stable ids instead of `subject#predicate`, so stored ids from earlier versions
+  will not match. `reindex` returns the API's real counts instead of zeros.
+
+### Fixed
+
+- `@worlds/sdk/wazoo` search honors `topK` (up to the API's maximum of 100) and
+  the `include` and `exclude` filters. It ignored all three.
 
 ## 0.11.0 (2026-11-22)
 

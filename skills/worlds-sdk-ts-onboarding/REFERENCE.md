@@ -1,6 +1,6 @@
 # Codebase reference and introduction
 
-This document provides a high-level walkthrough of the `@worlds/sdk`
+This document provides a high-level walkthrough of the `@wazootech/worlds-sdk`
 architecture, listing the key entry points, testing procedures, and the
 front-to-back integration plan.
 
@@ -34,7 +34,7 @@ the workspace root:
 
 | File                           | Purpose                                                           |
 | ------------------------------ | ----------------------------------------------------------------- |
-| `jsr.json` / `package.json`    | Package metadata and export map / scripts and dependencies        |
+| `package.json`                 | Package metadata, export map, scripts and dependencies            |
 | `README.md`                    | Project overview, quickstart, adapter ecosystem                   |
 | `AGENTS.md`                    | Coding conventions, glossary, import rules, agent prompt contract |
 | `examples/hello-world/main.ts` | Minimal in-memory client demonstration                            |
@@ -74,27 +74,27 @@ projects and peripherals on top of the worlds ecosystem.
   developer tools, or full-stack interfaces on top of the worlds knowledge
   engine.
 
-### Node.js and Bun package installation
+### Package installation
 
-Instead of using complex local linking tools like `yalc` or `npm link`, you can
-pull JSR packages directly into Node.js, Bun, or Yarn environments:
+Instead of using complex local linking tools like `yalc` or `npm link`, install
+the package from npm:
 
 ```bash
 # Node.js projects
-npx jsr add @worlds/sdk
+npm install @wazootech/worlds-sdk
 
 # Bun projects
-bunx jsr add @worlds/sdk
+bun add @wazootech/worlds-sdk
 
 # Yarn projects
-yarn dlx jsr add @worlds/sdk
+yarn add @wazootech/worlds-sdk
 
 # Pnpm projects
-pnpm dlx jsr add @worlds/sdk
-```
+pnpm add @wazootech/worlds-sdk
 
-This automates compiler bindings and resolves dependencies cleanly for modern
-frontend runtimes.
+# Deno projects
+deno add npm:@wazootech/worlds-sdk
+```
 
 ### API interactions for user interface development
 

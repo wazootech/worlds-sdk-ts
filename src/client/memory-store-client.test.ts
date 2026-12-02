@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { DataFactory } from "@wazoo/sparql-engine/data-model";
-import { MemoryStore, WazooSparqlEngine } from "@wazoo/sparql-engine";
+import { DataFactory } from "@wazootech/sparql-engine/data-model";
+import { MemoryStore, WazooSparqlEngine } from "@wazootech/sparql-engine";
 import { WorldsSdk } from "./client.ts";
 import type { SparqlBinding, SparqlResponse } from "./sparql-engine/mod.ts";
 import { RdfjsQuadStore, RdfjsSearchIndex } from "../rdfjs/mod.ts";

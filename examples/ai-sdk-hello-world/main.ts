@@ -1,7 +1,7 @@
-import { WorldsSdk } from "@worlds/sdk";
-import { RdfjsQuadStore, RdfjsSearchIndex } from "@worlds/sdk/rdfjs";
-import { WazooSparqlEngine } from "@wazoo/sparql-engine";
-import { MemoryStore } from "@wazoo/sparql-engine";
+import { WorldsSdk } from "@wazootech/worlds-sdk";
+import { RdfjsQuadStore, RdfjsSearchIndex } from "@wazootech/worlds-sdk/rdfjs";
+import { WazooSparqlEngine } from "@wazootech/sparql-engine";
+import { MemoryStore } from "@wazootech/sparql-engine";
 import { GRAPH_GROUNDED_AGENT_SYSTEM_PROMPT } from "./agent-prompts.ts";
 import { createTools } from "./tools.ts";
 import { generateText, stepCountIs } from "ai";

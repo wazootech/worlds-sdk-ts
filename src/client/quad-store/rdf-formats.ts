@@ -5,7 +5,7 @@ import {
   parseTurtleQuads,
   serializeTurtle,
   type TurtleFormat,
-} from "@wazoo/sparql-engine";
+} from "@wazootech/sparql-engine";
 import type {
   ExportRequest,
   ExportResponse,

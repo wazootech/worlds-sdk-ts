@@ -1,6 +1,6 @@
 # Worlds client onboarding
 
-Welcome to the onboarding flow for `@worlds/sdk`. This skill is designed to
+Welcome to the onboarding flow for `@wazootech/worlds-sdk`. This skill is designed to
 guide you through setting up your environment, running examples, executing
 tests, and understanding the core architecture.
 

@@ -1,41 +1,132 @@
 name: Publish
+
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One release at a time, so two merges close together can't publish out of order.
+concurrency:
+  group: publish
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      # npm signs in with this job's identity (trusted publishing). No token.
       id-token: write
+    outputs:
+      name: ${{ steps.pack.outputs.name }}
+      version: ${{ steps.pack.outputs.version }}
+      released: ${{ steps.publish.outputs.released }}
+    defaults:
+      run:
+        # Unlike the default shell, this one also stops on a failure in a pipe.
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: "1.x"
-      - name: Install dependencies
-        run: bun install --frozen-lockfile --ignore-scripts
-      - name: Run CI checks
-        run: bun run ci
-      # jsr (pinned in devDependencies) bundles its own Deno-based publisher and
-      # downloads it on first use, so this runner needs no Deno install.
-      - name: Publish dry run (smoke)
-        run: bun run publish:dry
-      # A push to main that does not bump jsr.json's version is routine (docs,
-      # CI, refactors): skip the publish green with a notice instead of failing
-      # main. A bumped version publishes. See wazootech/workspace#138.
-      - name: Check whether this version is already on JSR
+      # Trusted publishing needs npm 11.5.1 or newer; Node.js 24.11.1 ships 11.6.2.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.11.1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run ci
+      - run: bun run build
+      # Pack once, so the file that is checked is the file that is published. Each
+      # command gets its own line, because a failure inside `echo "$(…)"` is lost.
+      - name: Pack
+        id: pack
+        run: |
+          tarball=$(npm pack --silent --ignore-scripts)
+          test -f "$tarball"
+          name=$(node -p 'require("./package.json").name')
+          version=$(node -p 'require("./package.json").version')
+          {
+            echo "tarball=./$tarball"
+            echo "name=$name"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+      - name: Check the package on Node.js, Bun and Deno
+        run: bun run check:package "$TARBALL"
+        env:
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+      # A push to main that does not bump package.json's version is routine
+      # (docs, CI, refactors): skip the publish green with a notice instead of
+      # failing main. Ask the registry rather than trusting the tree, and stop on
+      # any answer other than yes or no.
+      - name: Check whether this version is already on npm
         id: guard
         run: |
-          V=$(grep -m1 '"version"' jsr.json | sed 's/.*"\([^"]*\)".*/\1/')
-          if curl -sf "https://jsr.io/@worlds/sdk/meta.json" | grep -q "\"$V\""; then
-            echo "::notice::Version $V of @worlds/sdk is already on JSR; nothing to publish. Bump the version in jsr.json to release."
-            echo "published=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "published=false" >> "$GITHUB_OUTPUT"
-          fi
+          status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$NAME/$VERSION")
+          case "$status" in
+            200)
+              echo "::notice::$NAME@$VERSION is already on npm; nothing to publish. Bump the version in package.json to release."
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              ;;
+            404)
+              echo "published=false" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::npm answered $status for $NAME@$VERSION, so it is unclear whether it is published."
+              exit 1
+              ;;
+          esac
+        env:
+          NAME: ${{ steps.pack.outputs.name }}
+          VERSION: ${{ steps.pack.outputs.version }}
+      # A prerelease (0.12.0-rc.0) goes to the `next` tag, so a plain install never
+      # gets it. A stable version names no tag: npm then uses `latest`, and refuses
+      # if that would move it to an older version.
       - name: Publish package
+        id: publish
         if: steps.guard.outputs.published == 'false'
-        run: bunx jsr publish
+        run: |
+          case "$VERSION" in
+            *-*) npm publish "$TARBALL" --access public --tag next ;;
+            *) npm publish "$TARBALL" --access public ;;
+          esac
+          echo "released=true" >> "$GITHUB_OUTPUT"
+        env:
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+          VERSION: ${{ steps.pack.outputs.version }}
+
+  # A separate job, so "Re-run failed jobs" repeats this check. In the job above,
+  # a re-run would find the version on npm and skip to green.
+  check-published:
+    needs: publish
+    if: needs.publish.outputs.released == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.x"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.11.1
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+      - run: bun install --frozen-lockfile --ignore-scripts
+      # A new version can take a few minutes to reach every registry cache.
+      - name: Install the published version from npm and use it
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            if bun run check:package "$NAME@$VERSION"; then exit 0; fi
+            echo "Attempt $attempt failed; trying again in 30 seconds."
+            sleep 30
+          done
+          echo "::error::$NAME@$VERSION was published, but it does not install and run from npm."
+          exit 1
+        env:
+          NAME: ${{ needs.publish.outputs.name }}
+          VERSION: ${{ needs.publish.outputs.version }}

@@ -21,7 +21,7 @@ test("RemoteSearchIndex.search delegates to searchWorld", async () => {
   });
 
   const searchIndex = new RemoteSearchIndex(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
@@ -59,7 +59,7 @@ test("RemoteSearchIndex.reindex delegates to reindexWorld", async () => {
   });
 
   const searchIndex = new RemoteSearchIndex(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
@@ -77,7 +77,7 @@ test("RemoteSearchIndex.search throws on API error", async () => {
   });
 
   const searchIndex = new RemoteSearchIndex(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 

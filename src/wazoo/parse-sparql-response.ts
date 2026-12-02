@@ -36,7 +36,7 @@ export function parseSparqlResponse(data: unknown): SparqlResponse {
             (b) =>
               parseBindings(b) as Record<
                 string,
-                import("@wazoo/sparql-engine").SparqlValue
+                import("@wazootech/sparql-engine").SparqlValue
               >,
           ),
         },
@@ -70,8 +70,9 @@ export function parseSparqlResponse(data: unknown): SparqlResponse {
 
 function parseBindings(
   raw: Record<string, unknown>,
-): Record<string, import("@wazoo/sparql-engine").SparqlValue> {
-  const result: Record<string, import("@wazoo/sparql-engine").SparqlValue> = {};
+): Record<string, import("@wazootech/sparql-engine").SparqlValue> {
+  const result: Record<string, import("@wazootech/sparql-engine").SparqlValue> =
+    {};
   for (const [key, val] of Object.entries(raw)) {
     result[key] = sparqlValueFromApi(val as Record<string, unknown>);
   }
@@ -80,7 +81,7 @@ function parseBindings(
 
 function sparqlValueFromApi(
   val: Record<string, unknown>,
-): import("@wazoo/sparql-engine").SparqlValue {
+): import("@wazootech/sparql-engine").SparqlValue {
   const type = val.type as string;
   const value = val.value as string;
 

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { DataFactory, Store } from "n3";
 import type * as rdfjs from "@rdfjs/types";
-import { parseTurtleQuads, serializeTurtle } from "@wazoo/sparql-engine";
+import { parseTurtleQuads, serializeTurtle } from "@wazootech/sparql-engine";
 import {
   collectQuadsFromStream,
   exportQuadsResponse,

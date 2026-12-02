@@ -29,7 +29,7 @@ export interface ChunkAndEmbedOptions {
   /**
    * ftsValueOf derives the keyword-index text (and the text that is embedded)
    * from a chunk. Defaults to the chunk's own text, which is what the SQL
-   * backends store; `@worlds/indexeddb` lowercases it.
+   * backends store; `@wazootech/worlds-indexeddb` lowercases it.
    */
   ftsValueOf?: (chunk: ChunkRowPayload) => string;
 
@@ -49,7 +49,7 @@ export interface ChunkAndEmbedResult {
  * a splitter and an external service, so doing them first means a failure
  * writes nothing. An embedding failure always rejects, so the caller can retry;
  * there is no keyword-only fallback. The embedding call receives the de-duplicated chunk texts, as
- * in `@worlds/libsql`, the reference backend.
+ * in `@wazootech/worlds-libsql`, the reference backend.
  */
 export async function chunkAndEmbedQuads(
   quads: rdfjs.Quad[],

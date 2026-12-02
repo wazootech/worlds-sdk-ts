@@ -1,6 +1,10 @@
 import type * as rdfjs from "@rdfjs/types";
-import { type Client, exportWorld, importWorld } from "@worlds/client";
-import { serializeTurtle } from "@wazoo/sparql-engine";
+import {
+  type Client,
+  exportWorld,
+  importWorld,
+} from "@wazootech/worlds-client";
+import { serializeTurtle } from "@wazootech/sparql-engine";
 import { materializeImportQuads } from "@/client/quad-store/rdf-formats.ts";
 import type {
   ExportRequest,
@@ -12,7 +16,7 @@ import { parseNQuadsTerm } from "./term-parser.ts";
 
 /**
  * RemoteQuadStore implements QuadStoreInterface by delegating to the Worlds
- * data-plane API via @worlds/client.
+ * data-plane API via @wazootech/worlds-client.
  *
  * Limitations vs local backends:
  * - `import.mode` is ignored (the API always merges). Replace semantics are

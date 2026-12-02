@@ -1,7 +1,7 @@
-import { WorldsSdk } from "@worlds/sdk";
-import { WazooSparqlEngine } from "@wazoo/sparql-engine";
-import { RdfjsQuadStore, RdfjsSearchIndex } from "@worlds/sdk/rdfjs";
-import { MemoryStore } from "@wazoo/sparql-engine";
+import { WorldsSdk } from "@wazootech/worlds-sdk";
+import { WazooSparqlEngine } from "@wazootech/sparql-engine";
+import { RdfjsQuadStore, RdfjsSearchIndex } from "@wazootech/worlds-sdk/rdfjs";
+import { MemoryStore } from "@wazootech/sparql-engine";
 
 if (import.meta.main) {
   const store = new MemoryStore();

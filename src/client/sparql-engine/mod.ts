@@ -5,7 +5,7 @@ export type {
   SparqlResponse,
   SparqlSelectResults,
   SparqlValue,
-} from "@wazoo/sparql-engine";
+} from "@wazootech/sparql-engine";
 export type {
   SparqlEngineInterface,
   SparqlRequest,

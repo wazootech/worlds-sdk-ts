@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { DataFactory, Store } from "n3";
 import { WorldsSdk } from "./client.ts";
 import { RdfjsQuadStore, RdfjsSearchIndex } from "../rdfjs/mod.ts";
-import { WazooSparqlEngine } from "@wazoo/sparql-engine";
+import { WazooSparqlEngine } from "@wazootech/sparql-engine";
 import { hashQuad, type Patch, Transaction } from "./quad-store/mod.ts";
 
 const { quad, namedNode, literal } = DataFactory;

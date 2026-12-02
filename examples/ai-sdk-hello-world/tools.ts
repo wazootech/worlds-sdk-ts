@@ -1,4 +1,4 @@
-import type { WorldsSdkInterface } from "@worlds/sdk";
+import type { WorldsSdkInterface } from "@wazootech/worlds-sdk";
 import {
   createExecuteSparqlTool,
   createExportRdfTool,

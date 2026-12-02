@@ -4,7 +4,7 @@ import { WorldsSdk } from "@/client/client.ts";
 import { type Patch, Transaction } from "@/client/quad-store/mod.ts";
 import { RdfjsQuadStore, RdfjsSearchIndex } from "@/rdfjs/mod.ts";
 import { createMemoryWorldsSdk } from "@/memory/mod.ts";
-import { WazooSparqlEngine } from "@wazoo/sparql-engine";
+import { WazooSparqlEngine } from "@wazootech/sparql-engine";
 import { parityCorpus } from "./parity-fixtures.ts";
 import { runParitySuite } from "./run-parity-suite.ts";
 

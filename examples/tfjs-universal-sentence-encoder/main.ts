@@ -1,4 +1,4 @@
-import { UniversalSentenceEncoderEmbeddingService } from "@worlds/sdk/tfjs-use";
+import { UniversalSentenceEncoderEmbeddingService } from "@wazootech/worlds-sdk/tfjs-use";
 
 if (import.meta.main) {
   const service = new UniversalSentenceEncoderEmbeddingService();

@@ -1,6 +1,9 @@
 import { tool } from "ai";
-import type { WorldsSdkInterface } from "@worlds/sdk";
-import type { SearchRequest, SearchResponse } from "@worlds/sdk/search-index";
+import type { WorldsSdkInterface } from "@wazootech/worlds-sdk";
+import type {
+  SearchRequest,
+  SearchResponse,
+} from "@wazootech/worlds-sdk/search-index";
 import { z } from "zod";
 import { SEARCH_WORLD_TOOL_DESCRIPTION } from "./agent-tool-descriptions.ts";
 

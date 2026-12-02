@@ -21,7 +21,7 @@ test("RemoteSparqlEngine.execute delegates to sparqlWorld", async () => {
   });
 
   const engine = new RemoteSparqlEngine(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
@@ -51,7 +51,7 @@ test("RemoteSparqlEngine.execute handles ASK responses", async () => {
   });
 
   const engine = new RemoteSparqlEngine(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
@@ -80,7 +80,7 @@ test("RemoteSparqlEngine.execute handles CONSTRUCT responses", async () => {
   });
 
   const engine = new RemoteSparqlEngine(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
@@ -127,7 +127,7 @@ test("RemoteSparqlEngine.execute parses literal terms in CONSTRUCT", async () =>
   });
 
   const engine = new RemoteSparqlEngine(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
@@ -175,7 +175,7 @@ test("RemoteSparqlEngine.execute throws on API error", async () => {
   });
 
   const engine = new RemoteSparqlEngine(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 

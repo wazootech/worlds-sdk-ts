@@ -112,6 +112,12 @@ export interface ProvenanceQueryRequest {
   subject?: import("@rdfjs/types").Term | null;
   predicate?: import("@rdfjs/types").Term | null;
   object?: import("@rdfjs/types").Term | null;
+
+  /**
+   * limit caps how many matching quads are returned, each with all of its
+   * records. It must be a positive integer; omitted returns every match.
+   */
+  limit?: number;
 }
 
 /**

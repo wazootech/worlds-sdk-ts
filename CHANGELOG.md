@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `SparqlRequest` accepts `provenance` (`writer`, `source`), as
+  `ImportRequest` does, so a backend can record who ran a SPARQL update.
+  `SparqlRequest` and `SparqlEngineInterface` are now the SDK's own types;
+  `WazooSparqlEngine` still satisfies the interface and ignores the field. The
+  in-memory SDK does not record provenance for SPARQL updates.
+- `ProvenanceQueryRequest` accepts `limit`, the most quads to return.
+
 ## 0.11.0 (2026-11-22)
 
 ### Added

@@ -64,7 +64,7 @@ export interface WorldsSdkInterface {
    * provenance returns sidecar provenance records and supersedes history for
    * quads matching the RDF pattern. Quads written before provenance recording
    * appear with empty records; queries never fail on missing provenance.
-   * @param request The subject/predicate/object pattern to match.
+   * @param request The subject/predicate/object pattern to match, and an optional limit.
    * @returns A promise that resolves to per-quad provenance records and history.
    */
   provenance(request: ProvenanceQueryRequest): Promise<ProvenanceQueryResponse>;
@@ -135,6 +135,10 @@ export class WorldsSdk implements WorldsSdkInterface {
       this.options.provenance ?? asProvenanceHandler(this.options.quadStore);
     if (!handler) {
       throw new Error("Provenance is not configured.");
+    }
+    const { limit } = request;
+    if (limit !== undefined && !(Number.isSafeInteger(limit) && limit > 0)) {
+      throw new RangeError("Provenance limit must be a positive integer.");
     }
     return await handler.provenanceQuery(request);
   }

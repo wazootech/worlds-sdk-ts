@@ -100,7 +100,8 @@ export class RdfjsQuadStore implements QuadStoreInterface {
       request.predicate ?? null,
       request.object ?? null,
     );
-    const quads = await collectQuadsFromStream(stream);
+    const matches = await collectQuadsFromStream(stream);
+    const quads = matches.slice(0, request.limit);
     const results = await Promise.all(
       quads.map(async (quad) => {
         const quadId = hashQuad(quad);

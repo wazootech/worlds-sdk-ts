@@ -13,6 +13,7 @@ import { parseSparqlResponse } from "./parse-sparql-response.ts";
  * Limitations vs local engines:
  * - `baseIri`, `timeoutMs`, and `signal` are ignored. The API determines
  *   timeout and does not support abort signals.
+ * - `provenance` is ignored. A caller cannot name the writer of a hosted world.
  */
 export class RemoteSparqlEngine implements SparqlEngineInterface {
   constructor(

@@ -17,8 +17,8 @@ import type { RdfjsStoreLike } from "@/client/quad-store/rdfjs-store-like.ts";
 export class RdfjsSearchIndex implements SearchIndexInterface {
   /**
    * The search index only reads via match() and size, so any RDF/JS store
-   * exposing those (N3.Store, @wazoo/sparql-engine MemoryStore,
-   * @worlds/sqlite SqliteStore, LibsqlStore) is interchangeable here — no
+   * exposing those (N3.Store, @wazootech/sparql-engine MemoryStore,
+   * @wazootech/worlds-sqlite SqliteStore, LibsqlStore) is interchangeable here — no
    * N3-specific surface needed.
    */
   public constructor(

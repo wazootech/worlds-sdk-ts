@@ -15,7 +15,7 @@ test("RemoteQuadStore.import serializes quads and calls importWorld", async () =
   });
 
   const store = new RemoteQuadStore(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
@@ -52,7 +52,7 @@ test("RemoteQuadStore.import passes serialized source directly", async () => {
   });
 
   const store = new RemoteQuadStore(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
@@ -83,7 +83,7 @@ test("RemoteQuadStore.export returns quads from API", async () => {
   });
 
   const store = new RemoteQuadStore(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
@@ -116,7 +116,7 @@ test("RemoteQuadStore.export serialized format returns string", async () => {
   });
 
   const store = new RemoteQuadStore(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
@@ -138,7 +138,7 @@ test("RemoteQuadStore.import throws on API error", async () => {
   });
 
   const store = new RemoteQuadStore(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 

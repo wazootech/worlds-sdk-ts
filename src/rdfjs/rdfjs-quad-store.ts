@@ -15,7 +15,7 @@ import {
   InMemoryProvenanceStore,
   Transaction,
 } from "@/client/quad-store/mod.ts";
-import { MemoryStore } from "@wazoo/sparql-engine";
+import { MemoryStore } from "@wazootech/sparql-engine";
 import type { RdfjsStoreLike } from "@/client/quad-store/rdfjs-store-like.ts";
 import type {
   ProvenanceQueryRequest,

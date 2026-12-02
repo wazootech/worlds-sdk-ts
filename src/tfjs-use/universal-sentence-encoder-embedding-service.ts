@@ -1,8 +1,9 @@
 import { realpathSync } from "node:fs";
+import { isAbsolute } from "node:path";
+import { pathToFileURL } from "node:url";
 import "@tensorflow/tfjs-backend-wasm";
 import * as tf from "@tensorflow/tfjs";
 import type { GraphModel } from "@tensorflow/tfjs";
-import { isAbsolute, toFileUrl } from "@std/path";
 import type { EmbeddingService } from "@/client/search-index/embedding-service/mod.ts";
 import { loadVocabulary, Tokenizer } from "./tokenizer/mod.ts";
 
@@ -121,11 +122,11 @@ function resolveModelResourcePath(pathOrUrl: string): string {
   }
 
   if (isAbsolute(pathOrUrl)) {
-    return toFileUrl(pathOrUrl).toString();
+    return pathToFileURL(pathOrUrl).toString();
   }
 
   try {
-    return toFileUrl(realpathSync(pathOrUrl)).toString();
+    return pathToFileURL(realpathSync(pathOrUrl)).toString();
   } catch {
     return pathOrUrl;
   }

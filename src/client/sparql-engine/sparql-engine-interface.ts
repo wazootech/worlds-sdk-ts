@@ -1,7 +1,7 @@
 import type {
   SparqlRequest as EngineSparqlRequest,
   SparqlResponse,
-} from "@wazoo/sparql-engine";
+} from "@wazootech/sparql-engine";
 import type { ImportProvenance } from "@/client/quad-store/mod.ts";
 
 /**
@@ -19,7 +19,7 @@ export interface SparqlRequest extends EngineSparqlRequest {
 
 /**
  * SparqlEngineInterface evaluates SPARQL queries and updates. An engine that
- * only knows the @wazoo/sparql-engine request, such as WazooSparqlEngine,
+ * only knows the @wazootech/sparql-engine request, such as WazooSparqlEngine,
  * satisfies it and ignores provenance.
  */
 export interface SparqlEngineInterface {

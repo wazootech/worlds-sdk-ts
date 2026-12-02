@@ -1,6 +1,6 @@
 import { tool } from "ai";
-import type { WorldsSdkInterface } from "@worlds/sdk";
-import type { ExportRequest } from "@worlds/sdk/quad-store";
+import type { WorldsSdkInterface } from "@wazootech/worlds-sdk";
+import type { ExportRequest } from "@wazootech/worlds-sdk/quad-store";
 import { z } from "zod";
 
 /**

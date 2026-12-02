@@ -1,4 +1,4 @@
-import { createWazooSdk } from "@worlds/sdk/wazoo";
+import { createWazooSdk } from "@wazootech/worlds-sdk/wazoo";
 
 /**
  * Wazoo Hello World — connects to a hosted Worlds API via createWazooSdk.

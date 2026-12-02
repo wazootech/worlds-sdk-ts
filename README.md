@@ -5,8 +5,7 @@
   <br /><br />
   <em>Persistent, edge-native knowledge graph storage for agents.</em>
   <br /><br />
-  <a href="https://jsr.io/@worlds/sdk"><img src="https://jsr.io/badges/@worlds/sdk" alt="JSR" /></a>
-  <a href="https://jsr.io/@worlds/sdk/score"><img src="https://jsr.io/badges/@worlds/sdk/score" alt="JSR Score" /></a>
+  <a href="https://www.npmjs.com/package/@wazootech/worlds-sdk"><img src="https://img.shields.io/npm/v/%40wazootech%2Fworlds-sdk" alt="npm" /></a>
   <a href="https://github.com/wazootech/worlds-sdk-ts"><img src="https://img.shields.io/badge/GitHub-black?logo=github" alt="GitHub" /></a>
   <a href="https://deepwiki.com/wazootech/worlds-sdk-ts"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
 </p>
@@ -24,52 +23,49 @@
 ### Package managers
 
 ```sh
-# Deno (first-class JSR support)
-deno add jsr:@worlds/sdk jsr:@wazoo/sparql-engine
-
-# Bun / npm / pnpm / Yarn (via JSR npm compatibility layer)
-npx jsr add @worlds/sdk @wazoo/sparql-engine
+npm install @wazootech/worlds-sdk @wazootech/sparql-engine       # Node.js 22 or newer
+bun add @wazootech/worlds-sdk @wazootech/sparql-engine           # Bun
+deno add npm:@wazootech/worlds-sdk npm:@wazootech/sparql-engine  # Deno
 ```
+
+Deno waits a day before it installs a new release. To get one sooner, add
+`--minimum-dependency-age=0` to the command.
 
 See [docs/runtime-compatibility.md](docs/runtime-compatibility.md) for what is
 verified on Node.js, Bun, and Deno, and the known limitations.
 
+Versions up to 0.11.2 were published on JSR as `@worlds/sdk`. Only the name and
+the registry changed: every import path and export is the same. Move every Wazoo
+package in an app at once, because an app that mixes old and new names loads two
+copies of the SPARQL engine.
+
 ### CDN (browser / no build step)
 
-[esm.sh](https://esm.sh) serves JSR packages as ES modules — no install, no
+[esm.sh](https://esm.sh) serves npm packages as ES modules — no install, no
 bundler needed.
-
-```js
-import { WorldsSdk } from "https://esm.sh/jsr/@worlds/sdk@0.5.0";
-```
-
-With an import map:
 
 ```html
 <script type="importmap">
   {
     "imports": {
-      "@worlds/sdk": "https://esm.sh/jsr/@worlds/sdk@0.5.0"
+      "@wazootech/worlds-sdk": "https://esm.sh/@wazootech/worlds-sdk"
     }
   }
 </script>
 <script type="module">
-  import { WorldsSdk } from "@worlds/sdk";
+  import { WorldsSdk } from "@wazootech/worlds-sdk";
 </script>
 ```
 
-Pin to an exact build for deterministic caching:
-
-```js
-import { WorldsSdk } from "https://esm.sh/jsr/@worlds/sdk@0.5.0?pin=v1724100000";
-```
+Add a version to the address, such as `@wazootech/worlds-sdk@<version>`, so that
+a new release can't change your page.
 
 ## Quickstart
 
 ```typescript
-import { WorldsSdk } from "@worlds/sdk";
-import { MemoryStore, WazooSparqlEngine } from "@wazoo/sparql-engine";
-import { RdfjsQuadStore, RdfjsSearchIndex } from "@worlds/sdk/rdfjs";
+import { WorldsSdk } from "@wazootech/worlds-sdk";
+import { MemoryStore, WazooSparqlEngine } from "@wazootech/sparql-engine";
+import { RdfjsQuadStore, RdfjsSearchIndex } from "@wazootech/worlds-sdk/rdfjs";
 
 const store = new MemoryStore();
 const client = new WorldsSdk({
@@ -99,8 +95,8 @@ console.log(sparqlResponse);
 
 > [!TIP]
 > For production search and scale, use the durable LibSQL backend
-> (`@worlds/libsql`). The Deno KV backend (`@worlds/denokv`) is
-> [archived](https://github.com/wazootech/worlds-denokv); use `@worlds/libsql`
+> (`@wazootech/worlds-libsql`). The Deno KV backend (`@worlds/denokv`) is
+> [archived](https://github.com/wazootech/worlds-denokv); use `@wazootech/worlds-libsql`
 > instead.
 
 ## How a fact moves through a world
@@ -114,7 +110,7 @@ or API code (solid), an operator (dashed), or nothing at all while the fact sits
 in the world (dotted). Red marks steps that cannot be undone: world IDs are
 immutable, token secrets are shown once, and Worlds keeps no history of deleted
 triples yet. A commit skips triples the world already holds. Durable backends
-such as [`@worlds/libsql`](https://github.com/wazootech/worlds-libsql) index new
+such as [`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql) index new
 triples on commit and roll the commit back if indexing fails; indexing can also
 be deferred and run later with `reindex()`. Retrieval takes two hops: fuzzy
 search finds subject IRIs, then SPARQL fetches the exact facts about them.
@@ -134,23 +130,23 @@ with vector similarity via an embedding service and quad chunker.
 
 **SPARQL engine**: Evaluates declarative queries and updates against the graph
 for structured traversal and reasoning, powered by the zero-dependency
-[`@wazoo/sparql-engine`](https://jsr.io/@wazoo/sparql-engine).
+[`@wazootech/sparql-engine`](https://www.npmjs.com/package/@wazootech/sparql-engine).
 
 ## Module layout
 
 `WorldsSdk` is the portable facade. Shared modules sit under `src/client/`:
 
-| Export                      | Role                                                 |
-| --------------------------- | ---------------------------------------------------- |
-| `@worlds/sdk`               | Root barrel: `WorldsSdk`, interfaces, patch types    |
-| `@worlds/sdk/quad-store`    | Quad import/export API, RDF formats, patch buffering |
-| `@worlds/sdk/search-index`  | Search index interface and types                     |
-| `@worlds/sdk/sparql-engine` | SPARQL engine interface                              |
-| `@worlds/sdk/rdfjs`         | In-memory `RdfjsQuadStore` and `RdfjsSearchIndex`    |
-| `@worlds/sdk/ai-sdk`        | Vercel AI SDK tool bindings                          |
+| Export                                | Role                                                 |
+| ------------------------------------- | ---------------------------------------------------- |
+| `@wazootech/worlds-sdk`               | Root barrel: `WorldsSdk`, interfaces, patch types    |
+| `@wazootech/worlds-sdk/quad-store`    | Quad import/export API, RDF formats, patch buffering |
+| `@wazootech/worlds-sdk/search-index`  | Search index interface and types                     |
+| `@wazootech/worlds-sdk/sparql-engine` | SPARQL engine interface                              |
+| `@wazootech/worlds-sdk/rdfjs`         | In-memory `RdfjsQuadStore` and `RdfjsSearchIndex`    |
+| `@wazootech/worlds-sdk/ai-sdk`        | Vercel AI SDK tool bindings                          |
 
 The SPARQL engine is the external
-[`@wazoo/sparql-engine`](https://jsr.io/@wazoo/sparql-engine) package, which
+[`@wazootech/sparql-engine`](https://www.npmjs.com/package/@wazootech/sparql-engine) package, which
 implements `SparqlEngineInterface`.
 
 For architecture documentation (package topology, runtime
@@ -162,20 +158,20 @@ conventions, see [AGENTS.md](AGENTS.md).
 This package provides the core in-memory RDF/JS backend. Durable backends live
 in separate packages:
 
-| Package                                                                                                            | Persistence                | Search                           | Status                                                                                               |
-| ------------------------------------------------------------------------------------------------------------------ | -------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `@worlds/sdk` (this package)                                                                                       | In-memory (`MemoryStore`)  | RDF/JS keyword                   | Core client + in-memory backend                                                                      |
-| [`@worlds/libsql`](https://jsr.io/@worlds/libsql) ([repo](https://github.com/wazootech/worlds-libsql))             | SQLite / Turso Cloud       | Hybrid FTS5 + vector             | **Available** — full SDK factory (`createLibsqlWorldsSdk`)                                           |
-| [`@worlds/sqlite`](https://jsr.io/@worlds/sqlite) ([repo](https://github.com/wazootech/worlds-sqlite))             | Local file (`node:sqlite`) | Hybrid FTS5 + sqlite-vec         | **Available** — full SDK factory (`createSqliteWorldsSdk`); SQLite-family `sql-core` source of truth |
-| [`@worlds/postgres`](https://jsr.io/@worlds/postgres) ([repo](https://github.com/wazootech/worlds-postgres))       | PostgreSQL + pgvector      | Hybrid tsvector + pgvector       | **Available** — full SDK factory (`createPostgresWorldsSdk`)                                         |
-| [`@worlds/cloudflare`](https://jsr.io/@worlds/cloudflare) ([repo](https://github.com/wazootech/worlds-cloudflare)) | D1 (miniflare)             | FTS5 keyword (Vectorize planned) | **Available** — full SDK factory (`createCloudflareWorldsSdk`)                                       |
-| [`@worlds/indexeddb`](https://jsr.io/@worlds/indexeddb) ([repo](https://github.com/wazootech/worlds-indexeddb))    | Browser IndexedDB          | JS hybrid TF-IDF + cosine        | **Available** — full SDK factory (`createIndexeddbWorldsSdk`)                                        |
+| Package                                                                                                                                               | Persistence                | Search                           | Status                                                                                               |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `@wazootech/worlds-sdk` (this package)                                                                                                                | In-memory (`MemoryStore`)  | RDF/JS keyword                   | Core client + in-memory backend                                                                      |
+| [`@wazootech/worlds-libsql`](https://www.npmjs.com/package/@wazootech/worlds-libsql) ([repo](https://github.com/wazootech/worlds-libsql))             | SQLite / Turso Cloud       | Hybrid FTS5 + vector             | **Available** — full SDK factory (`createLibsqlWorldsSdk`)                                           |
+| [`@wazootech/worlds-sqlite`](https://www.npmjs.com/package/@wazootech/worlds-sqlite) ([repo](https://github.com/wazootech/worlds-sqlite))             | Local file (`node:sqlite`) | Hybrid FTS5 + sqlite-vec         | **Available** — full SDK factory (`createSqliteWorldsSdk`); SQLite-family `sql-core` source of truth |
+| [`@wazootech/worlds-postgres`](https://www.npmjs.com/package/@wazootech/worlds-postgres) ([repo](https://github.com/wazootech/worlds-postgres))       | PostgreSQL + pgvector      | Hybrid tsvector + pgvector       | **Available** — full SDK factory (`createPostgresWorldsSdk`)                                         |
+| [`@wazootech/worlds-cloudflare`](https://www.npmjs.com/package/@wazootech/worlds-cloudflare) ([repo](https://github.com/wazootech/worlds-cloudflare)) | D1 (miniflare)             | FTS5 keyword (Vectorize planned) | **Available** — full SDK factory (`createCloudflareWorldsSdk`)                                       |
+| [`@wazootech/worlds-indexeddb`](https://www.npmjs.com/package/@wazootech/worlds-indexeddb) ([repo](https://github.com/wazootech/worlds-indexeddb))    | Browser IndexedDB          | JS hybrid TF-IDF + cosine        | **Available** — full SDK factory (`createIndexeddbWorldsSdk`)                                        |
 
 **Backend maturity:** All five durable backends now ship full SDK factories and
 parity-green CI suites. Each assembles a quad store, hybrid search index, and
 SPARQL engine through the standard `create*WorldsSdk` factory. The Deno KV
 backend (`@worlds/denokv`) is
-[archived](https://github.com/wazootech/worlds-denokv); use `@worlds/libsql`.
+[archived](https://github.com/wazootech/worlds-denokv); use `@wazootech/worlds-libsql`.
 
 **Choosing persistence:** LibSQL is the default for hybrid FTS/vector search and
 faster cold quad index preload at scale. See
@@ -185,9 +181,9 @@ benchmark methodology.
 ### In-memory (dev, tests, demos)
 
 ```typescript
-import { WorldsSdk } from "@worlds/sdk";
-import { MemoryStore, WazooSparqlEngine } from "@wazoo/sparql-engine";
-import { RdfjsQuadStore, RdfjsSearchIndex } from "@worlds/sdk/rdfjs";
+import { WorldsSdk } from "@wazootech/worlds-sdk";
+import { MemoryStore, WazooSparqlEngine } from "@wazootech/sparql-engine";
+import { RdfjsQuadStore, RdfjsSearchIndex } from "@wazootech/worlds-sdk/rdfjs";
 
 const store = new MemoryStore();
 const client = new WorldsSdk({
@@ -206,7 +202,7 @@ const client = new WorldsSdk({
 | TF.js Universal Sentence Encoder | Offline TF.js USE embedding service | `bun run example:tfjs-universal-sentence-encoder` |
 
 For LibSQL examples, see the
-[`@worlds/libsql`](https://github.com/wazootech/worlds-libsql) repository.
+[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql) repository.
 
 Agent evaluation and memory benchmarking lives in the separate
 [wazoo-memorybench](https://github.com/wazootech/wazoo-memorybench) repository,
@@ -243,7 +239,7 @@ hybrid retrieval. See [AGENTS.md](AGENTS.md) and
 
 **LibSQL benchmarks**: Quad index performance methodology, regression policy,
 and comparison tables live in the
-[`@worlds/libsql`](https://github.com/wazootech/worlds-libsql) adapter repo.
+[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql) adapter repo.
 
 ## Development workflow
 
@@ -257,23 +253,32 @@ All CI checks must pass before merging updates.
 | `bun run test`  | Execute the test suite with `bun test`. |
 | `bun run ci`    | Run complete CI pipeline sequentially.  |
 
-Development uses the latest [Bun](https://bun.com) 1.x, at least 1.4.5 (`bun install` first). The package
-is still authored for JSR and consumed from Deno, Node.js and Bun alike.
+Development uses the latest [Bun](https://bun.com) 1.x, at least 1.4.5 (`bun install` first).
+`src/` must stay usable from Deno, Node.js and Bun alike.
+
+`bun run build && bun run check:package` builds the npm package, installs it in
+an empty project, and uses it on Node.js, Bun and Deno, which must all be on your
+PATH. CI runs it on Linux and Windows.
 
 ## Releases
 
 Every push to `main` runs the [Publish workflow](.github/workflows/publish.yml),
-which publishes only when `jsr.json`'s `version` is not yet on JSR:
+which publishes only when `package.json`'s `version` is not yet on npm:
 
 - **Release PR** (bumps `version`): merging it publishes the new version of
-  `@worlds/sdk`.
+  `@wazootech/worlds-sdk`.
 - **Routine PR** (no bump): the Publish job skips green with a notice. That is
   expected, not a failure.
 
-To release, bump `version` in `jsr.json` (minor for additive public API, patch
-for fixes) in the PR that should ship. The `jsr` CLI (pinned in `devDependencies`) publishes; `package.json` and
-`jsr.json` must agree on exports and dependency ranges, which
-`bun run check:manifests` enforces in CI.
+To release, bump `version` in `package.json` (a patch, unless the change breaks
+callers) and add a [changelog](CHANGELOG.md) entry in the PR that should ship. A
+version with a suffix, such as `0.12.0-rc.0`, goes to the `next` tag instead of
+`latest`.
+
+npm accepts the publish because this repository's `publish.yml` is the package's
+trusted publisher, so there is no npm token to store or rotate. After publishing,
+a second job installs the new version from npm and checks it. If only that job
+fails, re-run it on its own.
 
 ## Quicklinks
 

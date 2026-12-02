@@ -9,7 +9,7 @@ const { quad, namedNode, literal } = DataFactory;
 
 /**
  * The harness proves itself against the engine's MemoryStore via
- * createMemoryWorldsSdk (@worlds/sdk/memory) — the family's portable in-memory
+ * createMemoryWorldsSdk (@wazootech/worlds-sdk/memory) — the family's portable in-memory
  * reference (wazootech/workspace#74). The n3.Store topology lives in
  * run-parity-suite.n3.test.ts as a cross-store differential check.
  */

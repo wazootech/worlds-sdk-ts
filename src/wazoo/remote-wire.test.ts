@@ -5,7 +5,7 @@ import type { WorldsSdkInterface } from "@/client/client.ts";
 import { createWazooSdk } from "./create-wazoo-sdk.ts";
 
 // The other tests here mock the client, so they cannot see a request the API
-// would not understand. These send real requests through @worlds/client.
+// would not understand. These send real requests through @wazootech/worlds-client.
 
 const hit = {
   id: "stable-id",

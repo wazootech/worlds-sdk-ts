@@ -47,7 +47,7 @@ they are ready to proceed.
 ### Durable edge persistence
 
 - Explain that the durable LibSQL backend lives in a separate package:
-  [`@worlds/libsql`](https://github.com/wazootech/worlds-libsql). The Deno KV
+  [`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql). The Deno KV
   backend (`@worlds/denokv`) is
   [archived](https://github.com/wazootech/worlds-denokv).
 - Explain selective/grounded SPARQL query shapes vs full-scan queries.
@@ -62,10 +62,11 @@ they are ready to proceed.
 
 - Explain that the goal is to build new full-stack projects and peripherals on
   top of the worlds ecosystem using this client library.
-- Explain how to install the JSR package in new JavaScript/TypeScript projects:
-  - Node: `npx jsr add @worlds/sdk`
-  - Bun: `bunx jsr add @worlds/sdk`
-  - Yarn: `yarn dlx jsr add @worlds/sdk`
+- Explain how to install the npm package in new JavaScript/TypeScript projects:
+  - Node: `npm install @wazootech/worlds-sdk`
+  - Bun: `bun add @wazootech/worlds-sdk`
+  - Yarn: `yarn add @wazootech/worlds-sdk`
+  - Deno: `deno add npm:@wazootech/worlds-sdk`
 - Tell them: "Let's do it! Now that we know the client fundamentals, let's build
   the "Worlds" ecosystem!"
 

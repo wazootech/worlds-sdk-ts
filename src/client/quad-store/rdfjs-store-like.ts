@@ -3,7 +3,7 @@ import type * as rdfjs from "@rdfjs/types";
 /**
  * RdfjsEventSource is the part of a store mutation's return value the SDK
  * uses: it only listens for `end` and `error`. Node's `EventEmitter` and the
- * `@wazoo/sparql-engine` `RdfStream` both satisfy it.
+ * `@wazootech/sparql-engine` `RdfStream` both satisfy it.
  */
 export interface RdfjsEventSource {
   on(event: string | symbol, listener: (...args: unknown[]) => void): unknown;
@@ -13,7 +13,7 @@ export interface RdfjsEventSource {
  * RdfjsStoreLike is the store surface the SDK reads and writes through. It is
  * RDF/JS `Store` with the mutation return types loosened to RdfjsEventSource,
  * so a store whose mutations return a dependency-free stream (as
- * `@wazoo/sparql-engine` 0.5 `MemoryStore` does, with no Node `EventEmitter`)
+ * `@wazootech/sparql-engine` 0.5 `MemoryStore` does, with no Node `EventEmitter`)
  * is accepted alongside N3.Store, SqliteStore and LibsqlStore. Every
  * `rdfjs.Store` is also an RdfjsStoreLike.
  */

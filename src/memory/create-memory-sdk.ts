@@ -1,6 +1,6 @@
 import { WorldsSdk } from "@/client/client.ts";
 import { RdfjsQuadStore, RdfjsSearchIndex } from "@/rdfjs/mod.ts";
-import { MemoryStore, WazooSparqlEngine } from "@wazoo/sparql-engine";
+import { MemoryStore, WazooSparqlEngine } from "@wazootech/sparql-engine";
 
 /**
  * createMemoryWorldsSdk builds a portable in-memory WorldsSdk backed by the Wazoo
@@ -8,7 +8,7 @@ import { MemoryStore, WazooSparqlEngine } from "@wazoo/sparql-engine";
  * consolidation decision, wazootech/workspace#74).
  *
  * It is the shared parity reference and proving ground for the family: the
- * @worlds/sdk/testing harness (runParitySuite) and every backend's phase-4
+ * @wazootech/worlds-sdk/testing harness (runParitySuite) and every backend's phase-4
  * parity suite can use it as a zero-dependency, in-memory reference — no
  * libsql checkout or private test double required. It wires the same WorldsSdk
  * facade the durable backends expose (quad store + SPARQL + search over one

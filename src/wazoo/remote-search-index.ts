@@ -1,4 +1,8 @@
-import { type Client, reindexWorld, searchWorld } from "@worlds/client";
+import {
+  type Client,
+  reindexWorld,
+  searchWorld,
+} from "@wazootech/worlds-client";
 import type {
   ReindexRequest,
   ReindexResponse,
@@ -12,7 +16,7 @@ const MAX_SEARCH_LIMIT = 100;
 
 /**
  * RemoteSearchIndex implements SearchIndexInterface by delegating to the Worlds
- * data-plane API via @worlds/client.
+ * data-plane API via @wazootech/worlds-client.
  *
  * Limitations vs local backends:
  * - `search` returns at most 100 results. `topK` is sent as the API's `limit`,

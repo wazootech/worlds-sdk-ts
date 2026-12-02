@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { MemoryStore, WazooSparqlEngine } from "@wazoo/sparql-engine";
+import { MemoryStore, WazooSparqlEngine } from "@wazootech/sparql-engine";
 import { DataFactory, Store } from "n3";
 import { WorldsSdk } from "./client.ts";
 import { RdfjsQuadStore } from "../rdfjs/mod.ts";

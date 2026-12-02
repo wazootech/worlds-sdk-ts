@@ -20,21 +20,22 @@ same things, and a difference stays only when the platform forces it and a
 factory option expresses it.
 
 The guarantees below describe each backend's `main` on 2026-11-21 (read from the
-merged code); a published release may lag it.
+merged code); a published release may lag it. The package versions named here were
+published on JSR, where `@wazootech/worlds-x` was `@worlds/x`.
 
 ## 1. Where the core lives (resolved: option A)
 
 [`ARCHITECTURE.md`](../ARCHITECTURE.md) records an accepted decision
-(2026-08-18, "Durable-backend seam: removed from `@worlds/sdk`"): the sdk ships
+(2026-08-18, "Durable-backend seam: removed from `@wazootech/worlds-sdk`"): the sdk ships
 zero SQL, and a provider-seam subpath must not be re-added in review. Option A
-honoured it and was built; option B (a driver interface in `@worlds/sdk`) was
+honoured it and was built; option B (a driver interface in `@wazootech/worlds-sdk`) was
 not.
 
-- The core is `@worlds/sqlite/sql-core` (`commitSqlPatch`,
+- The core is `@wazootech/worlds-sqlite/sql-core` (`commitSqlPatch`,
   `rebuildSqlSearchIndex`), built in
   [worlds-sqlite#57](https://github.com/wazootech/worlds-sqlite/pull/57) and
-  published in `@worlds/sqlite` 0.7.4. It is held to the existing
-  `sql-core:purity` gate: it imports `@worlds/sdk` and `@rdfjs/types` only,
+  published in `@wazootech/worlds-sqlite` 0.7.4. It is held to the existing
+  `sql-core:purity` gate: it imports `@wazootech/worlds-sdk` and `@rdfjs/types` only,
   never a driver.
 - Consumers: sqlite ([#59](https://github.com/wazootech/worlds-sqlite/pull/59)),
   libsql ([#70](https://github.com/wazootech/worlds-libsql/pull/70)), D1
@@ -46,8 +47,8 @@ not.
 - IndexedDB has no SQL, so it consumes the layer 1 helpers and gets the same
   semantics in one IndexedDB transaction
   ([worlds-indexeddb#36](https://github.com/wazootech/worlds-indexeddb/pull/36)).
-- Every backend pins `@worlds/sdk` `^0.9.1`, and the three SQL consumers other
-  than sqlite pin `@worlds/sqlite` `^0.7.4`, so the sdk pins that were far apart
+- Every backend pins `@wazootech/worlds-sdk` `^0.9.1`, and the three SQL consumers other
+  than sqlite pin `@wazootech/worlds-sqlite` `^0.7.4`, so the sdk pins that were far apart
   on 2026-11-19 have converged.
 
 ## 2. What the backends do
@@ -107,11 +108,11 @@ Facts that bound the design:
   `batch()` whose serialized arguments exceed 32 MiB (an undocumented byte cap).
   A 1,536-dim chunk row serializes to about 22 KB, so 2,000 statements of them
   fail. The core therefore splits by serialized bytes as well as count: a driver
-  may set `statementWeight` and `maxBatchWeight` (`@worlds/sqlite` 0.8.2), and a
+  may set `statementWeight` and `maxBatchWeight` (`@wazootech/worlds-sqlite` 0.8.2), and a
   list is atomic only if it fits one batch under both limits. D1 estimates each
   statement's serialized size (blobs at 4 bytes per raw byte, so an estimate,
   not a measurement) against a 16 MiB budget, 2x under the cap, with the count
-  at 2,000 (`@worlds/cloudflare` 0.15.2). An import stays atomic up to about
+  at 2,000 (`@wazootech/worlds-cloudflare` 0.15.2). An import stays atomic up to about
   1,000 quads at 384 dimensions and about 640 at 1,536. Rollback on a mid-batch
   failure left zero rows on the real D1. Vectorize writes are outside D1
   altogether.
@@ -124,7 +125,7 @@ Facts that bound the design:
 
 The sketch in the first version of this document shipped nearly as written. The
 source of truth is `worlds-sqlite/src/sql-core/commit/commit-types.ts`; nothing
-here is exported from `@worlds/sdk`.
+here is exported from `@wazootech/worlds-sdk`.
 
 - **`SqlCommitDriver<S>`**: `maxAtomicStatements`, `writeBatchSize`,
   `executeBatch(statements)` (all or nothing; a rejection means nothing in the
@@ -187,7 +188,7 @@ checks.
 
 Steps 1 to 4 were still copied into each backend (`commitSqlPatch` and
 IndexedDB's `createProjectingCommit`), so the SDK now owns them as
-`prepareCommit(patch, options)` in `@worlds/sdk/search-index`. It takes the
+`prepareCommit(patch, options)` in `@wazootech/worlds-sdk/search-index`. It takes the
 filter, the transaction context, the mode and the backend default, `keyOf` and
 `lookupExisting`, and the `projection` options, and returns
 `{ prepared, plan, novel, rows, replacing }`. A backend writes `prepared`
@@ -196,17 +197,17 @@ reindexes when `plan.reindexAfterCommit`. The filter applies to what is stored
 and what is projected. A deferred import returns empty `rows`, and an embedding
 failure rejects before anything is written. IndexedDB passes
 `selectNovel: "when-projecting"`, because its store deduplicates writes itself.
-The conformance reference store uses it too. Released in `@worlds/sdk` 0.11.0
-and adopted by `commitSqlPatch` (`@worlds/sqlite` 0.8.1, so libsql, D1 and
+The conformance reference store uses it too. Released in `@wazootech/worlds-sdk` 0.11.0
+and adopted by `commitSqlPatch` (`@wazootech/worlds-sqlite` 0.8.1, so libsql, D1 and
 Postgres inherit it through the core) and by IndexedDB's commit
-(`@worlds/indexeddb` 0.3.1).
+(`@wazootech/worlds-indexeddb` 0.3.1).
 
 ### Shared rebuild loop
 
 `rebuildSqlSearchIndexWithCounts` (sqlite) and `reindexChunks` (IndexedDB) each
 carried the same loop, so the SDK owns it as
 `rebuildSearchIndex(driver, projection, { pageSize, scope })` in
-`@worlds/sdk/search-index`. It pages quads, keeps the in-scope ones, hashes,
+`@wazootech/worlds-sdk/search-index`. It pages quads, keeps the in-scope ones, hashes,
 chunks and embeds each page before it is written (an embedding failure rejects,
 so that page writes nothing), and returns
 `{ processedQuadCount, chunkRowCount }` (`processedQuadCount` counts every quad
@@ -227,9 +228,9 @@ supplies a `ChunkRebuildDriver`:
   on page N leaves pages 1 to N-1 written and a rerun repairs it, like the SQL
   backends.
 
-Released in `@worlds/sdk` 0.11.0 and adopted by
-`rebuildSqlSearchIndexWithCounts` (`@worlds/sqlite` 0.8.1) and `reindexChunks`
-(`@worlds/indexeddb` 0.3.1). IndexedDB pages `IndexeddbStore` with a cursor over
+Released in `@wazootech/worlds-sdk` 0.11.0 and adopted by
+`rebuildSqlSearchIndexWithCounts` (`@wazootech/worlds-sqlite` 0.8.1) and `reindexChunks`
+(`@wazootech/worlds-indexeddb` 0.3.1). IndexedDB pages `IndexeddbStore` with a cursor over
 the primary key (one short readonly transaction per page, so a page sees the
 store as committed at that moment); any other store is read once and sliced. Its
 embedding batches follow the unfiltered page rather than the in-scope slice; the
@@ -237,7 +238,7 @@ stored rows and the counts are unchanged.
 
 ### Conformance suite
 
-`runCommitConformanceSuite` (`@worlds/sdk/testing`) checks a backend's declared
+`runCommitConformanceSuite` (`@wazootech/worlds-sdk/testing`) checks a backend's declared
 contract (`atomic`, `embeddingFailure`, `replaceImportFailure`,
 `defaultSearchIndexOnImport`, and the optional `laterWriteFailure`). All five
 backends run it. Cases: the three `searchIndexOnImport` modes, the default mode,
@@ -279,15 +280,15 @@ layout and each vector dialect stay backend-local; this design keeps that.
 
 ## 6. Export and versioning
 
-- The core is exported as `@worlds/sqlite/sql-core`, a driver-free module held
-  to the `sql-core:purity` gate. Option B (a new `@worlds/sdk` subpath) would
+- The core is exported as `@wazootech/worlds-sqlite/sql-core`, a driver-free module held
+  to the `sql-core:purity` gate. Option B (a new `@wazootech/worlds-sdk` subpath) would
   have required amending the 2026-08-18 decision; it was not needed.
 - Backends consume published packages, so the order is always: publish the
   core's package, bump each backend's pin, then adopt. A patch version is used
   for an additive release.
 - The core stays additive: new optional fields, never a changed meaning, so a
   backend on an older core keeps working. The same holds for the suite: the
-  later-write hook and `laterWriteFailure` are optional, and `@worlds/sdk` must
+  later-write hook and `laterWriteFailure` are optional, and `@wazootech/worlds-sdk` must
   be released before a backend can import them.
 
 ## 7. Consistency with #102 and with Postgres
@@ -344,18 +345,18 @@ Remaining deliberate divergences, from the table above:
 3. **IndexedDB reads a store that is not an `IndexeddbStore` once** and slices
    it (an `IndexeddbStore` pages with a cursor). Its rebuild is per-page and
    rerunnable like the SQL backends' since worlds-indexeddb#42 (unreleased: it
-   rides the next `@worlds/indexeddb` release).
+   rides the next `@wazootech/worlds-indexeddb` release).
 
 ## 9. Rollout (done) and adopter checklist
 
-Merged, in order: layer 1 (#271, released as `@worlds/sdk` 0.9.1) and its
+Merged, in order: layer 1 (#271, released as `@wazootech/worlds-sdk` 0.9.1) and its
 adoptions (worlds-libsql#69, worlds-sqlite#56, worlds-cloudflare#89,
 worlds-indexeddb#34, worlds-postgres#52); the core (worlds-sqlite#57, published
 as 0.7.4) and its adoptions (worlds-sqlite#59, worlds-libsql#70,
 worlds-cloudflare#91); then Postgres on the core (worlds-postgres#54) and
-IndexedDB convergence (worlds-indexeddb#36). Released 2026-11-21: `@worlds/sdk`
-0.10.0, `@worlds/sqlite` 0.8.0, `@worlds/indexeddb` 0.3.0, `@worlds/postgres`
-0.4.0, `@worlds/libsql` 0.7.0, `@worlds/cloudflare` 0.15.0.
+IndexedDB convergence (worlds-indexeddb#36). Released 2026-11-21: `@wazootech/worlds-sdk`
+0.10.0, `@wazootech/worlds-sqlite` 0.8.0, `@wazootech/worlds-indexeddb` 0.3.0, `@wazootech/worlds-postgres`
+0.4.0, `@wazootech/worlds-libsql` 0.7.0, `@wazootech/worlds-cloudflare` 0.15.0.
 
 A new backend adopting the core, or a change to an existing one, should:
 
@@ -405,7 +406,7 @@ Resolved since the first version:
   databases with large existing tables, and the per-invocation request limit.
 - Embedding failure: **throws on every backend**. `onEmbeddingFailure` and
   `ChunkAndEmbedResult.embeddingError` are gone (worlds-sdk-ts#280, released in
-  `@worlds/sdk` 0.10.0; worlds-indexeddb#37, worlds-sqlite#61,
+  `@wazootech/worlds-sdk` 0.10.0; worlds-indexeddb#37, worlds-sqlite#61,
   worlds-postgres#55).
 - D1's `searchIndexOnImport` default: **`incremental`**, like every other
   backend (worlds-cloudflare#93).

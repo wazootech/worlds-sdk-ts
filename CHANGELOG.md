@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.11.3 (unreleased)
+
+### Changed
+
+- The package is on npm as `@wazootech/worlds-sdk`. Versions up to 0.11.2 are on
+  JSR as `@worlds/sdk`. The exports and their behavior are the same. The package is
+  now compiled JavaScript with type declarations instead of TypeScript source, and
+  it needs Node.js 22 or newer.
+- It depends on `@wazootech/sparql-engine` and `@wazootech/worlds-client`, the new
+  names of `@wazoo/sparql-engine` and `@worlds/client`. Move every Wazoo package in
+  an app at once, so that it loads one copy of the engine.
+- The license is now MIT. Versions already on JSR keep WTFPL.
+
+### Fixed
+
+- `@wazootech/worlds-sdk/ai-sdk` loads when peer dependencies are not installed. It
+  used to stop with `Cannot find package 'zod'`.
+
 ## 0.11.2 (2026-12-02)
 
 ### Added

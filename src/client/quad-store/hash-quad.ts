@@ -1,5 +1,5 @@
 import type * as rdfjs from "@rdfjs/types";
-import { sha256Hex } from "@wazoo/sparql-engine/term";
+import { sha256Hex } from "@wazootech/sparql-engine/term";
 import { decodeHex } from "@std/encoding/hex";
 import { encodeBase64Url } from "@std/encoding/base64url";
 import { serializeQuadToCanonicalNQuads } from "./canonical-nquads.ts";

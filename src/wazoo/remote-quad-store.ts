@@ -40,7 +40,7 @@ export class RemoteQuadStore implements QuadStoreInterface {
 
     const result = await importWorld({
       client: this.client,
-      path: { id: this.worldId },
+      path: { worldId: this.worldId },
       body: { data, contentType },
     });
 
@@ -59,7 +59,7 @@ export class RemoteQuadStore implements QuadStoreInterface {
 
     const result = await exportWorld({
       client: this.client,
-      path: { id: this.worldId },
+      path: { worldId: this.worldId },
       query: format ? { format } : undefined,
     });
 

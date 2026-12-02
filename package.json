@@ -44,7 +44,7 @@
     "@tensorflow/tfjs-backend-wasm": "^4.22.0",
     "@types/n3": "1.26.1",
     "@wazoo/sparql-engine": "npm:@jsr/wazoo__sparql-engine@^0.5.0",
-    "@worlds/client": "npm:@jsr/worlds__client@^0.1.0",
+    "@worlds/client": "npm:@jsr/worlds__client@^0.8.0",
     "ai": "^6.0.195",
     "n3": "^2.0.3",
     "zod": "^4.4.3"

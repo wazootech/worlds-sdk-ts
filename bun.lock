@@ -15,7 +15,7 @@
         "@tensorflow/tfjs-backend-wasm": "^4.22.0",
         "@types/n3": "1.26.1",
         "@wazoo/sparql-engine": "npm:@jsr/wazoo__sparql-engine@^0.5.0",
-        "@worlds/client": "npm:@jsr/worlds__client@^0.1.0",
+        "@worlds/client": "npm:@jsr/worlds__client@^0.8.0",
         "ai": "^6.0.195",
         "n3": "^2.0.3",
         "zod": "^4.4.3",
@@ -130,7 +130,7 @@
 
     "@webgpu/types": ["@webgpu/types@0.1.38", "", {}, "sha512-7LrhVKz2PRh+DD7+S+PVaFd5HxaWQvoMqBbsV9fNJO1pjUs1P8bM2vQVNfk+3URTqbuTI7gkXi0rfsN0IadoBA=="],
 
-    "@worlds/client": ["@jsr/worlds__client@0.1.0", "https://npm.jsr.io/~/11/@jsr/worlds__client/0.1.0.tgz", {}, "sha512-Z5iL51C6EXn4Iu1S+zTM+CGRdYRwFUZrEHOVOP2mQslCID0qNaWO7GuNNvGRZMpokjPXSBnL7pHmz72R8Yw3bA=="],
+    "@worlds/client": ["@jsr/worlds__client@0.8.0", "https://npm.jsr.io/~/11/@jsr/worlds__client/0.8.0.tgz", {}, "sha512-1WW20mdVOCOcLrU0J16/9AH9nLpMd1oNqzjKI2DrseVIXlbDQaBPCT2VMSUJxRf3EADqPOkhvg0+94u/To/MLA=="],
 
     "abort-controller": ["abort-controller@3.0.0", "", { "dependencies": { "event-target-shim": "^5.0.0" } }, "sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg=="],
 

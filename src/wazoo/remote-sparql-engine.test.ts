@@ -7,7 +7,7 @@ import { RemoteSparqlEngine } from "./remote-sparql-engine.ts";
 
 test("RemoteSparqlEngine.execute delegates to sparqlWorld", async () => {
   const { client, calls } = createMockClient({
-    "/worlds/{id}/sparql": {
+    "/worlds/{worldId}/sparql": {
       head: { vars: ["p", "o"] },
       results: {
         bindings: [
@@ -30,7 +30,7 @@ test("RemoteSparqlEngine.execute delegates to sparqlWorld", async () => {
   });
 
   expect(calls.length).toStrictEqual(1);
-  expect(calls[0].url).toStrictEqual("/worlds/{id}/sparql");
+  expect(calls[0].url).toStrictEqual("/worlds/{worldId}/sparql");
   expect(result.kind).toStrictEqual("select");
   if (result.kind === "select") {
     expect(result.data.head.vars).toStrictEqual(["p", "o"]);
@@ -44,7 +44,7 @@ test("RemoteSparqlEngine.execute delegates to sparqlWorld", async () => {
 
 test("RemoteSparqlEngine.execute handles ASK responses", async () => {
   const { client } = createMockClient({
-    "/worlds/{id}/sparql": {
+    "/worlds/{worldId}/sparql": {
       head: {},
       boolean: true,
     },
@@ -67,7 +67,7 @@ test("RemoteSparqlEngine.execute handles ASK responses", async () => {
 
 test("RemoteSparqlEngine.execute handles CONSTRUCT responses", async () => {
   const { client } = createMockClient({
-    "/worlds/{id}/sparql": {
+    "/worlds/{worldId}/sparql": {
       head: {},
       quads: [
         {
@@ -99,7 +99,7 @@ test("RemoteSparqlEngine.execute handles CONSTRUCT responses", async () => {
 
 test("RemoteSparqlEngine.execute parses literal terms in CONSTRUCT", async () => {
   const { client } = createMockClient({
-    "/worlds/{id}/sparql": {
+    "/worlds/{worldId}/sparql": {
       head: {},
       quads: [
         {
@@ -171,7 +171,7 @@ test("RemoteSparqlEngine.execute parses literal terms in CONSTRUCT", async () =>
 
 test("RemoteSparqlEngine.execute throws on API error", async () => {
   const { client } = createMockClient({
-    "/worlds/{id}/sparql": undefined,
+    "/worlds/{worldId}/sparql": undefined,
   });
 
   const engine = new RemoteSparqlEngine(

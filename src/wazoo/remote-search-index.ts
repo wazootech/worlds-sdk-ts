@@ -7,16 +7,18 @@ import type {
   SearchResponse,
 } from "@/client/search-index/mod.ts";
 
+/** MAX_SEARCH_LIMIT is the largest `limit` the search API accepts. */
+const MAX_SEARCH_LIMIT = 100;
+
 /**
  * RemoteSearchIndex implements SearchIndexInterface by delegating to the Worlds
  * data-plane API via @worlds/client.
  *
  * Limitations vs local backends:
- * - `search` QuadFilter (include/exclude) is ignored. The API does not support
- *   graph-scoped search filtering.
- * - `reindex` QuadFilter and readPageSize are ignored. The server-side reindex
- *   is opaque; the response always reports 0 for processedQuadCount and
- *   chunkRowCount.
+ * - `search` returns at most 100 results. `topK` is sent as the API's `limit`,
+ *   which caps the results after ranking.
+ * - `reindex` QuadFilter and readPageSize are ignored. A large world is
+ *   reindexed in windows, and each call runs one window.
  */
 export class RemoteSearchIndex implements SearchIndexInterface {
   constructor(
@@ -27,11 +29,15 @@ export class RemoteSearchIndex implements SearchIndexInterface {
   async search(request: SearchRequest): Promise<SearchResponse> {
     const result = await searchWorld({
       client: this.client,
-      path: { id: this.worldId },
+      path: { worldId: this.worldId },
       body: {
         query: request.query,
-        topK: request.topK,
+        limit:
+          request.topK === undefined
+            ? undefined
+            : Math.min(request.topK, MAX_SEARCH_LIMIT),
         minScore: request.minScore,
+        filter: { include: request.include, exclude: request.exclude },
       },
     });
 
@@ -42,13 +48,15 @@ export class RemoteSearchIndex implements SearchIndexInterface {
     }
 
     return {
+      mode: result.data.mode,
       results: result.data.results.map((r) => ({
-        id: `${r.subject}#${r.predicate}`,
+        id: r.id,
         subject: r.subject,
         predicate: r.predicate,
         graph: r.graph ?? "",
-        text: r.content ?? "",
+        text: r.content,
         score: r.score ?? 0,
+        scoreType: r.scoreType,
       })),
     };
   }
@@ -56,7 +64,7 @@ export class RemoteSearchIndex implements SearchIndexInterface {
   async reindex(_request?: ReindexRequest): Promise<ReindexResponse> {
     const result = await reindexWorld({
       client: this.client,
-      path: { id: this.worldId },
+      path: { worldId: this.worldId },
     });
 
     if (result.error) {
@@ -65,13 +73,9 @@ export class RemoteSearchIndex implements SearchIndexInterface {
       );
     }
 
-    // The API returns { ok, status } but the SDK interface expects
-    // { processedQuadCount, chunkRowCount }. The server-side reindex is
-    // opaque, so we return 0 for both counts — the caller only cares
-    // that it succeeded.
     return {
-      processedQuadCount: 0,
-      chunkRowCount: 0,
+      processedQuadCount: result.data.processedQuadCount,
+      chunkRowCount: result.data.chunkRowCount,
     };
   }
 }

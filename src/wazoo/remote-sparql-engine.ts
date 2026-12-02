@@ -23,7 +23,7 @@ export class RemoteSparqlEngine implements SparqlEngineInterface {
   async execute(request: SparqlRequest): Promise<SparqlResponse> {
     const result = await sparqlWorld({
       client: this.client,
-      path: { id: this.worldId },
+      path: { worldId: this.worldId },
       body: { query: request.query },
     });
 

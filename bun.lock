@@ -163,7 +163,7 @@
 
     "@wazootech/sparql-engine": ["@wazootech/sparql-engine@0.5.8", "", { "dependencies": { "@rdfjs/types": "^2.0.1" } }, "sha512-PhEsUt6be7O0mciO9y0ZwXbF6adtoeLFl6nKScfBWXIGTdp+0LRFlAeP/rDDPyV/ik5HF3ZAm0sV1iOC7SqPYw=="],
 
-    "@wazootech/worlds-client": ["@wazootech/worlds-client@0.8.2", "", {}, "sha512-UR4BVddQm+WH7VLim/WDtQuo7i8ARVcEvegEX83kBYQvUbGFpVytOJ9KpzKTS2KLZqk6LTu5NBJM/WdPn8KW4w=="],
+    "@wazootech/worlds-client": ["@wazootech/worlds-client@0.8.2", "", {}, "sha512-BaWRyr0Safdz7b7jwNVsuGvOUWNyZTFUBbHC0RHLtGlspw0HPq0vywwcqD/AvJLsi25AGt1XB9kilziLpcfVCQ=="],
 
     "@webgpu/types": ["@webgpu/types@0.1.38", "", {}, "sha512-7LrhVKz2PRh+DD7+S+PVaFd5HxaWQvoMqBbsV9fNJO1pjUs1P8bM2vQVNfk+3URTqbuTI7gkXi0rfsN0IadoBA=="],
 

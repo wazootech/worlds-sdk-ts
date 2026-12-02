@@ -40,7 +40,7 @@
     "@langchain/core": "npm:@langchain/core@^1.1.48",
     "@langchain/textsplitters": "npm:@langchain/textsplitters@^1.0.1",
     "zod": "npm:zod@^4.4.3",
-    "@worlds/client": "jsr:@worlds/client@^0.1.0"
+    "@worlds/client": "jsr:@worlds/client@^0.8.0"
   },
   "compilerOptions": {
     "strict": true

@@ -25,10 +25,10 @@
 
 ```sh
 # Deno (first-class JSR support)
-deno add jsr:@worlds/sdk
+deno add jsr:@worlds/sdk jsr:@wazoo/sparql-engine
 
 # Bun / npm / pnpm / Yarn (via JSR npm compatibility layer)
-npx jsr add @worlds/sdk
+npx jsr add @worlds/sdk @wazoo/sparql-engine
 ```
 
 See [docs/runtime-compatibility.md](docs/runtime-compatibility.md) for what is

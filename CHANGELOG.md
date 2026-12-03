@@ -1,6 +1,21 @@
 # Changelog
 
-## 0.11.3 (unreleased)
+## 0.11.4 (unreleased)
+
+### Fixed
+
+- Importing two serialized documents no longer joins their blank nodes. Labels
+  started at `b1` in every document, so unnamed nodes from separate imports became
+  one node, and so did a label such as `_:x` written in both. A blank node's label
+  now comes from the text of its document. Importing the same text again still adds
+  nothing.
+- Nodes that earlier versions joined stay joined: import those documents again into
+  a new world. Importing a document again into a world that has it from an earlier
+  version adds its blank nodes once more.
+- To use one blank node in several imports, give it an IRI, or pass `quads` or a
+  `dataset`, which keep their labels.
+
+## 0.11.3 (2026-12-02)
 
 ### Changed
 

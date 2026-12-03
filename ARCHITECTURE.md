@@ -182,8 +182,9 @@ world, and commits only if it resolves.
   A violation is new when the node being checked didn't have it before the write.
 - **Shapes are checked when they are written.** Anything that can't be enforced on
   every write is refused then: misspelled terms, `sh:sparql`, paths that repeat
-  without end, shapes that refer to themselves, and patterns with look-ahead or
-  back-references.
+  without end, shapes that refer to themselves, patterns with look-ahead or
+  back-references, and patterns of more than 4,000 characters or 1,000 compiled
+  steps.
 - **The validator is `rdf-validate-shacl`**, at the version the wiki CLI uses, so
   both give the same answers. Three parts are replaced: pattern matching, which
   could hang, class checks, which never ended for classes that contain each other,

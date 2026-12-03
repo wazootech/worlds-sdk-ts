@@ -56,6 +56,8 @@ const REFUSED: [shape: string, problem: string][] = [
   ['sh:pattern "("', 'sh:pattern "(" can\'t be used: '],
   ['sh:pattern "(?=a)"', 'sh:pattern "(?=a)" can\'t be used: '],
   ['sh:pattern "a" ; sh:flags "y"', 'the flag "y" is not supported.'],
+  [`sh:pattern "${"a".repeat(4_001)}"`, "it is too long"],
+  ['sh:pattern "a{600}b{600}"', "it is too complex"],
   [
     "<http://www.w3.org/2002/07/owl#imports> <https://example.org/more>",
     "owl:imports is not supported",
@@ -63,7 +65,7 @@ const REFUSED: [shape: string, problem: string][] = [
 ];
 
 for (const [shape, problem] of REFUSED) {
-  test(`shapes with ${shape} are refused`, async () => {
+  test(`shapes with ${shape.slice(0, 80)} are refused`, async () => {
     const problems = await problemsOf(`:S ${shape} .`);
     expect(problems.join("\n")).toContain(problem);
   });

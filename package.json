@@ -60,6 +60,10 @@
       "types": "./dist/rdfjs.d.ts",
       "default": "./dist/rdfjs.js"
     },
+    "./shacl": {
+      "types": "./dist/shacl.d.ts",
+      "default": "./dist/shacl.js"
+    },
     "./memory": {
       "types": "./dist/memory.d.ts",
       "default": "./dist/memory.js"
@@ -106,6 +110,8 @@
     "@wazootech/worlds-client": "^0.8.2",
     "ai": "^6.0.195",
     "n3": "^2.0.3",
+    "rdf-validate-shacl": "0.6.5",
+    "re2js": "2.10.0",
     "zod": "^3.25.76 || ^4.1.8"
   },
   "devDependencies": {

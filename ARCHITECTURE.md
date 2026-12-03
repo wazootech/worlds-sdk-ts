@@ -17,6 +17,7 @@ backend. Durable backends are published as separate packages.
 | `@wazootech/worlds-sdk/search-index`  | Search index interface and types                                                   |
 | `@wazootech/worlds-sdk/sparql-engine` | SPARQL engine interface                                                            |
 | `@wazootech/worlds-sdk/rdfjs`         | In-memory `RdfjsQuadStore` and `RdfjsSearchIndex` over the engine's `MemoryStore`  |
+| `@wazootech/worlds-sdk/shacl`         | Checks a write against a world's SHACL shapes (see below)                          |
 | `@wazootech/worlds-sdk/ai-sdk`        | Vercel AI SDK embedding service                                                    |
 
 ### External durable backends
@@ -165,6 +166,33 @@ A custom engine remains feasible through `SparqlEngineInterface`.
 See
 [Wazoopedia decision record](https://github.com/wazootech/wazoopedia/blob/main/wiki/Decision_Sparql_Engine_Rdfjs_Lite.md)
 for the original SPARQL engine rationale.
+
+## SHACL checks on write
+
+`validateWrite` in `src/shacl/` decides whether a write would break a world's
+shapes. A storage package gives it the patch and a `ShaclSource` that reads the
+world, and commits only if it resolves.
+
+- **Shapes live in the world**, in the named graph
+  `https://wazoo.dev/ns/worlds#shapes`. All other graphs together are the data.
+- **Only affected nodes are checked.** From the shapes, `collectReads` works out
+  every kind of fact a check looks at. Following those backwards from the changed
+  facts gives the nodes to check. Only the facts those checks ask for are loaded.
+- **Only new violations count**, so shapes can be added to data that breaks them.
+  A violation is new when the node being checked didn't have it before the write.
+- **Shapes are checked when they are written.** Anything that can't be enforced on
+  every write is refused then: misspelled terms, `sh:sparql`, paths that repeat
+  without end, shapes that refer to themselves, and patterns with look-ahead or
+  back-references.
+- **The validator is `rdf-validate-shacl`**, at the version the wiki CLI uses, so
+  both give the same answers. Three parts are replaced: pattern matching, which
+  could hang, class checks, which never ended for classes that contain each other,
+  and the limit after which it passes a node it has checked 50 times.
+- **Two writes at the same moment** can each be valid and break a shape together,
+  unless the storage package runs the check and the commit in one transaction.
+
+`whole-world.test.ts` compares the result with a check of the whole world, before
+and after random writes. Set `SHACL_ROUNDS` to try more of them.
 
 ## Scale considerations
 

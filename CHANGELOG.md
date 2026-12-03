@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `@wazootech/worlds-sdk/shacl` checks a write against a world's SHACL shapes
+  before it happens. `validateWrite` rejects a write that adds violations, and
+  ignores the ones the world already had. The shapes are the quads in the named
+  graph `https://wazoo.dev/ns/worlds#shapes`. No storage package calls it yet, so
+  nothing is checked unless you call it.
+
 ## 0.11.4 (unreleased)
 
 ### Fixed

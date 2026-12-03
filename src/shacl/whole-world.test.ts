@@ -28,6 +28,9 @@ function createRandom(seed: number) {
 
 type Random = ReturnType<typeof createRandom>;
 
+/** TIME_LIMIT leaves two seconds a round, several times what one takes. */
+const TIME_LIMIT = 60_000 + ROUNDS * 2_000;
+
 /** WRITES is how many writes each random world and its shapes are tried with. */
 const WRITES = 8;
 
@@ -179,46 +182,50 @@ function removeFacts(present: rdfjs.Quad[], gone: rdfjs.Quad[]): rdfjs.Quad[] {
   return present.filter((quad) => !removed.has(statement(quad)));
 }
 
-test("a write is judged as if the whole world had been checked", async () => {
-  let rejected = 0;
-  for (let seed = 0; seed < ROUNDS; seed++) {
-    const random = createRandom(seed);
-    const facts = (count: number) =>
-      Array.from({ length: count }, () => randomFact(random));
-    const shapes = [":C", ":S"]
-      .map((name) => randomShape(random, name))
-      .join(" ");
-    const stored = facts(16);
-    if (random.next() < 0.5) stored.push(":D rdfs:subClassOf :C .");
-    const present = turtle(stored.join(" "));
-    const old = await wholeWorld(shapes, present);
-    for (let round = 0; round < WRITES; round++) {
-      const removing = round % 2 === 0;
-      const remove = removing ? random.pick(stored.slice(0, 16)) : "";
-      const add =
-        removing && round % 4 === 0 ? "" : facts(1 + (round >> 2)).join(" ");
-      const after = [...removeFacts(present, turtle(remove)), ...turtle(add)];
-      const now = await wholeWorld(shapes, after);
-      const expected = [...now].flatMap(([key, text]) =>
-        old.has(key) ? [] : [text],
-      );
-      const write = { shapes, stored: stored.join(" "), add, remove };
-      const found = (await violationsOf(write)).map((text) => {
-        const words = text.split(" ");
-        return `${words[0]} ${words.at(-1)}`.replace(
-          /^:/,
-          "https://example.org/",
+test(
+  "a write is judged as if the whole world had been checked",
+  async () => {
+    let rejected = 0;
+    for (let seed = 0; seed < ROUNDS; seed++) {
+      const random = createRandom(seed);
+      const facts = (count: number) =>
+        Array.from({ length: count }, () => randomFact(random));
+      const shapes = [":C", ":S"]
+        .map((name) => randomShape(random, name))
+        .join(" ");
+      const stored = facts(16);
+      if (random.next() < 0.5) stored.push(":D rdfs:subClassOf :C .");
+      const present = turtle(stored.join(" "));
+      const old = await wholeWorld(shapes, present);
+      for (let round = 0; round < WRITES; round++) {
+        const removing = round % 2 === 0;
+        const remove = removing ? random.pick(stored.slice(0, 16)) : "";
+        const add =
+          removing && round % 4 === 0 ? "" : facts(1 + (round >> 2)).join(" ");
+        const after = [...removeFacts(present, turtle(remove)), ...turtle(add)];
+        const now = await wholeWorld(shapes, after);
+        const expected = [...now].flatMap(([key, text]) =>
+          old.has(key) ? [] : [text],
         );
-      });
-      expect({ seed, write, found: [...new Set(found)].sort() }).toEqual({
-        seed,
-        write,
-        found: [...new Set(expected)].sort(),
-      });
-      if (expected.length > 0) rejected++;
+        const write = { shapes, stored: stored.join(" "), add, remove };
+        const found = (await violationsOf(write)).map((text) => {
+          const words = text.split(" ");
+          return `${words[0]} ${words.at(-1)}`.replace(
+            /^:/,
+            "https://example.org/",
+          );
+        });
+        expect({ seed, write, found: [...new Set(found)].sort() }).toEqual({
+          seed,
+          write,
+          found: [...new Set(expected)].sort(),
+        });
+        if (expected.length > 0) rejected++;
+      }
     }
-  }
-  // Both outcomes must be common, or the comparison proves little.
-  expect(rejected).toBeGreaterThan((ROUNDS * WRITES) / 20);
-  expect(rejected).toBeLessThan((ROUNDS * WRITES) / 2);
-}, 600_000);
+    // Both outcomes must be common, or the comparison proves little.
+    expect(rejected).toBeGreaterThan((ROUNDS * WRITES) / 20);
+    expect(rejected).toBeLessThan((ROUNDS * WRITES) / 2);
+  },
+  TIME_LIMIT,
+);

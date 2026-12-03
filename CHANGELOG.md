@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.11.5 (2026-12-03)
 
 ### Added
 
@@ -10,7 +10,7 @@
   graph `https://wazoo.dev/ns/worlds#shapes`. No storage package calls it yet, so
   nothing is checked unless you call it.
 
-## 0.11.4 (unreleased)
+## 0.11.4 (2026-12-02)
 
 ### Fixed
 

@@ -75,6 +75,11 @@ test("graph names and triple terms are relabelled with the rest", async () => {
   expect(inGraph.graph.value).toBe(named.object.value);
   expect(inGraph.subject.value).toBe(named.object.value);
 
+  // The graph name is the only blank node of this quad.
+  const [onlyGraph] = await parse('_:g { <urn:a> <urn:q> "x" }');
+  expect(onlyGraph.graph.termType).toBe("BlankNode");
+  expect(onlyGraph.graph.value).not.toBe("g");
+
   const [plain, nested] = await parse(
     "<urn:a> <urn:p> _:q . <urn:a> <urn:p> <<( <urn:x> <urn:y> _:q )>> .",
   );

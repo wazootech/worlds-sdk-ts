@@ -94,6 +94,7 @@
     "test": "bun test",
     "build": "tsdown",
     "check:package": "bun scripts/check-package.ts",
+    "mutation": "stryker run",
     "ci": "bun run fmt:check && bun run lint && bun run check && bun run test"
   },
   "dependencies": {
@@ -112,6 +113,7 @@
     "@langchain/core": "^1.1.48",
     "@langchain/textsplitters": "^1.0.1",
     "@std/encoding": "npm:@jsr/std__encoding@^1.0.10",
+    "@stryker-mutator/core": "10.1.1",
     "@types/bun": "1.4.5",
     "@types/n3": "1.26.1",
     "oxlint": "1.95.0",

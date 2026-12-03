@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "command",
+  "commandRunner": { "command": "bun test --bail" },
+  "coverageAnalysis": "off",
+  "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/testing/**"],
+  "concurrency": 4,
+  "reporters": ["clear-text", "html", "json"],
+  "thresholds": { "break": null }
+}

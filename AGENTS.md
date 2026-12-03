@@ -438,11 +438,11 @@ Family-wide rules live in the
 this repo's specifics:
 
 - Before pushing, run `bun run ci` (fmt, lint, check, test).
-- `bun run mutation` finds gaps in the tests: Stryker changes the code in small ways
-  and lists every change that no test notices. It runs each week
-  ([`mutation.yml`](.github/workflows/mutation.yml)) and only reports. Locally, run
-  one file: `bun run mutation --mutate src/path/to/file.ts`. Some survivors behave
-  the same as the original, so don't write a test just to raise the score.
+- `bun run mutation --mutate src/path/to/file.ts` checks the tests for one file:
+  Stryker changes the code in small ways and lists every change that no test
+  notices. Run it locally on the files you wrote tests for. It isn't in CI, because
+  a full run takes too long. Some survivors behave the same as the original, so
+  don't write a test just to raise the score.
 - `bun run lint` (Oxlint) keeps `typescript/no-explicit-any` on; use real types or `unknown`.
 - `@ts-ignore` is not used; prefer `@ts-expect-error` with a reason.
 - Actions are pinned to commit SHAs, and CI floats Bun on `1.x` so regressions surface early (`.github/workflows/ci.yml`; `package.json`

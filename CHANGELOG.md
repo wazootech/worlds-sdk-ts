@@ -9,11 +9,14 @@
   `INSERT DATA { X } ; DELETE DATA { X }` left `X` in place when it was already
   stored, and `DELETE DATA { X } ; INSERT DATA { X }` didn't add `X` when it
   wasn't. The in-memory store was right.
+- A `Patch` means its deletions, then its insertions. If you copy one into a
+  `Transaction`, call `removeQuads` before `addQuads`, or a fact in both is deleted.
 
 ### Added
 
 - `runParitySuite` checks this on every storage package. A `ParitySparqlCase` can
-  run an `update` before its query.
+  run an `update` before its query. The backend under test must accept SPARQL
+  updates.
 
 ### Deprecated
 

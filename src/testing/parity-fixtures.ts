@@ -1,5 +1,6 @@
 import type { SearchRequest } from "@/client/search-index/mod.ts";
 import type { SparqlValue } from "@/client/sparql-engine/mod.ts";
+import { updateOrderWorld } from "./parity-update-order.ts";
 
 /**
  * Parity fixtures are the shared corpus every durable backend runs in its
@@ -32,6 +33,8 @@ export interface ParitySearchCase {
 export interface ParitySparqlCase {
   /** name identifies the case in the parity report. */
   name: string;
+  /** update is an optional SPARQL update both Sdks run before the query. */
+  update?: string;
   /** query is the SPARQL query executed against both Sdks. */
   query: string;
   /** expected is the hand-authored result both Sdks must satisfy. */
@@ -316,6 +319,7 @@ export const parityCorpus: ParityCorpus = {
     rdfStarWorld,
     chunkBoundaryWorld,
     emptyWorld,
+    updateOrderWorld,
   ],
   replaceCases: [replaceModeCase],
 };

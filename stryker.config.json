@@ -4,7 +4,7 @@
   "commandRunner": { "command": "bun test --bail" },
   "coverageAnalysis": "off",
   "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/testing/**"],
-  "concurrency": 4,
+  "concurrency": 2,
   "reporters": ["clear-text", "html", "json"],
   "thresholds": { "break": null }
 }

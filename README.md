@@ -143,6 +143,7 @@ for structured traversal and reasoning, powered by the zero-dependency
 | `@wazootech/worlds-sdk/search-index`  | Search index interface and types                     |
 | `@wazootech/worlds-sdk/sparql-engine` | SPARQL engine interface                              |
 | `@wazootech/worlds-sdk/rdfjs`         | In-memory `RdfjsQuadStore` and `RdfjsSearchIndex`    |
+| `@wazootech/worlds-sdk/shacl`         | Checks a write against a world's SHACL shapes        |
 | `@wazootech/worlds-sdk/ai-sdk`        | Vercel AI SDK tool bindings                          |
 
 The SPARQL engine is the external

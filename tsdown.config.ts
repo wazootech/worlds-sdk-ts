@@ -15,6 +15,7 @@ export default defineConfig({
     "quad-chunker": "src/client/search-index/quad-chunker/mod.ts",
     "sparql-engine": "src/client/sparql-engine/mod.ts",
     rdfjs: "src/rdfjs/mod.ts",
+    shacl: "src/shacl/mod.ts",
     memory: "src/memory/mod.ts",
     "ai-sdk": "src/ai-sdk/mod.ts",
     "tfjs-use": "src/tfjs-use/mod.ts",
@@ -41,6 +42,8 @@ export default defineConfig({
       "node:fs",
       "node:path",
       "node:url",
+      "rdf-validate-shacl",
+      "re2js",
     ],
   },
 });

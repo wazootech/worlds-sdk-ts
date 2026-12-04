@@ -11,11 +11,11 @@ const { namedNode, literal, quad } = DataFactory;
 
 test("RemoteQuadStore.import serializes quads and calls importWorld", async () => {
   const { client, calls } = createMockClient({
-    "/worlds/{id}/import": { imported: { quads: 2, chunks: 1 } },
+    "/worlds/{worldId}/import": { imported: { quads: 2, chunks: 1 } },
   });
 
   const store = new RemoteQuadStore(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
@@ -38,7 +38,7 @@ test("RemoteQuadStore.import serializes quads and calls importWorld", async () =
   });
 
   expect(calls.length).toStrictEqual(1);
-  expect(calls[0].url).toStrictEqual("/worlds/{id}/import");
+  expect(calls[0].url).toStrictEqual("/worlds/{worldId}/import");
   expect(calls[0].method).toStrictEqual("POST");
   const body = calls[0].body as { data: string; contentType: string };
   expect(body.contentType).toStrictEqual("application/n-quads");
@@ -48,11 +48,11 @@ test("RemoteQuadStore.import serializes quads and calls importWorld", async () =
 
 test("RemoteQuadStore.import passes serialized source directly", async () => {
   const { client, calls } = createMockClient({
-    "/worlds/{id}/import": { imported: { quads: 1, chunks: 1 } },
+    "/worlds/{worldId}/import": { imported: { quads: 1, chunks: 1 } },
   });
 
   const store = new RemoteQuadStore(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
@@ -71,7 +71,7 @@ test("RemoteQuadStore.import passes serialized source directly", async () => {
 
 test("RemoteQuadStore.export returns quads from API", async () => {
   const { client, calls } = createMockClient({
-    "/worlds/{id}/export": {
+    "/worlds/{worldId}/export": {
       quads: [
         {
           subject: "http://example.com/s",
@@ -83,14 +83,14 @@ test("RemoteQuadStore.export returns quads from API", async () => {
   });
 
   const store = new RemoteQuadStore(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
   const result = await store.export({ format: { kind: "quads" } });
 
   expect(calls.length).toStrictEqual(1);
-  expect(calls[0].url).toStrictEqual("/worlds/{id}/export");
+  expect(calls[0].url).toStrictEqual("/worlds/{worldId}/export");
   expect(result.kind).toStrictEqual("quads");
   if (result.kind === "quads") {
     expect(result.quads.length).toStrictEqual(1);
@@ -104,7 +104,7 @@ test("RemoteQuadStore.export returns quads from API", async () => {
 
 test("RemoteQuadStore.export serialized format returns string", async () => {
   const { client, calls } = createMockClient({
-    "/worlds/{id}/export": {
+    "/worlds/{worldId}/export": {
       quads: [
         {
           subject: "http://example.com/s",
@@ -116,7 +116,7 @@ test("RemoteQuadStore.export serialized format returns string", async () => {
   });
 
   const store = new RemoteQuadStore(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
@@ -134,11 +134,11 @@ test("RemoteQuadStore.export serialized format returns string", async () => {
 
 test("RemoteQuadStore.import throws on API error", async () => {
   const { client } = createMockClient({
-    "/worlds/{id}/import": undefined,
+    "/worlds/{worldId}/import": undefined,
   });
 
   const store = new RemoteQuadStore(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 

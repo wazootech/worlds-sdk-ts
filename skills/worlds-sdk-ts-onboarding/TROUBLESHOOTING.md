@@ -19,15 +19,15 @@ Is Bun installed on your machine?
 - Command `bun` not found.
 - `bun fmt` or `bun check` report "Script not found": the installed Bun is too
   old; those commands first ship in 1.4.5.
-- Package resolution failures for `@wazoo/*` or `@worlds/client`: they resolve
-  through JSR's npm layer, so `bunfig.toml` must map the `@jsr` scope.
+- Package resolution failures for `@std/encoding`: it comes from JSR, so
+  `bunfig.toml` must map the `@jsr` scope.
 
 ## TensorFlow.js USE offline models missing
 
 ```
 Are you running Semantic Search and getting file loading errors?
   ├── [Yes] ──> Did you run the TFJS-USE download task?
-  │               ├── [No]  ──> Run: deno task download:tfjs-use
+  │               ├── [No]  ──> Run: bun run download:tfjs-use
   │               └── [Yes] ──> From the workspace root, check if 'examples/tfjs-universal-sentence-encoder/models/' contains .bin and .json files.
   └── [No]  ──> Continue setup.
 ```
@@ -46,9 +46,8 @@ Are you running Semantic Search and getting file loading errors?
 Running the AI SDK example and getting API key errors?
   ├── [Yes] ──> Do you have a '.env' file in the root with your API key?
   │               ├── [No]  ──> Create '.env' containing the required provider key (e.g., GEMINI_API_KEY=your_key)
-  │               └── [Yes] ──> Did you pass the '--env' flag to Deno?
-  │                               ├── [No]  ──> Run the task with the '--env' flag (e.g. 'deno task example:ai-sdk-hello-world')
-  │                               └── [Yes] ──> Verify that your key has permissions for the configured model.
+  │               └── [Yes] ──> Bun loads it from the folder you run in. Run 'bun run example:ai-sdk-hello-world' from the root,
+  │                             and verify that your key has permissions for the configured model.
   └── [No]  ──> Continue setup.
 ```
 
@@ -63,9 +62,9 @@ Running the AI SDK example and getting API key errors?
 Are your changes rejected by the CI formatting pipeline?
   ├── [Yes] ──> Are you on a Windows machine?
   │               ├── [Yes] ──> 1. Set Git line endings to LF: git config core.autocrlf false
-  │               │             2. Run formatter: deno task fmt
-  │               └── [No]  ──> Run formatter: deno task fmt
-  └── [No]  ──> Check deno task lint output.
+  │               │             2. Run formatter: bun run fmt
+  │               └── [No]  ──> Run formatter: bun run fmt
+  └── [No]  ──> Check bun run lint output.
 ```
 
 ### Symptoms
@@ -73,21 +72,23 @@ Are your changes rejected by the CI formatting pipeline?
 - CI check `fmt:check` fails.
 - Formatting differences in Git diff showing `\r\n` (CRLF) characters.
 
-## JSR publish and import convention errors
+## Build and import convention errors
 
 ```
-Are you getting import resolution errors during local test execution or when doing a dry-run publish?
-  ├── [Yes] ──> Search modified files under 'src/' in the workspace for imports starting with '@worlds/sdk'
+Are you getting import resolution errors from the tests or from 'bun run build'?
+  ├── [Yes] ──> Search modified files under 'src/' in the workspace for imports starting with '@wazootech/worlds-sdk'
   │               ├── [Found] ──> Replace them with relative imports or '@/' (e.g. '@/client/quad-store/mod.ts').
-  │               └── [None]  ──> Run: deno task publish:dry to check export maps in workspace deno.json.
+  │               └── [None]  ──> Read the package name in the build error, and see 'deps' in tsdown.config.ts.
   └── [No]  ──> Continue setup.
 ```
 
 ### Symptoms
 
-- Errors such as: `export '...' not found in jsr:@worlds/sdk` or
-  `unresolvable 'jsr:' dependency`.
-- JSR publish dry-run fails with diagnostic errors.
+- `bun run build` says a package "is imported in … but is not included in
+  deps.onlyImport" or "is located in node_modules but is not included in
+  deps.onlyBundle".
+- `bun run check:package` says the exports differ from
+  `scripts/package-exports.json`: update that file if you changed them on purpose.
 
 ## Installing the client package in full-stack projects or console prior art
 
@@ -95,8 +96,8 @@ Are you getting import resolution errors during local test execution or when doi
 Integrating this client into a new project or checking out console prior art?
   ├── [Step 1] ──> Initialize your Node/Bun project or checkout the prior art repository.
   ├── [Step 2] ──> In the project directory, run:
-  │                  ├── [Using Node/npm] ──> npx jsr add @worlds/sdk
-  │                  ├── [Using Bun]      ──> bunx jsr add @worlds/sdk
-  │                  └── [Using Yarn]     ──> yarn dlx jsr add @worlds/sdk
+  │                  ├── [Using Node/npm] ──> npm install @wazootech/worlds-sdk
+  │                  ├── [Using Bun]      ──> bun add @wazootech/worlds-sdk
+  │                  └── [Using Yarn]     ──> yarn add @wazootech/worlds-sdk
   └── [Step 3] ──> Import and configure the Client to start building your application.
 ```

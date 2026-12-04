@@ -1,9 +1,13 @@
 [install]
-# Same one-day supply-chain delay deno.json's minimumDependencyAge enforced.
-# The two first-party packages are excluded so a just-published release resolves.
+# One-day supply-chain delay. Our own packages are excluded, so a release that was
+# just published resolves.
 minimumReleaseAge = 86400
-minimumReleaseAgeExcludes = ["@jsr/wazoo__sparql-engine", "@jsr/worlds__client"]
+minimumReleaseAgeExcludes = [
+  "@wazootech/sparql-engine",
+  "@wazootech/worlds-client",
+]
 
 [install.scopes]
-# JSR packages resolve through JSR's npm compatibility layer (npm:@jsr/<scope>__<name>).
+# Only for `@std/encoding`, which comes from JSR (npm:@jsr/std__encoding). The
+# build puts it into dist/, so the npm package doesn't need this.
 "@jsr" = "https://npm.jsr.io"

@@ -14,6 +14,10 @@ export async function checkSparqlCase(
   const cand = await options.candidate();
   await importNquads(ref, nquads);
   await importNquads(cand, nquads);
+  if (sparqlCase.update) {
+    await ref.sparql({ query: sparqlCase.update });
+    await cand.sparql({ query: sparqlCase.update });
+  }
 
   const refResponse = await ref.sparql({ query: sparqlCase.query });
   const candResponse = await cand.sparql({ query: sparqlCase.query });

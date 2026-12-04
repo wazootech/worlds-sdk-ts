@@ -5,12 +5,13 @@ import {
   parseTurtleQuads,
   serializeTurtle,
   type TurtleFormat,
-} from "@wazoo/sparql-engine";
+} from "@wazootech/sparql-engine";
 import type {
   ExportRequest,
   ExportResponse,
   ImportRequest,
 } from "./quad-store-interface.ts";
+import { labelDocumentBlankNodes } from "./label-document-blank-nodes.ts";
 
 /**
  * RdfFormat specifies content type configuration mapping for parser/writer facilities.
@@ -75,6 +76,8 @@ export function collectQuadsFromStream(
 
 /**
  * materializeImportQuads collects quads from an import source into an array.
+ * Blank nodes of a serialized document get labels that no other document has;
+ * quads and datasets keep the labels they come with.
  */
 export async function materializeImportQuads(
   source: ImportRequest["source"],
@@ -89,7 +92,8 @@ export async function materializeImportQuads(
 
   if (source.kind === "serialized") {
     const parsedStream = parseQuads(source.data, source.contentType);
-    return await collectQuadsFromStream(parsedStream);
+    const quads = await collectQuadsFromStream(parsedStream);
+    return labelDocumentBlankNodes(quads, source.data);
   }
 
   throw new Error("Unsupported import source kind");

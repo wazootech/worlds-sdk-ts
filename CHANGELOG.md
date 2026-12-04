@@ -1,5 +1,93 @@
 # Changelog
 
+## 0.11.6 (2026-12-03)
+
+### Fixed
+
+- One SPARQL update that changes the same fact twice now keeps the last change. On
+  the storage packages that use `Transaction` (SQLite, libSQL and Cloudflare D1),
+  `INSERT DATA { X } ; DELETE DATA { X }` left `X` in place when it was already
+  stored, and `DELETE DATA { X } ; INSERT DATA { X }` didn't add `X` when it
+  wasn't. The in-memory store was right.
+- A `Patch` means its deletions, then its insertions. If you copy one into a
+  `Transaction`, call `removeQuads` before `addQuads`, or a fact in both is deleted.
+
+### Added
+
+- `runParitySuite` checks this on every storage package. A `ParitySparqlCase` can
+  run an `update` before its query. The backend under test must accept SPARQL
+  updates.
+
+### Deprecated
+
+- `deduplicateBuffers`: it can't know which of two operations came last. Nothing in
+  this package calls it now.
+
+## 0.11.5 (2026-12-03)
+
+### Added
+
+- `@wazootech/worlds-sdk/shacl` checks a write against a world's SHACL shapes
+  before it happens. `validateWrite` rejects a write that adds violations, and
+  ignores the ones the world already had. The shapes are the quads in the named
+  graph `https://wazoo.dev/ns/worlds#shapes`. No storage package calls it yet, so
+  nothing is checked unless you call it.
+
+## 0.11.4 (2026-12-02)
+
+### Fixed
+
+- Importing two serialized documents no longer joins their blank nodes. Labels
+  started at `b1` in every document, so unnamed nodes from separate imports became
+  one node, and so did a label such as `_:x` written in both. A blank node's label
+  now comes from the text of its document. Importing the same text again still adds
+  nothing.
+- Nodes that earlier versions joined stay joined: import those documents again into
+  a new world. Importing a document again into a world that has it from an earlier
+  version adds its blank nodes once more.
+- To use one blank node in several imports, give it an IRI, or pass `quads` or a
+  `dataset`, which keep their labels.
+
+## 0.11.3 (2026-12-02)
+
+### Changed
+
+- The package is on npm as `@wazootech/worlds-sdk`. Versions up to 0.11.2 are on
+  JSR as `@worlds/sdk`. The exports and their behavior are the same. The package is
+  now compiled JavaScript with type declarations instead of TypeScript source, and
+  it needs Node.js 22 or newer.
+- It depends on `@wazootech/sparql-engine` and `@wazootech/worlds-client`, the new
+  names of `@wazoo/sparql-engine` and `@worlds/client`. Move every Wazoo package in
+  an app at once, so that it loads one copy of the engine.
+- The license is now MIT. Versions already on JSR keep WTFPL.
+
+### Fixed
+
+- `@wazootech/worlds-sdk/ai-sdk` loads when peer dependencies are not installed. It
+  used to stop with `Cannot find package 'zod'`.
+
+## 0.11.2 (2026-12-02)
+
+### Added
+
+- `SparqlRequest` accepts `provenance` (`writer`, `source`), as
+  `ImportRequest` does, so a backend can record who ran a SPARQL update.
+  `SparqlRequest` and `SparqlEngineInterface` are now the SDK's own types;
+  `WazooSparqlEngine` still satisfies the interface and ignores the field. The
+  in-memory SDK does not record provenance for SPARQL updates.
+- `ProvenanceQueryRequest` accepts `limit`, the most quads to return.
+
+### Changed
+
+- `@worlds/sdk/wazoo` uses `@worlds/client` 0.8. Search result ids are the API's
+  stable ids instead of `subject#predicate`, so stored ids from earlier versions
+  will not match. `reindex` returns the API's real counts instead of zeros.
+
+### Fixed
+
+- `@worlds/sdk/wazoo` search honors `topK` (up to the API's maximum of 100) and
+  the `include` and `exclude` filters. It ignored all three.
+
 ## 0.11.0 (2026-11-22)
 
 ### Added

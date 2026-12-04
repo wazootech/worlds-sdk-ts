@@ -7,7 +7,7 @@ import { RemoteSearchIndex } from "./remote-search-index.ts";
 
 test("RemoteSearchIndex.search delegates to searchWorld", async () => {
   const { client, calls } = createMockClient({
-    "/worlds/{id}/search": {
+    "/worlds/{worldId}/search": {
       results: [
         {
           subject: "http://example.com/s",
@@ -21,7 +21,7 @@ test("RemoteSearchIndex.search delegates to searchWorld", async () => {
   });
 
   const searchIndex = new RemoteSearchIndex(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
@@ -34,7 +34,13 @@ test("RemoteSearchIndex.search delegates to searchWorld", async () => {
   });
 
   expect(calls.length).toStrictEqual(1);
-  expect(calls[0].url).toStrictEqual("/worlds/{id}/search");
+  expect(calls[0].url).toStrictEqual("/worlds/{worldId}/search");
+  expect(calls[0].body).toEqual({
+    query: "hello",
+    limit: 5,
+    minScore: 0.5,
+    filter: { include: {}, exclude: {} },
+  });
   expect(result.results?.length).toStrictEqual(1);
   expect(result.results?.[0].subject).toStrictEqual("http://example.com/s");
   expect(result.results?.[0].text).toStrictEqual("hello world");
@@ -44,29 +50,34 @@ test("RemoteSearchIndex.search delegates to searchWorld", async () => {
 
 test("RemoteSearchIndex.reindex delegates to reindexWorld", async () => {
   const { client, calls } = createMockClient({
-    "/worlds/{id}/reindex": { ok: true, status: "completed" },
+    "/worlds/{worldId}/reindex": {
+      ok: true,
+      status: "completed",
+      processedQuadCount: 3,
+      chunkRowCount: 2,
+    },
   });
 
   const searchIndex = new RemoteSearchIndex(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 
   const result = await searchIndex.reindex();
 
   expect(calls.length).toStrictEqual(1);
-  expect(calls[0].url).toStrictEqual("/worlds/{id}/reindex");
-  expect(result.processedQuadCount).toStrictEqual(0);
-  expect(result.chunkRowCount).toStrictEqual(0);
+  expect(calls[0].url).toStrictEqual("/worlds/{worldId}/reindex");
+  expect(result.processedQuadCount).toStrictEqual(3);
+  expect(result.chunkRowCount).toStrictEqual(2);
 });
 
 test("RemoteSearchIndex.search throws on API error", async () => {
   const { client } = createMockClient({
-    "/worlds/{id}/search": undefined,
+    "/worlds/{worldId}/search": undefined,
   });
 
   const searchIndex = new RemoteSearchIndex(
-    client as import("@worlds/client").Client,
+    client as import("@wazootech/worlds-client").Client,
     "w_test",
   );
 

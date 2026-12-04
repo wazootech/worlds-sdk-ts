@@ -1,6 +1,7 @@
 import { realpathSync, statSync } from "node:fs";
 import * as tf from "@tensorflow/tfjs";
-import { isAbsolute, toFileUrl } from "@std/path";
+import { isAbsolute } from "node:path";
+import { pathToFileURL } from "node:url";
 import {
   UniversalSentenceEncoderLite,
   type UniversalSentenceEncoderLoadConfig,
@@ -36,11 +37,11 @@ export class UniversalSentenceEncoderEmbeddingService {
     }
 
     if (isAbsolute(pathOrUrl)) {
-      return toFileUrl(pathOrUrl).toString();
+      return pathToFileURL(pathOrUrl).toString();
     }
 
     try {
-      return toFileUrl(realpathSync(pathOrUrl)).toString();
+      return pathToFileURL(realpathSync(pathOrUrl)).toString();
     } catch {
       return pathOrUrl;
     }

@@ -8,9 +8,9 @@ all AI Agents writing code in this repository.
 
 ## Workspace boundary
 
-This repository is the lean `@worlds/sdk` package, not the Wazoo multi-repo
+This repository is the lean `@wazootech/worlds-sdk` package, not the Wazoo multi-repo
 workspace. Sibling Wazoo repositories MUST live under `<workspace>/repos/` (the
-`wazootech/workspace` harness checkout; run `deno task workspace:check` from the
+`wazootech/workspace` harness checkout; run `wspace check` from the
 workspace root).
 
 Before working across Wazoo repositories:
@@ -20,7 +20,7 @@ Before working across Wazoo repositories:
 3. If the clone is missing, create or restore it under `<workspace>/repos/`,
    never inside this package repo.
 4. Run the parent workspace baseline checker from the workspace root:
-   `deno task workspace:check`.
+   `wspace check`.
 
 Do not clone, copy, scaffold, or create worktrees for sibling projects inside
 this repository. Local spillover folders such as `_wazoo-*`, `_worlds-*`,
@@ -51,7 +51,7 @@ the engine's zero-dependency `MemoryStore` for local development and tests.
 
 **In-memory RDF/JS** (`RdfjsQuadStore` over the engine's `MemoryStore`) is the
 intentional local-dev and test topology in this package. Durable backends
-([`@worlds/libsql`](https://github.com/wazootech/worlds-libsql)) wire hexastore
+([`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql)) wire hexastore
 `*RdfjsStore` implementations and read durable indexes directly with no
 per-query in-memory mirror. Historical **libsql-n3** (hydrate durable quads into
 an N3 store, then query) was removed; see [CHANGELOG.md](CHANGELOG.md) and
@@ -137,19 +137,16 @@ mathematical brevity.
 
 ## Import path conventions
 
-[`jsr.json`](jsr.json) defines two surfaces (`package.json` mirrors its
-`exports` and dependency ranges for Bun; `bun run check:manifests` fails CI on
-drift):
+There are two surfaces:
 
-- **`@/` (in-repo only):** `"@/": "./src/"` under `imports`. Use `@/client/...`
-  inside `src/` for cross-domain imports. Never use the published package name
-  (`@worlds/sdk/...`) in `src/` — real `jsr publish` resolves that as an
-  external JSR dependency and fails
-  ([denoland/deno#25191](https://github.com/denoland/deno/issues/25191),
-  [maintainer guidance](https://github.com/denoland/deno/issues/25191#issuecomment-2308790000)).
-- **`@worlds/sdk/...` (public):** `exports` only. Examples, benchmarks, and
-  external apps use documented export subpaths — not `@/` and not deep file
-  paths.
+- **`@/` (in-repo only):** `tsconfig.json` maps `@/` to `./src/`. Use
+  `@/client/...` inside `src/` for cross-domain imports. Never use the published
+  package name (`@wazootech/worlds-sdk/...`) in `src/`: the build would not bundle it, and
+  the package would import itself.
+- **`@wazootech/worlds-sdk/...` (public):** `exports` in `package.json`. Examples,
+  benchmarks, and external apps use documented export subpaths — not `@/` and not
+  deep file paths. Inside this repository, `tsconfig.json` points those names at
+  `src/`, so the examples run without a build.
 
 ### Resolution order (under `src/`)
 
@@ -159,10 +156,10 @@ drift):
 2. **Same domain folder.** `./file.ts` or `./subfolder/mod.ts` for siblings and
    children.
 3. **Nested folder, parent barrel.** Use `@/client/mod.ts` — not `../` and not
-   `@worlds/sdk/...`.
+   `@wazootech/worlds-sdk/...`.
 
 Never use parent-relative `../` to reach another domain. Never import
-`@worlds/sdk/...` anywhere under `src/`.
+`@wazootech/worlds-sdk/...` anywhere under `src/`.
 
 ### Examples
 
@@ -174,7 +171,7 @@ Never use parent-relative `../` to reach another domain. Never import
   cycles)
 - ✅ `./string-to-chars.ts` (from `tokenizer/tokenizer.ts`)
 - ✅ `./client.ts`, `../rdfjs/mod.ts` (from `src/client/client.test.ts`)
-- ❌ `@worlds/sdk/sparql-engine` inside `src/`
+- ❌ `@wazootech/worlds-sdk/sparql-engine` inside `src/`
 - ❌ `../../quad-store/mod.ts`
 - ❌ `Promise<import("@/client/sparql-engine/mod.ts").SparqlResponse>` — use a
   top-level `import type` instead
@@ -187,29 +184,37 @@ would cycle — e.g. `chunk-quads.ts` uses `@/client/quad-store/mod.ts`, not
 
 ### Public surface changes
 
-When adding a new importable subpath, add it to `exports` in `jsr.json` and `package.json` for
-`@worlds/sdk/...` consumers. Mirror the file path under `@/client/...` for
-in-repo imports (no duplicate `@worlds/sdk/*` entries in `imports`). Shared
-topology-agnostic patch buffering lives in `rdfjs-buffer/` (export
-`@worlds/sdk/quad-store`). Durable adapter `*RdfjsStore` implementations live in
-the external [`@worlds/libsql`](https://github.com/wazootech/worlds-libsql)
-repository.
+When adding a new importable subpath, add it to `exports` in `package.json` and to
+`entry` in `tsdown.config.ts`, and give two exports of one source file one shared
+output file. `scripts/package-exports.json` lists every exported name of every
+subpath: update it when you add or remove one on purpose. Mirror the file path
+under `@/client/...` for in-repo imports. Shared topology-agnostic patch buffering
+is exported from `@wazootech/worlds-sdk/quad-store`. Durable adapter `*RdfjsStore`
+implementations live in the external
+[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql) repository.
 
-### Packaging and dependency resolution rationale
+### Packaging and dependencies
 
 This package ships only the core client abstractions and the in-memory RDF/JS
-backend. Durable backends (LibSQL/Turso) are published as separate JSR packages:
-[`@worlds/libsql`](https://github.com/wazootech/worlds-libsql). The Deno KV
+backend. Durable backends (LibSQL/Turso) are published as separate npm packages:
+[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql). The Deno KV
 backend (`@worlds/denokv`) is
 [archived](https://github.com/wazootech/worlds-denokv).
 
-This package relies on Deno/JSR's source-based publishing and dynamic runtime
-resolution:
-
-- **On-demand fetching**: Runtimes (like Deno) only resolve, download, and
-  compile dependencies actually traversed in the imported path. Importing from
-  `@worlds/sdk/rdfjs` fetches `@wazoo/sparql-engine` and `@rdfjs/types` — but
-  never downloads `@libsql/client` or `@tensorflow/tfjs`.
+- `package.json` is the published manifest. `exports` points at `dist/`, which
+  `bun run build` makes with tsdown (it needs Node.js 22.18 or 24.11 and newer).
+- `dependencies` holds what the built files import, plus `zod` and
+  `@tensorflow/tfjs-core`, which `ai` and `@tensorflow/tfjs-backend-wasm` need but
+  don't install themselves. Everything else is a `devDependency`.
+- Never bundle `@wazootech/sparql-engine` or `@wazootech/worlds-client`. An app must load one
+  copy of the engine, because two copies can merge unrelated blank nodes in stored
+  data. `deps` in `tsdown.config.ts` fails the build if the bundled or imported
+  packages change.
+- `@std/encoding` comes from JSR, which npm users can't install from, so the build
+  bundles it. `THIRD_PARTY_NOTICES.md` holds the licenses of everything in `dist/`
+  that others wrote.
+- An import loads only what its subpath needs: `@wazootech/worlds-sdk/rdfjs` never loads
+  `ai` or `@tensorflow/tfjs`.
 
 ### No inline imports
 
@@ -257,10 +262,9 @@ documentation files:
   - ✅ **Prefer:** `### AI SDK agent`
 - **Suppression of horizontal rules:** Avoid utilizing `---` divider lines to
   segment documents. Let empty lines establish boundaries cleanly.
-- **No pinned JSR versions in docs:** Link and refer to `@worlds/sdk` (or
-  `jsr:@worlds/sdk`) without `@x.y.z` suffixes in README, examples, benchmarks,
-  and AGENTS. Version lives only in `jsr.json` for publish; consumers pin via
-  `deno add jsr:@worlds/sdk` or their own lockfile.
+- **No pinned versions in docs:** Link and refer to `@wazootech/worlds-sdk` without
+  `@x.y.z` suffixes in README, examples, benchmarks, and AGENTS. The version lives
+  only in `package.json`; consumers pin with their own lockfile.
 
 ## Development constraints and CI hygiene
 
@@ -290,29 +294,19 @@ green-passing integration pipeline runs:
   pull requests.
 
 - **Local benchmarks only:** Benchmark suites live in the adapter repo
-  ([`@worlds/libsql`](https://github.com/wazootech/worlds-libsql)) and in
+  ([`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql)) and in
   [discussion #69](https://github.com/wazootech/worlds-sdk-ts/discussions/69).
   There is no CI benchmark regression gate in this repo.
 
 - **GitHub Actions CI:** Pull requests and pushes to `main` run
-  [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (`bun run ci`: fmt,
-  lint, check, manifests, test). Open PRs show the **CI** check before merge.
-- **JSR publish (`bunx jsr publish`):** The package is `@worlds/sdk` on JSR. Pushes
-  to `main` also run
-  [`.github/workflows/publish.yml`](.github/workflows/publish.yml):
-  `bun run ci` → `bun run publish:dry` → `bunx jsr publish`. Before any release
-  or import/`exports` refactor, run the same sequence locally.
-  - **Version:** Bump `"version"` in `jsr.json` for each JSR release (CI does
-    not auto-bump).
-  - **In-repo imports:** Only `@/` under `src/` (see import conventions). Do not
-    add `@worlds/sdk/*` to `imports`; `exports` alone defines the public package
-    surface.
-  - **Dry-run smoke:** `bun run publish:dry`
-    (`jsr publish --dry-run --allow-dirty`) is required in CI before merge.
-  - **If publish fails** with `export '…' not found in jsr:@worlds/sdk` or
-    `unresolvable 'jsr:' dependency`, search `src/` for `@worlds/sdk` imports
-    and replace them with `@/client/...` per
-    [denoland/deno#25191](https://github.com/denoland/deno/issues/25191).
+  [`.github/workflows/ci.yml`](.github/workflows/ci.yml): `bun run ci` (fmt, lint,
+  check, test), and `bun run check:package` on Linux and Windows. That check packs
+  `dist/`, installs the file in an empty project, and uses it on Node.js, Bun and
+  Deno. Run `bun run build` first.
+- **npm publish:** Merging a new `version` in `package.json` to `main` publishes it
+  ([`publish.yml`](.github/workflows/publish.yml)); see
+  [Releases](README.md#releases). Never run `npm publish` by hand. After a publish,
+  `consumer-smoke.yml` installs the new version with Bun and Yarn.
 
 ## Store naming conventions
 
@@ -330,7 +324,7 @@ Advanced assembly uses explicit
 stores.
 
 > These conventions apply to the durable adapter repo
-> ([`@worlds/libsql`](https://github.com/wazootech/worlds-libsql)). This package
+> ([`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql)). This package
 > only ships the in-memory `RdfjsQuadStore` and `RdfjsSearchIndex`.
 
 ## Architecture
@@ -409,7 +403,7 @@ await client.reindex({
 After renaming an entity, refresh chunks for affected subjects:
 
 ```typescript
-import { refreshSearchChunksForSubjects } from "@worlds/libsql";
+import { refreshSearchChunksForSubjects } from "@wazootech/worlds-libsql";
 
 await refreshSearchChunksForSubjects(["http://example.org/Aurelia"], {
   client: db,
@@ -419,7 +413,7 @@ await refreshSearchChunksForSubjects(["http://example.org/Aurelia"], {
 });
 ```
 
-Advanced: `rebuildLibsqlSearchIndexFromQuads` in `@worlds/libsql` remains
+Advanced: `rebuildLibsqlSearchIndexFromQuads` in `@wazootech/worlds-libsql` remains
 available without a `WorldsSdk` instance.
 
 ### Alignment with eval harness
@@ -443,7 +437,12 @@ Family-wide rules live in the
 [wazootech workspace constitution](https://github.com/wazootech/workspace/blob/main/AGENTS.md#code-health-standards);
 this repo's specifics:
 
-- Before pushing, run `bun run ci` (fmt, lint, check, manifests, test).
+- Before pushing, run `bun run ci` (fmt, lint, check, test).
+- `bun run mutation --mutate src/path/to/file.ts` checks the tests for one file:
+  Stryker changes the code in small ways and lists every change that no test
+  notices. Run it locally on the files you wrote tests for. It isn't in CI, because
+  a full run takes too long. Some survivors behave the same as the original, so
+  don't write a test just to raise the score.
 - `bun run lint` (Oxlint) keeps `typescript/no-explicit-any` on; use real types or `unknown`.
 - `@ts-ignore` is not used; prefer `@ts-expect-error` with a reason.
 - Actions are pinned to commit SHAs, and CI floats Bun on `1.x` so regressions surface early (`.github/workflows/ci.yml`; `package.json`
@@ -452,4 +451,4 @@ this repo's specifics:
   source file over 120 lines of code (300 for tests; blank, comment, and import
   lines excluded) unless it is on the short allowlist in the workflow (it may
   only shrink), and warns about unlinked TODOs; `CODEOWNERS` assigns review.
-- Publishing to JSR runs from `main` and needs approval.
+- Publishing to npm runs from `main` and needs approval.

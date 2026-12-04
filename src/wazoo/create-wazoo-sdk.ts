@@ -1,4 +1,4 @@
-import { type Client, createClient } from "@worlds/client";
+import { type Client, createClient } from "@wazootech/worlds-client";
 import { WorldsSdk } from "@/client/client.ts";
 import type { WorldsSdkInterface } from "@/client/client.ts";
 import { RemoteQuadStore } from "./remote-quad-store.ts";
@@ -28,7 +28,7 @@ export interface CreateWazooSdkOptions {
  *
  * @example
  * ```ts
- * import { createWazooSdk } from "@worlds/sdk/wazoo";
+ * import { createWazooSdk } from "@wazootech/worlds-sdk/wazoo";
  *
  * const sdk = createWazooSdk({
  *   baseUrl: "https://data.wazoo.dev",

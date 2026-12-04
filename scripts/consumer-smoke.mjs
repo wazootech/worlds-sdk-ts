@@ -1,54 +1,45 @@
-// Consumer smoke test: installs the PUBLISHED @worlds/sdk from JSR's npm
-// compatibility layer into a throwaway project and runs the hello-world flow
-// (import, search, SPARQL) under Node.js/npm, Bun or Yarn, then type-checks the same
-// file with tsc as a consumer would.
+// Consumer smoke test: installs the PUBLISHED @wazootech/worlds-sdk into an empty
+// project with Bun or Yarn, runs the hello-world flow (import, search, SPARQL),
+// then type-checks the same file as a consumer would. check-package.ts covers
+// npm and Deno.
 //
-//   node scripts/consumer-smoke.mjs node
 //   node scripts/consumer-smoke.mjs bun
 //   node scripts/consumer-smoke.mjs yarn
 //
-// It tests what is on JSR, not this checkout, so run it after a publish.
+// It installs this checkout's version from npm, so run it after a publish.
 import { execSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const runtime = process.argv[2];
+const tool = process.argv[2];
 const plans = {
-  node: {
-    add: ["npx", "-y", "jsr", "add"],
-    run: ["node", "smoke.mjs"],
-    addDev: ["npm", "install", "-D", "typescript@5", "@types/node@24"],
-    tsc: ["npx", "tsc"],
-  },
   bun: {
-    add: ["bunx", "jsr", "add"],
-    run: ["bun", "smoke.mjs"],
-    addDev: ["bun", "add", "-d", "typescript@5", "@types/node@24"],
+    add: ["bun", "add"],
+    run: ["bun", "smoke.ts"],
     tsc: ["bunx", "tsc"],
   },
   // Yarn 4 (Berry) through Corepack, with the node-modules linker so the
-  // hello-world and tsc resolve packages the way they do under npm.
-  // `yarn dlx jsr add` registers the @jsr scope and adds the package.
+  // hello-world and tsc resolve packages the way they do under npm. The empty
+  // lockfile keeps Yarn from using a project in a parent folder.
   yarn: {
     packageManager: "yarn@4.9.2",
-    yarnrc: "nodeLinker: node-modules\n",
-    add: ["corepack", "yarn", "dlx", "jsr", "add"],
-    run: ["node", "smoke.mjs"],
-    addDev: ["corepack", "yarn", "add", "-D", "typescript@5", "@types/node@24"],
+    files: { ".yarnrc.yml": "nodeLinker: node-modules\n", "yarn.lock": "" },
+    add: ["corepack", "yarn", "add"],
+    run: ["node", "smoke.ts"],
     tsc: ["corepack", "yarn", "tsc"],
   },
 };
-const plan = plans[runtime];
+const plan = plans[tool];
 if (!plan) {
-  console.error("usage: consumer-smoke.mjs <node|bun|yarn>");
+  console.error("usage: consumer-smoke.mjs <bun|yarn>");
   process.exit(2);
 }
 
 const SMOKE = `
-import { WorldsSdk } from "@worlds/sdk";
-import { MemoryStore, WazooSparqlEngine } from "@wazoo/sparql-engine";
-import { RdfjsQuadStore, RdfjsSearchIndex } from "@worlds/sdk/rdfjs";
+import { WorldsSdk } from "@wazootech/worlds-sdk";
+import { MemoryStore, WazooSparqlEngine } from "@wazootech/sparql-engine";
+import { RdfjsQuadStore, RdfjsSearchIndex } from "@wazootech/worlds-sdk/rdfjs";
 const store = new MemoryStore();
 const client = new WorldsSdk({
   quadStore: new RdfjsQuadStore({ store }),
@@ -66,7 +57,7 @@ if (rows.kind !== "select" || rows.data.results.bindings.length !== 1) {
 console.log("ok: import, search and sparql");
 `;
 
-const TSCONFIG = JSON.stringify({
+const TSCONFIG = {
   compilerOptions: {
     module: "nodenext",
     moduleResolution: "nodenext",
@@ -76,30 +67,35 @@ const TSCONFIG = JSON.stringify({
     skipLibCheck: true,
   },
   files: ["smoke.ts"],
-});
+};
 
-const dir = mkdtempSync(join(tmpdir(), `worlds-sdk-${runtime}-`));
-// Every argument is a constant above, so joining into one shell string is safe.
+const manifest = new URL("../package.json", import.meta.url);
+const { name, version } = JSON.parse(readFileSync(manifest, "utf8"));
+const dir = mkdtempSync(join(tmpdir(), `worlds-sdk-${tool}-`));
+// Every argument is a constant above or comes from package.json, so joining into
+// one shell string is safe.
 const sh = (cmd) => execSync(cmd.join(" "), { cwd: dir, stdio: "inherit" });
+
+const project = {
+  name: "consumer",
+  private: true,
+  type: "module",
+  ...(plan.packageManager && { packageManager: plan.packageManager }),
+};
+
 try {
-  writeFileSync(
-    join(dir, "package.json"),
-    JSON.stringify({
-      name: "consumer",
-      private: true,
-      type: "module",
-      ...(plan.packageManager && { packageManager: plan.packageManager }),
-    }),
-  );
-  if (plan.yarnrc) writeFileSync(join(dir, ".yarnrc.yml"), plan.yarnrc);
-  writeFileSync(join(dir, "smoke.mjs"), SMOKE);
+  writeFileSync(join(dir, "package.json"), JSON.stringify(project));
+  for (const [file, content] of Object.entries(plan.files ?? {})) {
+    writeFileSync(join(dir, file), content);
+  }
   writeFileSync(join(dir, "smoke.ts"), SMOKE);
-  writeFileSync(join(dir, "tsconfig.json"), TSCONFIG);
-  sh([...plan.add, "@worlds/sdk", "@wazoo/sparql-engine"]);
+  writeFileSync(join(dir, "tsconfig.json"), JSON.stringify(TSCONFIG));
+  sh([...plan.add, `${name}@${version}`, "@wazootech/sparql-engine"]);
   sh(plan.run);
   // A consumer's type-check is a separate failure mode from running (#268).
-  sh(plan.addDev);
+  sh([...plan.add, "-D", "typescript@5", "@types/node@24"]);
   sh(plan.tsc);
+  console.log(`ok: ${name}@${version} with ${tool}`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

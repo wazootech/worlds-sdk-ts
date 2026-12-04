@@ -10,7 +10,11 @@
     "noEmit": true,
     "skipLibCheck": true,
     "types": ["bun"],
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"],
+      "@wazootech/worlds-sdk": ["./src/mod.ts"],
+      "@wazootech/worlds-sdk/*": ["./src/*/mod.ts", "./src/client/*/mod.ts"]
+    }
   },
-  "include": ["src", "scripts", "examples"]
+  "include": ["src", "scripts", "examples", "tsdown.config.ts"]
 }

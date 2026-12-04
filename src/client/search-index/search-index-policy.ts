@@ -4,7 +4,7 @@ import type { SearchIndexOnImport } from "./search-index-interface.ts";
 
 /**
  * DEFAULT_SEARCH_INDEX_ON_IMPORT is the mode a backend uses when the option is
- * unset: project chunks as quads are written. Every backend, `@worlds/cloudflare`
+ * unset: project chunks as quads are written. Every backend, `@wazootech/worlds-cloudflare`
  * included, takes it.
  */
 export const DEFAULT_SEARCH_INDEX_ON_IMPORT: SearchIndexOnImport =
@@ -41,7 +41,7 @@ export interface PlanSearchIndexingOptions {
  * - "deferred": project during ordinary commits; an import (merge or replace)
  *   skips projection and rebuilds once afterwards.
  *
- * It is the rule `@worlds/libsql`, `@worlds/sqlite`, and `@worlds/cloudflare`
+ * It is the rule `@wazootech/worlds-libsql`, `@wazootech/worlds-sqlite`, and `@wazootech/worlds-cloudflare`
  * each implement today, differing only in the default mode.
  */
 export function planSearchIndexing(

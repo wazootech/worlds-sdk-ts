@@ -77,7 +77,7 @@ export interface NovelQuads {
 /**
  * selectNovelQuads keeps an insertion when the store does not hold it yet, or
  * when the same patch also deletes it (delete-then-re-add must write it back).
- * This is the deduplication rule of `@worlds/libsql`, the reference backend.
+ * This is the deduplication rule of `@wazootech/worlds-libsql`, the reference backend.
  */
 export async function selectNovelQuads(
   prepared: PreparedPatch,

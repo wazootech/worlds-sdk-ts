@@ -1,8 +1,9 @@
 name: Consumer smoke
 
-# Installs the published @worlds/sdk from JSR's npm layer and runs the
-# hello-world flow on Node.js, Bun and Yarn. It tests what is on JSR, not this
-# checkout, so it runs after Publish rather than on pull requests.
+# Installs the published @wazootech/worlds-sdk with Bun and with Yarn, then runs
+# and type-checks the hello-world flow. The package check in Publish installs
+# with npm only, so this is what tests the other two. It tests what is on npm, not
+# this checkout, so it runs after Publish rather than on pull requests.
 on:
   workflow_run:
     workflows: [Publish]
@@ -20,17 +21,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runtime: [node, bun, yarn]
+        tool: [bun, yarn]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.11.1
       - name: Install Bun
-        if: matrix.runtime == 'bun'
-        run: npm install -g bun@1
+        if: matrix.tool == 'bun'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.x"
       - name: Enable Corepack
-        if: matrix.runtime == 'yarn'
+        if: matrix.tool == 'yarn'
         run: corepack enable
       - name: Run consumer smoke
-        run: node scripts/consumer-smoke.mjs ${{ matrix.runtime }}
+        run: node scripts/consumer-smoke.mjs ${{ matrix.tool }}

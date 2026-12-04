@@ -1,48 +1,49 @@
 # Architecture
 
-This document describes the stable architecture of `@worlds/sdk` and how it
+This document describes the stable architecture of `@wazootech/worlds-sdk` and how it
 relates to the Worlds ecosystem.
 
 ## Package topology
 
-`@worlds/sdk` ships the core client abstractions and the in-memory RDF/JS
+`@wazootech/worlds-sdk` ships the core client abstractions and the in-memory RDF/JS
 backend. Durable backends are published as separate packages.
 
 ### In this package
 
-| Export                      | Role                                                                               |
-| --------------------------- | ---------------------------------------------------------------------------------- |
-| `@worlds/sdk`               | Root barrel: `WorldsSdk`, interfaces, patch types, embedding-service, quad-chunker |
-| `@worlds/sdk/quad-store`    | Quad import/export API, RDF formats, patch transactions                            |
-| `@worlds/sdk/search-index`  | Search index interface and types                                                   |
-| `@worlds/sdk/sparql-engine` | SPARQL engine interface                                                            |
-| `@worlds/sdk/rdfjs`         | In-memory `RdfjsQuadStore` and `RdfjsSearchIndex` over the engine's `MemoryStore`  |
-| `@worlds/sdk/ai-sdk`        | Vercel AI SDK embedding service                                                    |
+| Export                                | Role                                                                               |
+| ------------------------------------- | ---------------------------------------------------------------------------------- |
+| `@wazootech/worlds-sdk`               | Root barrel: `WorldsSdk`, interfaces, patch types, embedding-service, quad-chunker |
+| `@wazootech/worlds-sdk/quad-store`    | Quad import/export API, RDF formats, patch transactions                            |
+| `@wazootech/worlds-sdk/search-index`  | Search index interface and types                                                   |
+| `@wazootech/worlds-sdk/sparql-engine` | SPARQL engine interface                                                            |
+| `@wazootech/worlds-sdk/rdfjs`         | In-memory `RdfjsQuadStore` and `RdfjsSearchIndex` over the engine's `MemoryStore`  |
+| `@wazootech/worlds-sdk/shacl`         | Checks a write against a world's SHACL shapes (see below)                          |
+| `@wazootech/worlds-sdk/ai-sdk`        | Vercel AI SDK embedding service                                                    |
 
 ### External durable backends
 
-| Package                                                                                                            | Persistence                | Search                      | Status                                                                                                                                          |
-| ------------------------------------------------------------------------------------------------------------------ | -------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@worlds/libsql`](https://jsr.io/@worlds/libsql) ([repo](https://github.com/wazootech/worlds-libsql))             | SQLite / Turso Cloud       | Hybrid FTS5 + vector        | **Available** — full SDK factory (`createLibsqlWorldsSdk`); consumes `@worlds/sqlite/sql-core`                                                  |
-| [`@worlds/sqlite`](https://jsr.io/@worlds/sqlite) ([repo](https://github.com/wazootech/worlds-sqlite))             | Local file (`node:sqlite`) | Hybrid FTS5 + sqlite-vec    | **Available** — full SDK factory (`createSqliteWorldsSdk`); canonical SQLite-family source of truth via its driver-free `./sql-core` plan layer |
-| [`@worlds/postgres`](https://jsr.io/@worlds/postgres) ([repo](https://github.com/wazootech/worlds-postgres))       | PostgreSQL + pgvector      | Hybrid tsvector + pgvector  | **Available** — full SDK factory (`createPostgresWorldsSdk`); PostgreSQL-native search; commits through `@worlds/sqlite/sql-core`               |
-| [`@worlds/cloudflare`](https://jsr.io/@worlds/cloudflare) ([repo](https://github.com/wazootech/worlds-cloudflare)) | D1 (miniflare-tested)      | FTS5 keyword via `sql-core` | **Available** — full SDK factory (`createCloudflareWorldsSdk`); consumes `@worlds/sqlite/sql-core`; Vectorize planned                           |
-| [`@worlds/indexeddb`](https://jsr.io/@worlds/indexeddb) ([repo](https://github.com/wazootech/worlds-indexeddb))    | Browser IndexedDB          | JS hybrid TF-IDF + cosine   | **Available** — full SDK factory (`createIndexeddbWorldsSdk`)                                                                                   |
+| Package                                                                                                                                               | Persistence                | Search                      | Status                                                                                                                                          |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@wazootech/worlds-libsql`](https://www.npmjs.com/package/@wazootech/worlds-libsql) ([repo](https://github.com/wazootech/worlds-libsql))             | SQLite / Turso Cloud       | Hybrid FTS5 + vector        | **Available** — full SDK factory (`createLibsqlWorldsSdk`); consumes `@wazootech/worlds-sqlite/sql-core`                                        |
+| [`@wazootech/worlds-sqlite`](https://www.npmjs.com/package/@wazootech/worlds-sqlite) ([repo](https://github.com/wazootech/worlds-sqlite))             | Local file (`node:sqlite`) | Hybrid FTS5 + sqlite-vec    | **Available** — full SDK factory (`createSqliteWorldsSdk`); canonical SQLite-family source of truth via its driver-free `./sql-core` plan layer |
+| [`@wazootech/worlds-postgres`](https://www.npmjs.com/package/@wazootech/worlds-postgres) ([repo](https://github.com/wazootech/worlds-postgres))       | PostgreSQL + pgvector      | Hybrid tsvector + pgvector  | **Available** — full SDK factory (`createPostgresWorldsSdk`); PostgreSQL-native search; commits through `@wazootech/worlds-sqlite/sql-core`     |
+| [`@wazootech/worlds-cloudflare`](https://www.npmjs.com/package/@wazootech/worlds-cloudflare) ([repo](https://github.com/wazootech/worlds-cloudflare)) | D1 (miniflare-tested)      | FTS5 keyword via `sql-core` | **Available** — full SDK factory (`createCloudflareWorldsSdk`); consumes `@wazootech/worlds-sqlite/sql-core`; Vectorize planned                 |
+| [`@wazootech/worlds-indexeddb`](https://www.npmjs.com/package/@wazootech/worlds-indexeddb) ([repo](https://github.com/wazootech/worlds-indexeddb))    | Browser IndexedDB          | JS hybrid TF-IDF + cosine   | **Available** — full SDK factory (`createIndexeddbWorldsSdk`)                                                                                   |
 
 The Deno KV backend (`@worlds/denokv`) is
-[archived](https://github.com/wazootech/worlds-denokv); `@worlds/libsql` (Turso)
+[archived](https://github.com/wazootech/worlds-denokv); `@wazootech/worlds-libsql` (Turso)
 is the supported cloud durable backend. Backend maturity: every durable backend
 ships a full SDK factory through the standard `create*WorldsSdk` assembly.
-`@worlds/sqlite` is additionally the **source of truth for SQLite-family SQL
+`@wazootech/worlds-sqlite` is additionally the **source of truth for SQLite-family SQL
 logic** — it is the easiest backend to test locally (synchronous `node:sqlite`)
-and publishes the shared, driver-free `./sql-core` layer that `@worlds/libsql`,
-`@worlds/cloudflare` and `@worlds/postgres` consume for the commit sequence
+and publishes the shared, driver-free `./sql-core` layer that `@wazootech/worlds-libsql`,
+`@wazootech/worlds-cloudflare` and `@wazootech/worlds-postgres` consume for the commit sequence
 (`commitSqlPatch`, `rebuildSqlSearchIndex`), FTS sanitization, chunk DDL,
 keyword branch plans, and search-result identity (see
 [docs/sql-driver-design.md](docs/sql-driver-design.md)). Quad storage layout and
-each vector-search dialect intentionally stay backend-local: `@worlds/postgres`
+each vector-search dialect intentionally stay backend-local: `@wazootech/worlds-postgres`
 implements PostgreSQL-native search (generated `tsvector`, pgvector cosine, RRF
-fusion) behind the shared commit; `@worlds/indexeddb` runs entirely in-browser
+fusion) behind the shared commit; `@wazootech/worlds-indexeddb` runs entirely in-browser
 and uses the layer 1 helpers in one IndexedDB transaction. Per the
 [de-escalated durable-backend seam decision](#durable-backend-seam-removed-from-worldssdk-de-escalated)
 below, the provider-strategy vocabulary stays backend-internal.
@@ -85,9 +86,9 @@ all graph membership.
 ### In-memory topology (dev, tests, demos)
 
 ```typescript
-import { WorldsSdk } from "@worlds/sdk";
-import { MemoryStore, WazooSparqlEngine } from "@wazoo/sparql-engine";
-import { RdfjsQuadStore, RdfjsSearchIndex } from "@worlds/sdk/rdfjs";
+import { WorldsSdk } from "@wazootech/worlds-sdk";
+import { MemoryStore, WazooSparqlEngine } from "@wazootech/sparql-engine";
+import { RdfjsQuadStore, RdfjsSearchIndex } from "@wazootech/worlds-sdk/rdfjs";
 
 const store = new MemoryStore();
 const client = new WorldsSdk({
@@ -103,7 +104,7 @@ Durable backends wrap their own `*QuadStore`, `*SearchIndex`, and `*RdfjsStore`
 implementations inside the factory:
 
 ```typescript
-import { createLibsqlWorldsSdk } from "@worlds/libsql";
+import { createLibsqlWorldsSdk } from "@wazootech/worlds-libsql";
 ```
 
 The factory returns the same `WorldsSdkInterface` contract. Application code
@@ -148,11 +149,11 @@ const sparqlResponse = await client.sparql({
 
 ## SPARQL engine choice
 
-`@worlds/sdk` is engine-agnostic: the `SparqlEngineInterface` abstraction
+`@wazootech/worlds-sdk` is engine-agnostic: the `SparqlEngineInterface` abstraction
 (`execute(request)`) makes any engine swappable without changing client code.
 The single engine shipped today is:
 
-- **Wazoo** — [`@wazoo/sparql-engine`](https://jsr.io/@wazoo/sparql-engine) is
+- **Wazoo** — [`@wazootech/sparql-engine`](https://www.npmjs.com/package/@wazootech/sparql-engine) is
   the opinionated minimal default. It is a zero-runtime-dependency SPARQL 1.1 &
   1.2 engine that implements `SparqlEngineInterface`, drops into a `WorldsSdk`
   unchanged, and runs over any `rdfjs.Store` (the engine's `MemoryStore` here;
@@ -165,6 +166,34 @@ A custom engine remains feasible through `SparqlEngineInterface`.
 See
 [Wazoopedia decision record](https://github.com/wazootech/wazoopedia/blob/main/wiki/Decision_Sparql_Engine_Rdfjs_Lite.md)
 for the original SPARQL engine rationale.
+
+## SHACL checks on write
+
+`validateWrite` in `src/shacl/` decides whether a write would break a world's
+shapes. A storage package gives it the patch and a `ShaclSource` that reads the
+world, and commits only if it resolves.
+
+- **Shapes live in the world**, in the named graph
+  `https://wazoo.dev/ns/worlds#shapes`. All other graphs together are the data.
+- **Only affected nodes are checked.** From the shapes, `collectReads` works out
+  every kind of fact a check looks at. Following those backwards from the changed
+  facts gives the nodes to check. Only the facts those checks ask for are loaded.
+- **Only new violations count**, so shapes can be added to data that breaks them.
+  A violation is new when the node being checked didn't have it before the write.
+- **Shapes are checked when they are written.** Anything that can't be enforced on
+  every write is refused then: misspelled terms, `sh:sparql`, paths that repeat
+  without end, shapes that refer to themselves, patterns with look-ahead or
+  back-references, and patterns of more than 4,000 characters or 1,000 compiled
+  steps.
+- **The validator is `rdf-validate-shacl`**, at the version the wiki CLI uses, so
+  both give the same answers. Three parts are replaced: pattern matching, which
+  could hang, class checks, which never ended for classes that contain each other,
+  and the limit after which it passes a node it has checked 50 times.
+- **Two writes at the same moment** can each be valid and break a shape together,
+  unless the storage package runs the check and the commit in one transaction.
+
+`whole-world.test.ts` compares the result with a check of the whole world, before
+and after random writes. Set `SHACL_ROUNDS` to try more of them.
 
 ## Scale considerations
 
@@ -179,7 +208,8 @@ review live here, indexed by the wayfinder map
 **Date:** 2026-08-18 · **Status:** Accepted · **Canonical tickets:**
 [worlds-sdk-ts#170](https://github.com/wazootech/worlds-sdk-ts/issues/170)
 (reopened),
-[worlds-sdk-ts#172](https://github.com/wazootech/worlds-sdk-ts/issues/172)
+[worlds-sdk-ts#172](https://github.com/wazootech/worlds-sdk-ts/issues/172) ·
+**Names:** `@worlds/x` is now `@wazootech/worlds-x`
 
 `@worlds/sdk/durable-backend` shipped the provider-seam strategy interfaces
 (`ConnectionDriver`, `SchemaBuilder`, `SearchQueryBuilder`) as the **documented
@@ -207,10 +237,10 @@ recorded in
 
 ## Non-goals
 
-- The hosted Worlds API client (`@worlds/sdk/wazoo`) is available via
-  `createWazooSdk`, backed by `@worlds/client` (peer dependency).
+- The hosted Worlds API client (`@wazootech/worlds-sdk/wazoo`) is available via
+  `createWazooSdk`, backed by `@wazootech/worlds-client`.
 - Durable/immediate persistent backends (LibSQL) are not implemented inside this
-  package. They ship in separate JSR packages with different lifecycle and
+  package. They ship in separate npm packages with different lifecycle and
   dependency profiles.
 - Provider-specific embedding implementations (e.g. OpenAI, Anthropic,
   Gemini-specific embedding code) should not be added to the core package unless

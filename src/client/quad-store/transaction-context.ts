@@ -40,6 +40,10 @@ export function isReplaceImportCommit(context?: TransactionContext): boolean {
 
 /**
  * deduplicateBuffers removes quads that appear in both insert and delete buffers.
+ *
+ * @deprecated The two buffers don't say which operation came last, so this can
+ * lose a delete or an insert. Transaction keeps the last operation on each quad
+ * and no longer calls this function.
  */
 export function deduplicateBuffers(
   insertBuffer: rdfjs.Quad[],

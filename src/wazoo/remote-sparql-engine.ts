@@ -1,4 +1,4 @@
-import { type Client, sparqlWorld } from "@worlds/client";
+import { type Client, sparqlWorld } from "@wazootech/worlds-client";
 import type {
   SparqlEngineInterface,
   SparqlRequest,
@@ -8,11 +8,12 @@ import { parseSparqlResponse } from "./parse-sparql-response.ts";
 
 /**
  * RemoteSparqlEngine implements SparqlEngineInterface by delegating to the
- * Worlds data-plane API via @worlds/client.
+ * Worlds data-plane API via @wazootech/worlds-client.
  *
  * Limitations vs local engines:
  * - `baseIri`, `timeoutMs`, and `signal` are ignored. The API determines
  *   timeout and does not support abort signals.
+ * - `provenance` is ignored. A caller cannot name the writer of a hosted world.
  */
 export class RemoteSparqlEngine implements SparqlEngineInterface {
   constructor(
@@ -23,7 +24,7 @@ export class RemoteSparqlEngine implements SparqlEngineInterface {
   async execute(request: SparqlRequest): Promise<SparqlResponse> {
     const result = await sparqlWorld({
       client: this.client,
-      path: { id: this.worldId },
+      path: { worldId: this.worldId },
       body: { query: request.query },
     });
 

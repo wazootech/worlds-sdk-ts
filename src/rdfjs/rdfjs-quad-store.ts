@@ -17,7 +17,7 @@ import {
   recordPatchChangeLog,
   Transaction,
 } from "@/client/quad-store/mod.ts";
-import { MemoryStore } from "@wazoo/sparql-engine";
+import { MemoryStore } from "@wazootech/sparql-engine";
 import type { RdfjsStoreLike } from "@/client/quad-store/rdfjs-store-like.ts";
 import type {
   ChangeLogEntry,
@@ -127,7 +127,8 @@ export class RdfjsQuadStore implements QuadStoreInterface {
       request.predicate ?? null,
       request.object ?? null,
     );
-    const quads = await collectQuadsFromStream(stream);
+    const matches = await collectQuadsFromStream(stream);
+    const quads = matches.slice(0, request.limit);
     const results = await Promise.all(
       quads.map(async (quad) => {
         const quadId = hashQuad(quad);

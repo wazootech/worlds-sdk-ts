@@ -1,22 +1,89 @@
 {
-  "name": "@worlds/sdk",
-  "private": true,
+  "name": "@wazootech/worlds-sdk",
+  "version": "0.11.6",
+  "description": "Give an agent a knowledge graph it can search and query with SPARQL: in memory, on a Worlds storage package such as SQLite or Postgres, or on the hosted Worlds API.",
+  "keywords": [
+    "wazoo",
+    "worlds",
+    "knowledge-graph",
+    "agent-memory",
+    "rdf",
+    "sparql",
+    "semantic-search"
+  ],
+  "homepage": "https://github.com/wazootech/worlds-sdk-ts#readme",
+  "bugs": "https://github.com/wazootech/worlds-sdk-ts/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wazootech/worlds-sdk-ts.git"
+  },
+  "license": "MIT",
   "type": "module",
-  "description": "Bun toolchain manifest for @worlds/sdk. The published package is described by jsr.json; scripts/check-manifests.ts keeps the two in sync.",
   "packageManager": "bun@1.4.5",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
-    ".": "./src/mod.ts",
-    "./quad-store": "./src/client/quad-store/mod.ts",
-    "./search-index": "./src/client/search-index/mod.ts",
-    "./search-index/embedding-service": "./src/client/search-index/embedding-service/mod.ts",
-    "./search-index/quad-chunker": "./src/client/search-index/quad-chunker/mod.ts",
-    "./sparql-engine": "./src/client/sparql-engine/mod.ts",
-    "./rdfjs": "./src/rdfjs/mod.ts",
-    "./memory": "./src/memory/mod.ts",
-    "./ai-sdk": "./src/ai-sdk/mod.ts",
-    "./tfjs-use": "./src/tfjs-use/mod.ts",
-    "./testing": "./src/testing/mod.ts",
-    "./wazoo": "./src/wazoo/mod.ts"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./quad-store": {
+      "types": "./dist/quad-store.d.ts",
+      "default": "./dist/quad-store.js"
+    },
+    "./search-index": {
+      "types": "./dist/search-index.d.ts",
+      "default": "./dist/search-index.js"
+    },
+    "./search-index/embedding-service": {
+      "types": "./dist/embedding-service.d.ts",
+      "default": "./dist/embedding-service.js"
+    },
+    "./search-index/quad-chunker": {
+      "types": "./dist/quad-chunker.d.ts",
+      "default": "./dist/quad-chunker.js"
+    },
+    "./sparql-engine": {
+      "types": "./dist/sparql-engine.d.ts",
+      "default": "./dist/sparql-engine.js"
+    },
+    "./rdfjs": {
+      "types": "./dist/rdfjs.d.ts",
+      "default": "./dist/rdfjs.js"
+    },
+    "./shacl": {
+      "types": "./dist/shacl.d.ts",
+      "default": "./dist/shacl.js"
+    },
+    "./memory": {
+      "types": "./dist/memory.d.ts",
+      "default": "./dist/memory.js"
+    },
+    "./ai-sdk": {
+      "types": "./dist/ai-sdk.d.ts",
+      "default": "./dist/ai-sdk.js"
+    },
+    "./tfjs-use": {
+      "types": "./dist/tfjs-use.d.ts",
+      "default": "./dist/tfjs-use.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    },
+    "./wazoo": {
+      "types": "./dist/wazoo.d.ts",
+      "default": "./dist/wazoo.js"
+    }
   },
   "scripts": {
     "download:tfjs-use": "bun ./scripts/download-tfjs-use.ts",
@@ -28,30 +95,35 @@
     "fmt:check": "bun fmt --no-script --check",
     "lint": "oxlint --deny-warnings",
     "check": "bun check --no-script",
-    "check:manifests": "bun ./scripts/check-manifests.ts",
     "test": "bun test",
-    "publish:dry": "jsr publish --dry-run --allow-dirty",
-    "ci": "bun run fmt:check && bun run lint && bun run check && bun run check:manifests && bun run test"
+    "build": "tsdown",
+    "check:package": "bun scripts/check-package.ts",
+    "mutation": "stryker run",
+    "ci": "bun run fmt:check && bun run lint && bun run check && bun run test"
   },
   "dependencies": {
+    "@rdfjs/types": "^2.0.1",
+    "@tensorflow/tfjs": "^4.22.0",
+    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
+    "@tensorflow/tfjs-core": "^4.22.0",
+    "@wazootech/sparql-engine": "^0.5.8",
+    "@wazootech/worlds-client": "^0.8.2",
+    "ai": "^6.0.195",
+    "n3": "^2.0.3",
+    "rdf-validate-shacl": "0.6.5",
+    "re2js": "2.10.0",
+    "zod": "^3.25.76 || ^4.1.8"
+  },
+  "devDependencies": {
     "@ai-sdk/google": "^3.0.80",
     "@langchain/core": "^1.1.48",
     "@langchain/textsplitters": "^1.0.1",
-    "@rdfjs/types": "^2.0.1",
     "@std/encoding": "npm:@jsr/std__encoding@^1.0.10",
-    "@std/path": "npm:@jsr/std__path@^1.1.5",
-    "@tensorflow/tfjs": "^4.22.0",
-    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
-    "@types/n3": "1.26.1",
-    "@wazoo/sparql-engine": "npm:@jsr/wazoo__sparql-engine@^0.5.0",
-    "@worlds/client": "npm:@jsr/worlds__client@^0.1.0",
-    "ai": "^6.0.195",
-    "n3": "^2.0.3",
-    "zod": "^4.4.3"
-  },
-  "devDependencies": {
+    "@stryker-mutator/core": "10.1.1",
     "@types/bun": "1.4.5",
-    "jsr": "0.14.3",
-    "oxlint": "1.95.0"
+    "@types/n3": "1.26.1",
+    "oxlint": "1.95.0",
+    "tsdown": "0.23.7",
+    "typescript": "^5.9.2"
   }
 }

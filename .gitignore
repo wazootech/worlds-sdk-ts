@@ -20,3 +20,9 @@ _worlds-*/
 _memory/
 repos/
 deno.lock
+dist/
+# npm pack output.
+*.tgz
+# Mutation tests.
+.stryker-tmp/
+reports/

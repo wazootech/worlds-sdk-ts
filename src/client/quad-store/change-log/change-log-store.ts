@@ -60,10 +60,8 @@ export interface ChangeLogListQuery {
 }
 
 /**
- * ChangeLogStore is the append-only persistence contract for change-log
- * entries. Durable backends implement this over their own storage (one extra
- * table beside the quads, written in the same transaction as the mutation);
- * the in-memory implementation backs RdfjsQuadStore.
+ * ChangeLogStore is the append-only contract for change-log entries. Replaying
+ * them gives the store's state only if the log was on from the first write.
  */
 export interface ChangeLogStore {
   /**
@@ -79,16 +77,16 @@ export interface ChangeLogStore {
   history(quadId: string): Promise<ChangeLogEntry[]>;
 
   /**
-   * asOf replays the log up to the given timestamp and returns the quads
-   * present at that time. Entries are replayed in sequence order; entries
-   * sharing one transaction timestamp are applied together.
+   * asOf replays the log up to the last entry recorded at or before the given
+   * ISO 8601 time, and rejects any other text. Two commits in one millisecond
+   * count together; use asOfSequence to tell them apart.
    */
   asOf(recordedAt: string): Promise<rdfjs.Quad[]>;
 
   /**
    * asOfSequence replays the log up to the given sequence number and returns
-   * the quads present after that entry. Sequence numbers are the durable
-   * cursor: wall-clock timestamps can tie within one millisecond.
+   * the quads present after that entry. A sequence number from the middle of a
+   * transaction gives a state that no reader ever saw.
    */
   asOfSequence(sequence: number): Promise<rdfjs.Quad[]>;
 }

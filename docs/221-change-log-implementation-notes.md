@@ -1,102 +1,168 @@
 # Change log implementation notes
 
-First slice of worlds-sdk-ts #221, on branch `221-change-log`. The change log
-is an opt-in, append-only record of fact-level history beside the current-state
-quads. Current-state quads and hexastore indexes are unchanged, so query speed
-and SPARQL behaviour are unchanged.
+State of [#221](https://github.com/wazootech/worlds-sdk-ts/issues/221) on
+2026-12-04, on the branch `221-change-log`. Nothing here is released.
 
-## What landed
+## Recommendation
 
-An in-memory change log at the patch-commit boundary, the single place
-in-memory mutations flow through in this package: `RdfjsQuadStore.import`
-builds a `Transaction`, the transaction commits a deduplicated patch, and the
-store records change-log entries for that patch after the commit handler
-succeeds.
+Don't ship this as a second log. Provenance shipped after the branch was opened,
+and it already records every real change to a world on Cloudflare D1. It lacks one
+thing that history needs: what a removed fact said. Add that to provenance, and
+keep this branch for its rules and its tests.
 
-New API surface, all exported through `@worlds/sdk/quad-store`:
+## What the branch holds
 
-- `ChangeLogOperation`, `ChangeLogEntry`, `ChangeLogEntryInput`,
-  `ChangeLogListQuery`, and `ChangeLogStore` in
-  `src/client/quad-store/change-log/change-log-store.ts`. Each entry carries a
-  store-scoped sequence number, transaction id, transaction time, operation
-  (`add` or `remove`), the quad and its content-addressed id, plus an optional
-  actor and source.
-- `InMemoryChangeLogStore` in
-  `src/client/quad-store/change-log/in-memory-change-log-store.ts`. Append-only,
-  with `record`, `list`, `history`, `asOf`, and `asOfSequence`. As-of
-  reconstruction replays entries in sequence order; the sequence number is the
-  durable cursor because wall-clock timestamps can tie within one millisecond.
-- `recordPatchChangeLog` in
-  `src/client/quad-store/change-log/record-patch-change-log.ts`. It records
-  removal entries for deletions and replace-mode prior quads, and add entries
-  for insertions, all grouped under one transaction id. Quads the q2 scheme
-  cannot content-address are skipped rather than failing the import, mirroring
-  `recordPatchProvenance`.
-- `RdfjsQuadStore` gains `changeLogEnabled` (off by default) and an injectable
-  `changeLogStore` (defaults to a store-scoped `InMemoryChangeLogStore`). The
-  actor is the import provenance writer and the source is the import provenance
-  source, both supplied on import; no new context field was added.
+An in-memory change log for `RdfjsQuadStore`. It is off by default.
 
-## Atomicity, as far as the in-memory path allows
+- `changeLogEnabled` turns it on. `changeLogStore` can replace the in-memory one.
+- `planChangeLogEntries` works out what a commit really changes, before anything
+  is written: one `remove` for each fact the store loses, one `add` for each fact
+  it gains.
+- `InMemoryChangeLogStore` keeps the entries. `asOf` and `asOfSequence` replay
+  them into the facts that were stored at a time or after an entry.
+- `RdfjsQuadStore.createTransaction` lets a SPARQL engine write through the quad
+  store, as `D1QuadStore.createTransaction` does.
 
-The log is recorded only after the commit handler succeeds and only when the
-log is enabled, so a failed commit writes no log rows, an empty import writes
-no log rows, and a rollback before commit writes no log rows. The in-memory
-append itself is an array push that cannot fail for hashable quads. True
-atomicity, one database transaction holding both the quad mutation and the log
-row, is the durable adapter's job and is not claimed here. Durable adapters
-call `recordPatchChangeLog` inside their own transaction; see the next slice
-below.
+Each entry has a sequence number, a transaction ID, a time, the operation, the
+fact and its ID, and optionally who wrote it and from what source.
 
-## What was deliberately left out
+## Rules it follows
 
-- Hash chain for tamper evidence. Later work, per #221.
-- SHACL validation on writes. Later work, per #221, and owned by #151.
-- Adapter tables for libsql, postgres, sqlite, indexeddb, and cloudflare.
-  Those live in separate packages or later work; this slice is in-memory only.
-- A `WorldsSdk` change-log facade. The query surface in this slice is
-  `quadStore.changeLogStore` plus the exported `recordPatchChangeLog` helper.
-  A facade mirroring `WorldsSdk.provenance` is a follow-up once a durable
-  adapter exists.
-- No change to the default. The log is off by default, per #221.
+- **Net changes only.** A fact that is there before and after a commit has no
+  entry, whatever the commit did to it on the way. Importing it again adds nothing,
+  and a replace import logs the difference.
+- **Commit order.** With the log on, commits of one `RdfjsQuadStore` run one at a
+  time. What a commit changes depends on the one before it.
+- **Refused writes.** A write that SHACL or the store refuses leaves no entries.
+- **Facts without an ID.** An RDF 1.2 triple term has no content-addressed ID. With
+  the log on, a commit that holds one is refused before anything is written.
+  `preparePatch`, which the SQL storage packages use, refuses it too.
+- **Blank nodes** keep the label they have in the store. Exporting a world and
+  importing the text elsewhere gives new labels, so the log of one doesn't fit the
+  other.
 
-## Known gaps in this slice
+`rdfjs-quad-store-change-log-replay.test.ts` runs random imports and SPARQL
+updates, some at the same time and some refused. After each step the replayed log
+has to equal the store. `CHANGE_LOG_ROUNDS=2000` makes it longer.
 
-- SPARQL updates bypass this log. The SPARQL engine writes straight to the
-  underlying store and does not go through `Transaction` or
-  `RdfjsQuadStore.import`, so SPARQL UPDATEs are not logged in this slice. A
-  later slice must hook the SPARQL commit path or route SPARQL updates through
-  a transaction.
-- Direct `Transaction` users outside `RdfjsQuadStore` get no logging unless
-  they call `recordPatchChangeLog` in their own commit handler. That is the
-  intended hook for durable adapters.
-- As-of reconstruction is only accurate from the point logging was enabled. A
-  removal of a quad added before logging is a no-op in replay, and quads
-  written before logging have no entries.
+## Limits
 
-## Open questions from #221, recorded not decided
+- A SPARQL engine without `createTransaction` writes past the log. That includes
+  the engine in `createMemoryWorldsSdk`.
+- The log covers a world only from its first write with the log on. Facts from
+  before are missing from a replay.
+- An in-memory store that fails in the middle of a commit keeps what it wrote, and
+  the log has none of it.
+- This package has no inference. On D1, inferred facts have no provenance either:
+  they can be worked out again from the asserted ones, with the rules of today.
 
-- Is the per-world opt-in the right default, or should history be on for new
-  worlds? Still open. This slice keeps off by default, per the #221 proposal.
-- Can every adapter write the log row atomically with the quad mutation? Not
-  yet checked for postgres, sqlite, indexeddb, and cloudflare. The libsql
-  adapter is the next slice; the others remain unchecked.
-- Does the log replace or complement the named-graph convention for
-  provenance? Decided November 27: it complements named-graph provenance, it
-  does not replace it. The #257 sidecar stays as storage, reification and
-  RDF-star are rejected as storage, `recordedAt` is write time only, and
-  `validFrom` and `validTo` are out of scope for #257.
-- Does import add to a world or replace it? Unverified; it changes what the
-  log records. This slice logs both: merge imports log adds, replace imports
-  log removals for wiped quads plus adds for the new quads.
+## What provenance already covers
 
-## Next slice for a durable libsql adapter
+This compares the log with provenance in `@wazootech/worlds-cloudflare`
+(`src/cloudflare/provenance/`), the only storage package that has it.
 
-The libsql adapter lives outside this repo, in `@worlds/libsql`. Its slice is:
-add one change-log table beside the quads, call `recordPatchChangeLog` inside
-the same database transaction as the quad mutation so the log row and the
-mutation land or fail together, wire the per-world flag off by default, and
-prove it with a test that kills the transaction mid-commit and finds neither
-the quad nor the log row. After that, the SPARQL update path and a
-`WorldsSdk` change-log facade are the remaining gaps before the log can be
-claimed end to end.
+| A change log entry needs         | D1 provenance                                               |
+| -------------------------------- | ----------------------------------------------------------- |
+| Add or remove, real changes only | Yes (`type`, `planD1Provenance`)                            |
+| ID of the fact                   | Yes (`quad_id`)                                             |
+| Time, writer, source             | Yes                                                         |
+| Order                            | Yes (`record_id`)                                           |
+| Same batch as the facts          | Yes, for a commit that fits one batch                       |
+| Imports and SPARQL updates       | Yes                                                         |
+| What a fact said                 | Only while it is stored: the `quads` row with the same ID   |
+| Which changes were one commit    | No. They share a time, which two commits can also do        |
+| From when the records are whole  | No. Turning provenance on leaves no mark                    |
+| Link to the value it replaced    | Yes (`supersedes_quad_id`), which this branch does not have |
+
+A separate log would store every column of a provenance record again, and the text
+of every fact a second time. Only the text of removed facts is new.
+
+Starting from the stored facts, undo the records from the newest to the oldest. A
+`write` takes its fact away, and a `remove` brings it back. That needs the text of
+removed facts and nothing else. A test on a local D1 did this with the published
+provenance and a small table of removed facts. It gave back all 216 earlier states
+of 12 random worlds, half of them with inference on. The test is not in any
+repository.
+
+Two things have to change before provenance can serve as history:
+
+- **Overlapping requests on D1.** A commit decides what to record before its batch
+  runs. When another request changes the same fact in between, the record is wrong.
+  Both cases were reproduced on a local D1: a delete that left no `remove` record,
+  and one new fact with two `write` records. The records have to be worked out in
+  SQL, inside the batch.
+- **The in-memory store.** Its provenance records every insertion again, also of
+  facts that are already there. Undoing such a record would remove a fact that was
+  there before. It has to follow the rule D1 follows, and `planChangeLogEntries`
+  is that rule.
+
+## Storage cost
+
+Bytes per row with the indexes, measured with 10,000 facts in SQLite, using D1's
+own table definition for provenance and for `quads`. The other two tables are
+sketches.
+
+| Row                                           | 40-character text | 400-character text |
+| --------------------------------------------- | ----------------- | ------------------ |
+| The stored fact itself, with seven indexes    | 1,158             | 4,359              |
+| Provenance record (today)                     | 236               | 236                |
+| Separate change log entry                     | 532               | 979                |
+| Removed fact, kept once however often it goes | 274               | 684                |
+
+A separate log pays for every add and every remove. Keeping removed facts costs
+nothing until something is removed.
+
+## Steps to finish it
+
+Each step needs the one before it. Versions are published between repositories.
+
+- **`worlds-cloudflare`**: work out provenance records inside the batch. This is
+  worth doing by itself, because provenance is live. Risk: it changes the write
+  path of every world with provenance, and commits too large for one batch need
+  their cleanup rewritten.
+- **`worlds-sdk-ts`**: replace this branch's log with an option on provenance to
+  keep removed facts, a commit ID on each record, and a way to read a past state.
+  Make the in-memory store record real changes only. Put the replay test in
+  `@wazootech/worlds-sdk/testing`, so that every storage package runs it. Risk: the
+  in-memory change is visible to anyone who counts records.
+- **`worlds-cloudflare`**: a table of removed facts, filled from `quads` in the
+  same batch as the delete. Add a mark for when recording started, a call that
+  erases facts with their records, and the table to `purgeWorld`. Risk: a replace
+  import copies a whole world, which counts as rows written.
+- **`worlds-api`**: first delete the new table's rows when a deleted world is
+  purged, and only then add the setting, a scope for reading history, and the
+  routes. In the other order, a purged world leaves its removed facts behind. A
+  merge there deploys to production.
+- **`worlds-client-ts`**, then `wazoo-cli`, `wazoo-console` and the docs.
+- **Other storage packages** (`worlds-sqlite`, `worlds-libsql`, `worlds-postgres`,
+  `worlds-indexeddb`) have no provenance at all, so they need that first. The first
+  three share the commit code in `@wazootech/worlds-sqlite/sql-core`.
+
+## Decisions for the owner
+
+- **Build it now?** Recommended: only the fix for overlapping requests. Nobody has
+  asked for the rest, and it adds a duty to delete.
+- **Separate log or part of provenance?** Recommended: part of provenance. The
+  separate log stores almost everything twice.
+- **Opt-in or on by default?** Recommended: opt-in, per world. The design on #221
+  says on by default. That choice is what makes encryption and key custody
+  necessary, because every customer's deleted facts would be kept unasked.
+- **May removed facts stay readable?** Recommended: only in worlds that opted in,
+  with a scope of its own that no key has by default. Deleting a fact has to have a
+  second form that also erases its history.
+- **What happens to the records of an erased fact?** Recommended: delete them too.
+  An ID is a plain hash of the fact, so a short fact can be found by trying values.
+  This already matters today: records outlive the facts they describe, and only
+  deleting the world removes them.
+- **Encryption and keys?** Recommended: none in the first version. Stored facts are
+  not encrypted by us either, and with opt-in, erasing can be deleting rows. The
+  limit to state is that database backups keep erased rows until they expire. Build
+  encryption when a customer wants to hold the key.
+- **A hash chain?** Recommended: no. A chain proves something only if its head is
+  kept by someone other than us. It also needs all commits of a world in one line,
+  and it has to survive erasure.
+- **How long to keep history?** Recommended: until the customer erases it or
+  deletes the world, counted as storage. Add a limit per world when someone needs
+  one. Provenance records have no limit today.
+- **Should exports carry history?** Recommended: not in the first version, because
+  blank nodes get new labels on import.

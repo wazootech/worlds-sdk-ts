@@ -3,7 +3,7 @@ import { DataFactory, Store } from "n3";
 import {
   hashQuad,
   InMemoryChangeLogStore,
-  recordPatchChangeLog,
+  planChangeLogEntries,
 } from "@/client/quad-store/mod.ts";
 import { RdfjsQuadStore } from "./rdfjs-quad-store.ts";
 
@@ -163,40 +163,45 @@ test("RdfjsQuadStore.import writes no change-log rows for an empty import", asyn
   expect(await quadStore.changeLogStore.list()).toStrictEqual([]);
 });
 
-test("recordPatchChangeLog records removals and additions under one transaction", async () => {
-  const changeLogStore = new InMemoryChangeLogStore();
+test("planChangeLogEntries plans removals and additions under one transaction", () => {
   const corrected = quad(
     namedNode("http://example.org/s1"),
     namedNode("http://example.org/p1"),
     literal("new-value"),
   );
-
-  const entries = await recordPatchChangeLog({
-    changeLogStore,
-    patch: { insertions: [corrected], deletions: [fixtureQuad1] },
-    context: { provenance: { writer: "v2", source: "correction-feed" } },
+  const shared = {
     transactionId: "transaction-1",
+    recordedAt: "2026-12-04T00:00:00.000Z",
+    actor: "v2",
+    source: "correction-feed",
+  };
+
+  const entries = planChangeLogEntries({
+    patch: {
+      insertions: [corrected],
+      deletions: [fixtureQuad1, fixtureQuad2],
+    },
+    context: { provenance: { writer: "v2", source: "correction-feed" } },
+    storedQuads: [fixtureQuad1],
+    transactionId: shared.transactionId,
+    recordedAt: shared.recordedAt,
   });
 
-  expect(entries.map((entry) => entry.operation)).toStrictEqual([
-    "remove",
-    "add",
+  // fixtureQuad2 was not stored, so removing it changed nothing.
+  expect(entries).toStrictEqual([
+    {
+      ...shared,
+      operation: "remove",
+      quadId: hashQuad(fixtureQuad1),
+      quad: fixtureQuad1,
+    },
+    {
+      ...shared,
+      operation: "add",
+      quadId: hashQuad(corrected),
+      quad: corrected,
+    },
   ]);
-  expect(entries.map((entry) => entry.transactionId)).toStrictEqual([
-    "transaction-1",
-    "transaction-1",
-  ]);
-  expect(entries[0].quadId).toStrictEqual(hashQuad(fixtureQuad1));
-  expect(entries[1].quadId).toStrictEqual(hashQuad(corrected));
-  expect(entries[1].actor).toStrictEqual("v2");
-  expect(entries[1].source).toStrictEqual("correction-feed");
-
-  expect(
-    await changeLogStore.list({ transactionId: "transaction-1" }),
-  ).toStrictEqual(entries);
-  expect(await changeLogStore.list({ transactionId: "other" })).toStrictEqual(
-    [],
-  );
 });
 
 test("RdfjsQuadStore honors an injected changeLogStore", async () => {

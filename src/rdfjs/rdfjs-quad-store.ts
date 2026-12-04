@@ -5,7 +5,7 @@ import type {
   ImportRequest,
   QuadStoreInterface,
 } from "@/client/quad-store/mod.ts";
-import type { TransactionContext } from "@/client/quad-store/mod.ts";
+import type { Patch, TransactionContext } from "@/client/quad-store/mod.ts";
 import {
   collectQuadsFromStream,
   createRdfjsStoreCommitHandler,
@@ -14,13 +14,12 @@ import {
   importViaTransaction,
   InMemoryChangeLogStore,
   InMemoryProvenanceStore,
-  recordPatchChangeLog,
+  planChangeLogEntries,
   Transaction,
 } from "@/client/quad-store/mod.ts";
 import { MemoryStore } from "@wazootech/sparql-engine";
 import type { RdfjsStoreLike } from "@/client/quad-store/rdfjs-store-like.ts";
 import type {
-  ChangeLogEntry,
   ChangeLogStore,
   ProvenanceQueryRequest,
   ProvenanceQueryResponse,
@@ -39,10 +38,7 @@ export interface RdfjsQuadStoreOptions {
   store?: RdfjsStoreLike;
 
   /** commit optionally overrides how transactions are persisted. */
-  commit?: (
-    patch: import("@/client/quad-store/mod.ts").Patch,
-    context?: import("@/client/quad-store/mod.ts").TransactionContext,
-  ) => Promise<void>;
+  commit?: (patch: Patch, context?: TransactionContext) => Promise<void>;
 
   /**
    * provenanceStore optionally overrides the sidecar provenance store.
@@ -51,14 +47,15 @@ export interface RdfjsQuadStoreOptions {
   provenanceStore?: ProvenanceStore;
 
   /**
-   * changeLogEnabled turns on the opt-in change log for this store.
-   * Defaults to false; worlds that do not need history pay no storage.
+   * changeLogEnabled records what every commit adds and removes, removed facts
+   * included. Defaults to false. Only writes made through this quad store are
+   * recorded: give a SPARQL engine `createTransaction`, or it writes past it.
    */
   changeLogEnabled?: boolean;
 
   /**
-   * changeLogStore optionally overrides the append-only change-log store.
-   * Defaults to an InMemoryChangeLogStore scoped to this store instance.
+   * changeLogStore optionally overrides where entries go. Without
+   * changeLogEnabled it stays empty. Defaults to an InMemoryChangeLogStore.
    */
   changeLogStore?: ChangeLogStore;
 }
@@ -68,10 +65,9 @@ export interface RdfjsQuadStoreOptions {
  * an underlying in-memory or compatible RDFJS Store. Every commit records
  * sidecar provenance: write records for insertions, removal tombstones for
  * deletions and replace-mode wipes, and supersedesQuadId links when a commit
- * replaces a quad sharing subject, predicate, and graph. When changeLogEnabled
- * is true, every commit also records append-only change-log entries (add and
- * remove operations with transaction id, time, actor, and source) after the
- * commit handler succeeds, so a failed commit writes no log rows.
+ * replaces a quad sharing subject, predicate, and graph. With changeLogEnabled,
+ * commits run one at a time and each one's net changes go to the change log once
+ * the commit handler has succeeded.
  */
 export class RdfjsQuadStore implements QuadStoreInterface {
   public readonly provenanceStore: ProvenanceStore;
@@ -79,6 +75,9 @@ export class RdfjsQuadStore implements QuadStoreInterface {
   public readonly changeLogEnabled: boolean;
 
   private readonly store: RdfjsStoreLike;
+
+  /** lastCommit settles when the newest logged commit has; it never rejects. */
+  private lastCommit: Promise<void> = Promise.resolve();
 
   public constructor(private readonly options?: RdfjsQuadStoreOptions) {
     this.store = options?.store ?? new MemoryStore();
@@ -90,23 +89,19 @@ export class RdfjsQuadStore implements QuadStoreInterface {
   }
 
   public async import(request: ImportRequest): Promise<void> {
-    const commitHandler =
-      this.options?.commit ?? createRdfjsStoreCommitHandler(this.store);
     await importViaTransaction(request, {
-      createTransaction: () =>
-        new Transaction({
-          commit: async (patch, context) => {
-            const priorQuads =
-              context?.importMode === "replace"
-                ? await collectAllQuads(this.store)
-                : [];
-            await commitHandler(patch, context);
-            await this.recordProvenance(patch, context, priorQuads);
-            if (this.changeLogEnabled) {
-              await this.recordChangeLog(patch, context, priorQuads);
-            }
-          },
-        }),
+      createTransaction: () => this.createTransaction(),
+    });
+  }
+
+  /**
+   * createTransaction returns a Transaction that commits like an import does.
+   * Give it to a SPARQL engine so that updates are recorded too. Its commit uses
+   * `defaults` when it is given no context of its own.
+   */
+  public createTransaction(defaults?: TransactionContext): Transaction {
+    return new Transaction({
+      commit: (patch, context) => this.commit(patch, context ?? defaults),
     });
   }
 
@@ -143,34 +138,39 @@ export class RdfjsQuadStore implements QuadStoreInterface {
     return { results };
   }
 
-  private recordProvenance(
-    patch: import("@/client/quad-store/mod.ts").Patch,
+  private commit(patch: Patch, context?: TransactionContext): Promise<void> {
+    if (!this.changeLogEnabled) return this.write(patch, context);
+    // What a commit changes depends on the one before it, and so does the order
+    // of the log.
+    const commit = this.lastCommit.then(() => this.write(patch, context));
+    this.lastCommit = commit.catch(() => {});
+    return commit;
+  }
+
+  private async write(
+    patch: Patch,
     context?: TransactionContext,
-    priorQuads: rdfjs.Quad[] = [],
   ): Promise<void> {
-    return recordPatchProvenance({
+    const commitHandler =
+      this.options?.commit ?? createRdfjsStoreCommitHandler(this.store);
+    const replacing = context?.importMode === "replace";
+    const priorQuads = replacing ? await collectAllQuads(this.store) : [];
+    const entries = this.changeLogEnabled
+      ? planChangeLogEntries({
+          patch,
+          context,
+          storedQuads: replacing
+            ? priorQuads
+            : await collectStoredQuads(this.store, patch),
+          transactionId: crypto.randomUUID(),
+        })
+      : [];
+    await commitHandler(patch, context);
+    for (const entry of entries) await this.changeLogStore.record(entry);
+    await recordPatchProvenance({
       provenanceStore: this.provenanceStore,
       patch,
       context,
-      priorQuads,
-    });
-  }
-
-  /**
-   * recordChangeLog appends one change-log entry per added or removed quad
-   * in the patch, grouped under one fresh transaction id. It runs only after
-   * the commit handler succeeds, so a failed commit writes no log rows.
-   */
-  private recordChangeLog(
-    patch: import("@/client/quad-store/mod.ts").Patch,
-    context?: TransactionContext,
-    priorQuads: rdfjs.Quad[] = [],
-  ): Promise<ChangeLogEntry[]> {
-    return recordPatchChangeLog({
-      changeLogStore: this.changeLogStore,
-      patch,
-      context,
-      transactionId: crypto.randomUUID(),
       priorQuads,
     });
   }
@@ -181,4 +181,20 @@ export class RdfjsQuadStore implements QuadStoreInterface {
  */
 async function collectAllQuads(store: RdfjsStoreLike): Promise<rdfjs.Quad[]> {
   return await collectQuadsFromStream(store.match(null, null, null, null));
+}
+
+/**
+ * collectStoredQuads finds which quads of a patch are in the store.
+ */
+async function collectStoredQuads(
+  store: RdfjsStoreLike,
+  patch: Patch,
+): Promise<rdfjs.Quad[]> {
+  const found: rdfjs.Quad[] = [];
+  for (const quad of [...patch.deletions, ...patch.insertions]) {
+    const { subject, predicate, object, graph } = quad;
+    const stream = store.match(subject, predicate, object, graph);
+    found.push(...(await collectQuadsFromStream(stream)));
+  }
+  return found;
 }

@@ -18,11 +18,11 @@ export class InMemoryChangeLogStore implements ChangeLogStore {
   private readonly byTransactionId = new Map<string, ChangeLogEntry[]>();
 
   public record(input: ChangeLogEntryInput): Promise<ChangeLogEntry> {
-    const entry: ChangeLogEntry = {
+    const entry: ChangeLogEntry = Object.freeze({
       ...input,
       sequence: this.entries.length + 1,
       recordedAt: input.recordedAt ?? new Date().toISOString(),
-    };
+    });
     this.entries.push(entry);
     appendToIndex(this.byQuadId, entry.quadId, entry);
     appendToIndex(this.byTransactionId, entry.transactionId, entry);
@@ -38,26 +38,30 @@ export class InMemoryChangeLogStore implements ChangeLogStore {
     } else {
       matches = this.entries;
     }
-    const filtered =
-      query?.operation !== undefined
-        ? matches.filter((entry) => entry.operation === query.operation)
-        : matches;
-    return Promise.resolve([...filtered]);
+    const { operation, transactionId } = query ?? {};
+    return Promise.resolve(
+      matches.filter(
+        (entry) =>
+          (operation === undefined || entry.operation === operation) &&
+          (transactionId === undefined ||
+            entry.transactionId === transactionId),
+      ),
+    );
   }
 
   public history(quadId: string): Promise<ChangeLogEntry[]> {
     return Promise.resolve([...(this.byQuadId.get(quadId) ?? [])]);
   }
 
-  public asOf(recordedAt: string): Promise<rdfjs.Quad[]> {
-    const cutoff = this.entries.reduce(
-      (highest, entry) =>
-        entry.recordedAt <= recordedAt
-          ? Math.max(highest, entry.sequence)
-          : highest,
-      0,
-    );
-    return this.asOfSequence(cutoff);
+  public async asOf(recordedAt: string): Promise<rdfjs.Quad[]> {
+    const time = Date.parse(recordedAt);
+    if (Number.isNaN(time)) {
+      throw new RangeError("Change log time must be an ISO 8601 timestamp.");
+    }
+    const last = this.entries
+      .filter((entry) => Date.parse(entry.recordedAt) <= time)
+      .at(-1);
+    return await this.asOfSequence(last?.sequence ?? 0);
   }
 
   public asOfSequence(sequence: number): Promise<rdfjs.Quad[]> {

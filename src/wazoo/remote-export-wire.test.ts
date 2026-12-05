@@ -31,14 +31,19 @@ const requests: string[] = [];
 
 const server = createServer((req, res) => {
   requests.push(req.url ?? "");
-  if (failing) {
-    res.statusCode = 404;
-    res.setHeader("Content-Type", "application/json");
-    const error = { code: "NOT_FOUND", message: "World database not found" };
-    return res.end(JSON.stringify({ error }));
-  }
   const url = new URL(req.url ?? "", "http://localhost");
   const format = url.searchParams.get("format") ?? "application/json";
+  const refuse = (status: number, code: string, message: string) => {
+    res.statusCode = status;
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ error: { code, message } }));
+  };
+  if (failing || url.pathname !== "/worlds/w_test/export") {
+    return refuse(404, "NOT_FOUND", "World database not found");
+  }
+  if (!["application/json", "application/n-quads"].includes(format)) {
+    return refuse(400, "UNSUPPORTED_FORMAT", `'${format}' is not supported`);
+  }
   const json = format === "application/json";
   const offset = Number(url.searchParams.get("offset") ?? "0");
   const limit = Number(

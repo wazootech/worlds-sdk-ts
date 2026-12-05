@@ -1,6 +1,6 @@
 {
   "name": "@wazootech/worlds-sdk",
-  "version": "0.11.6",
+  "version": "0.11.7",
   "description": "Give an agent a knowledge graph it can search and query with SPARQL: in memory, on a Worlds storage package such as SQLite or Postgres, or on the hosted Worlds API.",
   "keywords": [
     "wazoo",

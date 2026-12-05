@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `export()` on a hosted world (`@wazootech/worlds-sdk/wazoo`) returns every quad.
+  It returned only the first 1,000, lost the difference between a literal and an
+  IRI with the same text, and dropped language tags and datatypes. With
+  `format: { kind: "serialized" }` it threw; it now writes the `contentType` asked
+  for, as the other stores do. It reads the world as N-Quads and
+  follows `X-Next-Offset` when the API pages.
+
 ## 0.11.6 (2026-12-03)
 
 ### Fixed

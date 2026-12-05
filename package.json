@@ -107,7 +107,7 @@
     "@tensorflow/tfjs-backend-wasm": "^4.22.0",
     "@tensorflow/tfjs-core": "^4.22.0",
     "@wazootech/sparql-engine": "^0.5.8",
-    "@wazootech/worlds-client": "^0.8.2",
+    "@wazootech/worlds-client": "^0.8.5",
     "ai": "^6.0.195",
     "n3": "^2.0.3",
     "rdf-validate-shacl": "0.6.5",

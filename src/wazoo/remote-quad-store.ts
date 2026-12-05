@@ -1,18 +1,19 @@
-import type * as rdfjs from "@rdfjs/types";
 import {
   type Client,
   exportWorld,
   importWorld,
 } from "@wazootech/worlds-client";
-import { serializeTurtle } from "@wazootech/sparql-engine";
-import { materializeImportQuads } from "@/client/quad-store/rdf-formats.ts";
+import { parseTurtleQuads, serializeTurtle } from "@wazootech/sparql-engine";
+import {
+  exportQuadsResponse,
+  materializeImportQuads,
+} from "@/client/quad-store/rdf-formats.ts";
 import type {
   ExportRequest,
   ExportResponse,
   ImportRequest,
   QuadStoreInterface,
 } from "@/client/quad-store/mod.ts";
-import { parseNQuadsTerm } from "./term-parser.ts";
 
 /**
  * RemoteQuadStore implements QuadStoreInterface by delegating to the Worlds
@@ -56,64 +57,33 @@ export class RemoteQuadStore implements QuadStoreInterface {
   }
 
   async export(request: ExportRequest): Promise<ExportResponse> {
-    const format =
-      request.format.kind === "serialized"
-        ? (request.format.contentType ?? "application/n-quads")
-        : undefined;
-
-    const result = await exportWorld({
-      client: this.client,
-      path: { worldId: this.worldId },
-      query: format ? { format } : undefined,
-    });
-
-    if (result.error) {
-      throw new Error(
-        `Export failed: ${result.error.error.code} — ${result.error.error.message}`,
-      );
-    }
-
-    const data = result.data;
-    const quads: rdfjs.Quad[] = data.quads.map((q) => apiQuadToRdfjs(q));
-
-    if (request.format.kind === "quads") {
-      return { kind: "quads", quads };
-    }
-
-    const contentType = request.format.contentType ?? "application/n-quads";
-    const serialized = serializeTurtle(quads, { format: "n-quads" });
-    return { kind: "serialized", data: serialized, contentType };
+    const text = await this.readNQuads();
+    return exportQuadsResponse(parseTurtleQuads(text), request);
   }
-}
 
-/**
- * apiQuadToRdfjs converts a Worlds API quad object into an RDF/JS Quad.
- */
-function apiQuadToRdfjs(q: {
-  subject: string;
-  predicate: string;
-  object: string;
-  graph?: string;
-}): rdfjs.Quad {
-  return {
-    termType: "Quad" as const,
-    value: "",
-    subject: parseNQuadsTerm(q.subject) as rdfjs.Quad_Subject,
-    predicate: parseNQuadsTerm(q.predicate) as rdfjs.Quad_Predicate,
-    object: parseNQuadsTerm(q.object) as rdfjs.Quad_Object,
-    graph: q.graph
-      ? (parseNQuadsTerm(q.graph) as rdfjs.Quad_Graph)
-      : ({
-          termType: "DefaultGraph" as const,
-          value: "",
-        } as rdfjs.DefaultGraph),
-    equals(other: rdfjs.Term): boolean {
-      if (other.termType !== "Quad") return false;
-      return (
-        this.subject.equals(other.subject) &&
-        this.predicate.equals(other.predicate) &&
-        this.object.equals(other.object)
-      );
-    },
-  };
+  /**
+   * readNQuads reads the whole world as N-Quads, which keeps term types and
+   * named graphs. The API returns the whole world in one response when no
+   * limit is given, but it signals any further page with X-Next-Offset.
+   */
+  private async readNQuads(): Promise<string> {
+    const pages: string[] = [];
+    let offset: string | undefined;
+    do {
+      const result = await exportWorld({
+        client: this.client,
+        path: { worldId: this.worldId },
+        query: { format: "application/n-quads", offset },
+        parseAs: "text",
+      });
+      if (result.error) {
+        throw new Error(
+          `Export failed: ${result.error.error.code} — ${result.error.error.message}`,
+        );
+      }
+      pages.push(String(result.data));
+      offset = result.response?.headers.get("X-Next-Offset") ?? undefined;
+    } while (offset !== undefined);
+    return pages.join("\n");
+  }
 }

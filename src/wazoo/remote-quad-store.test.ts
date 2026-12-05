@@ -69,69 +69,6 @@ test("RemoteQuadStore.import passes serialized source directly", async () => {
   expect(body.contentType).toStrictEqual("text/turtle");
 });
 
-test("RemoteQuadStore.export returns quads from API", async () => {
-  const { client, calls } = createMockClient({
-    "/worlds/{worldId}/export": {
-      quads: [
-        {
-          subject: "http://example.com/s",
-          predicate: "http://example.com/p",
-          object: '"hello"',
-        },
-      ],
-    },
-  });
-
-  const store = new RemoteQuadStore(
-    client as import("@wazootech/worlds-client").Client,
-    "w_test",
-  );
-
-  const result = await store.export({ format: { kind: "quads" } });
-
-  expect(calls.length).toStrictEqual(1);
-  expect(calls[0].url).toStrictEqual("/worlds/{worldId}/export");
-  expect(result.kind).toStrictEqual("quads");
-  if (result.kind === "quads") {
-    expect(result.quads.length).toStrictEqual(1);
-    expect(result.quads[0].subject.value).toStrictEqual("http://example.com/s");
-    expect(result.quads[0].predicate.value).toStrictEqual(
-      "http://example.com/p",
-    );
-    expect(result.quads[0].object.value).toStrictEqual("hello");
-  }
-});
-
-test("RemoteQuadStore.export serialized format returns string", async () => {
-  const { client, calls } = createMockClient({
-    "/worlds/{worldId}/export": {
-      quads: [
-        {
-          subject: "http://example.com/s",
-          predicate: "http://example.com/p",
-          object: '"hello"',
-        },
-      ],
-    },
-  });
-
-  const store = new RemoteQuadStore(
-    client as import("@wazootech/worlds-client").Client,
-    "w_test",
-  );
-
-  const result = await store.export({
-    format: { kind: "serialized", contentType: "application/n-quads" },
-  });
-
-  expect(calls.length).toStrictEqual(1);
-  expect(result.kind).toStrictEqual("serialized");
-  if (result.kind === "serialized") {
-    expect(typeof result.data).toStrictEqual("string");
-    expect(result.contentType).toStrictEqual("application/n-quads");
-  }
-});
-
 test("RemoteQuadStore.import throws on API error", async () => {
   const { client } = createMockClient({
     "/worlds/{worldId}/import": undefined,

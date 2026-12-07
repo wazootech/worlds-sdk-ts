@@ -6,6 +6,7 @@
   <em>Persistent, edge-native knowledge graph storage for agents.</em>
   <br /><br />
   <a href="https://www.npmjs.com/package/@wazootech/worlds-sdk"><img src="https://img.shields.io/npm/v/%40wazootech%2Fworlds-sdk" alt="npm" /></a>
+  <a href="https://www.npmjs.com/package/@wazootech/worlds-sdk"><img src="https://img.shields.io/npm/dm/%40wazootech%2Fworlds-sdk" alt="npm downloads" /></a>
   <a href="https://github.com/wazootech/worlds-sdk-ts"><img src="https://img.shields.io/badge/GitHub-black?logo=github" alt="GitHub" /></a>
   <a href="https://deepwiki.com/wazootech/worlds-sdk-ts"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
 </p>

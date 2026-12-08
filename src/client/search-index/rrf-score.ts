@@ -46,9 +46,8 @@ export function normalizeRrfScore(
   k: number = DEFAULT_RRF_K,
 ): number {
   if (!(Number.isFinite(rank) && rank >= 0)) {
-    throw new RangeError(
-      `normalizeRrfScore: rank must be a finite number >= 0, got ${rank}`,
-    );
+    const message = `rank must be a finite number >= 0, got ${rank}`;
+    throw new RangeError(`normalizeRrfScore: ${message}`);
   }
   if (!Number.isFinite(k) || k <= 0) {
     throw new RangeError(

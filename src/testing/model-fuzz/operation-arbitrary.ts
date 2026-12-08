@@ -2,6 +2,7 @@ import fc from "fast-check";
 import type { TermArbitraries } from "./term-arbitraries.ts";
 import { updateStepArbitrary } from "./update-step-arbitrary.ts";
 import type {
+  ModelObject,
   ModelOperation,
   ModelQuad,
   ModelQuery,
@@ -16,6 +17,22 @@ interface ImportTextFields {
   format: SerializedFormat;
   quads: ModelQuad[];
   escape: boolean;
+}
+
+/**
+ * withQuadLabels puts `q` before the blank node labels of quads passed as
+ * RDF/JS terms. Those labels are stored as given, so a later export writes them
+ * out; without the prefix a generated document could equal that export, and
+ * the store would rightly reuse its nodes where the model expects new ones.
+ */
+function withQuadLabels(quad: ModelQuad): ModelQuad {
+  const prefixed = <T extends ModelObject>(term: T): T =>
+    term.kind === "blank" ? { ...term, label: `q${term.label}` } : term;
+  return {
+    ...quad,
+    subject: prefixed(quad.subject),
+    object: prefixed(quad.object),
+  };
 }
 
 /** withoutGraphsForTriples keeps N-Triples documents in the default graph, which is all N-Triples can say. */
@@ -65,7 +82,11 @@ export function operationArbitrary(
       2,
       fc
         .record({ mode, quads: terms.quads(true) })
-        .map((fields): ModelOperation => ({ op: "importQuads", ...fields })),
+        .map((fields): ModelOperation => ({
+          op: "importQuads",
+          ...fields,
+          quads: fields.quads.map(withQuadLabels),
+        })),
     ),
     operation(2, importText.map(withoutGraphsForTriples)),
     operation(

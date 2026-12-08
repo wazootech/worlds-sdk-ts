@@ -5,6 +5,11 @@
  * backend and on the in-memory reference, and after every step compares the
  * stored quads with a trusted model and a random query with the reference.
  *
+ * A backend that commits through the shared hashing path (`prepareCommit`,
+ * `hashQuads`) cannot store RDF 1.2 triple terms yet
+ * (wazootech/worlds-sdk-ts#331), so run it with
+ * `features: { tripleTerms: false }` until that is fixed.
+ *
  * Run a few hundred seeded cases in CI with `runModelFuzz`, and long runs
  * locally with a fresh seed. A failure prints the shrunk sequence, the seed and
  * the path that replay it.

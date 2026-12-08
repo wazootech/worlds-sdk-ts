@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import process from "node:process";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
+import { runTool } from "../run-tool.ts";
 import { fingerprint, keepIfValid } from "./incremental.ts";
 import { countReused } from "./stryker.ts";
 
@@ -37,7 +38,19 @@ describe("keepIfValid", () => {
   });
 });
 
-describe("fingerprint", () => {
+/**
+ * tracked says whether Git tracks package.json here. It does not in Stryker's
+ * sandbox, a gitignored copy of the checkout, where fingerprint sees no files.
+ */
+function tracked(cwd: string): boolean {
+  try {
+    return runTool(cwd, "git", ["ls-files", "--", "package.json"]) !== "";
+  } catch {
+    return false;
+  }
+}
+
+describe("fingerprint", { skip: !tracked(process.cwd()) }, () => {
   const cwd = process.cwd();
   const all = fingerprint(cwd, []);
 

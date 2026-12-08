@@ -37,6 +37,7 @@ export function readAliases(tsconfig: string | undefined): PathAlias[] {
   }));
 }
 
+/** candidates lists the paths a relative or aliased specifier may name. */
 function candidates(
   spec: string,
   from: string,

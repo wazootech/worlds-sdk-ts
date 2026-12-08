@@ -231,24 +231,23 @@ export const typedLiteralsWorld: ParityFixture = {
 };
 
 /**
- * rdfStarWorld declares the RDF-star corpus category (RDF 1.2 quoted-triple
- * syntax). Under RDF 1.2 occurrence semantics, the quoted-triple subject
+ * rdfStarWorld is the RDF 1.2 triple-term corpus category, required of every
+ * backend. Under RDF 1.2 occurrence semantics, the quoted-triple subject
  * statement expands to a reification quad (an anonymous reifier with
- * rdf:reifies) plus the claim, so the world holds 3 quads. The SPARQL engine
- * models quoted triples, but the durable reference cannot store them yet
- * (the backend-neutral Term layer throws on Quad terms), so this fixture is
- * gated "declared": it runs and is reported, but does not fail the suite
- * until the reference lands RDF-star storage.
+ * rdf:reifies and a triple-term object) plus the claim, and the explicit
+ * `<<( s p o )>>` statement stores a triple term as an object, so the world
+ * holds 4 quads. Every commit path hashes these quads (hashQuad's canonical
+ * N-Quads 1.2 form), so a backend must store and return triple terms.
  */
 export const rdfStarWorld: ParityFixture = {
   name: "rdfStarWorld",
   nquads: [
     '<< <urn:alice> <urn:likes> <urn:sailing> >> <urn:claims> "yes" .',
     '<urn:alice> <urn:notes> "alice keeps a journal" .',
+    '<urn:bob> <urn:heard> <<( <urn:alice> <urn:likes> "tea"@en )>> .',
   ].join("\n"),
-  totalQuads: 3,
-  graphSizes: { "": 3 },
-  gate: "declared",
+  totalQuads: 4,
+  graphSizes: { "": 4 },
   sparql: [
     {
       name: "quoted-triple pattern matches the RDF-star fact",
@@ -257,6 +256,14 @@ export const rdfStarWorld: ParityFixture = {
       expected: {
         kind: "select",
         bindings: [{ o: { type: "literal", value: "yes" } }],
+      },
+    },
+    {
+      name: "triple-term object round-trips its inner terms",
+      query: "SELECT ?o WHERE { <urn:bob> <urn:heard> <<( ?s ?p ?o )>> }",
+      expected: {
+        kind: "select",
+        bindings: [{ o: { type: "literal", value: "tea", "xml:lang": "en" } }],
       },
     },
   ],

@@ -94,15 +94,85 @@ test("serializes RDF 1.2 directional literals", () => {
   );
 });
 
-test("rejects RDF-star triple terms and variables", () => {
+test("serializes RDF 1.2 triple terms in object position as <<( s p o )>>", () => {
+  const triple = quad(namedNode("urn:a"), namedNode("urn:b"), literal("x"));
+  expect(serializeQuadToCanonicalNQuads(quad(s, p, triple))).toStrictEqual(
+    '<http://example.org/s> <http://example.org/p> <<( <urn:a> <urn:b> "x" )>> .\n',
+  );
+  // nested triple terms recurse, and a named graph follows the object
+  const nested = quad(blankNode("b0"), p, triple);
+  expect(
+    serializeQuadToCanonicalNQuads(
+      quad(s, p, nested, namedNode("http://example.org/g")),
+    ),
+  ).toStrictEqual(
+    "<http://example.org/s> <http://example.org/p> " +
+      '<<( _:b0 <http://example.org/p> <<( <urn:a> <urn:b> "x" )>> )>> ' +
+      "<http://example.org/g> .\n",
+  );
+});
+
+test("triple-term serialization stays unambiguous", () => {
+  const a = namedNode("urn:a");
+  // a triple term is never confused with an IRI or literal of the same text
+  expect(
+    serializeQuadToCanonicalNQuads(quad(s, p, quad(a, a, a))),
+  ).not.toStrictEqual(
+    serializeQuadToCanonicalNQuads(
+      quad(s, p, literal("<<( <urn:a> <urn:a> <urn:a> )>>")),
+    ),
+  );
+  // a triple term is never confused with a quad naming the same terms
+  expect(
+    serializeQuadToCanonicalNQuads(quad(s, p, quad(a, a, a))),
+  ).not.toStrictEqual(serializeQuadToCanonicalNQuads(quad(s, p, a, a)));
+});
+
+test("rejects triple terms outside object position, graphs inside them, and variables", () => {
+  const triple = quad(s, p, literal("x"));
+  // RDF 1.2 allows a triple term only as an object
+  expect(() =>
+    serializeQuadToCanonicalNQuads(quad(triple, p, literal("o"))),
+  ).toThrow("subject position");
   expect(() =>
     serializeQuadToCanonicalNQuads(
-      quad(quad(s, p, literal("x")), p, literal("o")),
+      quad(s, p, literal("o"), triple as unknown as rdfjs.Quad_Graph),
     ),
-  ).toThrow();
+  ).toThrow("graph position");
+  // a triple term is a triple: it has no graph of its own
+  expect(() =>
+    serializeQuadToCanonicalNQuads(
+      quad(s, p, quad(s, p, literal("x"), namedNode("urn:g"))),
+    ),
+  ).toThrow("default graph");
+  // a triple term's own subject follows the same rule
+  expect(() =>
+    serializeQuadToCanonicalNQuads(quad(s, p, quad(triple, p, literal("o")))),
+  ).toThrow("subject position");
   expect(() =>
     serializeQuadToCanonicalNQuads(
       quad(s, p, literal("o"), DataFactory.variable("g")),
     ),
   ).toThrow();
+});
+
+test("names the position and term type it cannot serialize", () => {
+  const term = literal("x");
+  const asAny = <T>(value: unknown) => value as T;
+  expect(() =>
+    serializeQuadToCanonicalNQuads(quad(asAny(term), p, term)),
+  ).toThrow("N-Quads cannot serialize a Literal term in subject position");
+  expect(() =>
+    serializeQuadToCanonicalNQuads(quad(s, asAny(term), term)),
+  ).toThrow("N-Quads cannot serialize a Literal term in predicate position");
+  // the same holds inside a triple term
+  expect(() =>
+    serializeQuadToCanonicalNQuads(quad(s, p, quad(s, asAny(term), term))),
+  ).toThrow("N-Quads cannot serialize a Literal term in predicate position");
+  expect(() =>
+    serializeQuadToCanonicalNQuads(quad(s, p, term, asAny(quad(s, p, term)))),
+  ).toThrow("N-Quads cannot serialize a triple term in graph position");
+  expect(() =>
+    serializeQuadToCanonicalNQuads(quad(s, p, DataFactory.variable("o"))),
+  ).toThrow("N-Quads cannot serialize a Variable term");
 });

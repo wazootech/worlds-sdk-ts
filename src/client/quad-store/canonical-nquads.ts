@@ -1,4 +1,5 @@
 import type * as rdfjs from "@rdfjs/types";
+import { escapeIri, escapeNQuadsString } from "./escape-nquads.ts";
 
 const XSD_STRING = "http://www.w3.org/2001/XMLSchema#string";
 
@@ -17,8 +18,11 @@ const XSD_STRING = "http://www.w3.org/2001/XMLSchema#string";
  * perform RDFC-1.0's dataset-level blank-node relabeling, so quads with
  * blank nodes are NOT byte-identical to RDFC-1.0 output.
  *
- * RDF-star triple terms and variables are rejected — N-Quads has no
- * representation for them.
+ * RDF 1.2 triple terms serialize in object position as `<<( s p o )>>`
+ * (the N-Quads 1.2 form, recursive, single spaces), so a quad with a triple
+ * term hashes like any other. RDF 1.2 allows a triple term only as an object,
+ * so one in subject or graph position, or a triple term with a graph of its
+ * own, is rejected, as are variables.
  */
 export function serializeQuadToCanonicalNQuads(quad: rdfjs.Quad): string {
   const subject = serializeTerm(quad.subject, "subject");
@@ -57,14 +61,32 @@ function serializeTerm(term: rdfjs.Term, position: QuadPosition): string {
       }
       return serializeLiteral(term as rdfjs.Literal);
     case "Quad":
-      throw new Error(
-        "N-Quads does not support RDF-star triple terms; refusing to serialize",
-      );
+      if (position !== "object") {
+        throw new Error(
+          "N-Quads cannot serialize a triple term in " + position + " position",
+        );
+      }
+      return serializeTripleTerm(term as rdfjs.Quad);
     case "Variable":
       throw new Error("N-Quads cannot serialize a Variable term");
     default:
       throw new Error("Unsupported RDF term type: " + term.termType);
   }
+}
+
+function serializeTripleTerm(triple: rdfjs.Quad): string {
+  if (triple.graph.termType !== "DefaultGraph") {
+    throw new Error("N-Quads triple terms must be in the default graph");
+  }
+  return (
+    "<<( " +
+    serializeTerm(triple.subject, "subject") +
+    " " +
+    serializeTerm(triple.predicate, "predicate") +
+    " " +
+    serializeTerm(triple.object, "object") +
+    " )>>"
+  );
 }
 
 function serializeLiteral(literal: rdfjs.Literal): string {
@@ -78,68 +100,4 @@ function serializeLiteral(literal: rdfjs.Literal): string {
     return lexical;
   }
   return lexical + "^^<" + escapeIri(datatype) + ">";
-}
-
-function escapeNQuadsString(value: string): string {
-  let out = "";
-  for (const ch of value) {
-    switch (ch) {
-      case "\\":
-        out += "\\\\";
-        break;
-      case '"':
-        out += '\\"';
-        break;
-      case "\n":
-        out += "\\n";
-        break;
-      case "\r":
-        out += "\\r";
-        break;
-      case "\t":
-        out += "\\t";
-        break;
-      default: {
-        const code = ch.codePointAt(0) ?? 0;
-        out += code < 0x20 || code === 0x7f ? escapeControlChar(ch) : ch;
-      }
-    }
-  }
-  return out;
-}
-
-function escapeIri(value: string): string {
-  let out = "";
-  for (const ch of value) {
-    if (ch === "\\") {
-      out += "\\\\";
-      continue;
-    }
-    const code = ch.codePointAt(0) ?? 0;
-    if (
-      code < 0x20 ||
-      code === 0x7f ||
-      ch === "<" ||
-      ch === ">" ||
-      ch === '"' ||
-      ch === "{" ||
-      ch === "}" ||
-      ch === "|" ||
-      ch === "^" ||
-      ch === "\u0060"
-    ) {
-      out += escapeControlChar(ch);
-    } else {
-      out += ch;
-    }
-  }
-  return out;
-}
-
-function escapeControlChar(ch: string): string {
-  const code = ch.codePointAt(0) ?? 0;
-  if (code <= 0xffff) {
-    return "\\u" + code.toString(16).toUpperCase().padStart(4, "0");
-  }
-  return "\\U" + code.toString(16).toUpperCase().padStart(8, "0");
 }

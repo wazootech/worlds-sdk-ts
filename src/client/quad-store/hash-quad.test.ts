@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { DataFactory } from "n3";
 import { encodeBase64Url } from "@std/encoding/base64url";
-import { hashQuad } from "./hash-quad.ts";
+import { DataFactory as EngineDataFactory } from "@wazootech/sparql-engine/data-model";
+import { hashQuad, hashQuads } from "./hash-quad.ts";
 import { serializeQuadToCanonicalNQuads } from "./canonical-nquads.ts";
 
 const { namedNode, quad, literal } = DataFactory;
@@ -105,4 +106,70 @@ test("hashQuad emits the q2. scheme tag and fixed-length URL-safe ids", () => {
       ),
     ),
   ).not.toStrictEqual(hash);
+});
+
+test("hashQuad keeps the ids of quads without triple terms unchanged", () => {
+  // Pinned on main before triple terms were hashable: stored rows key on
+  // these ids, so supporting triple terms must not move any of them.
+  const engine = EngineDataFactory;
+  const s = engine.namedNode("http://example.org/s");
+  const p = engine.namedNode("http://example.org/p");
+  const pinned: Array<[ReturnType<typeof engine.quad>, string]> = [
+    [
+      engine.quad(s, p, engine.literal("bonjour", "fr")),
+      "q2.vk-BEjRHVyTgBflBsL0VmCP5xElXge41jjSTF5-Gnj4",
+    ],
+    [
+      engine.quad(
+        s,
+        p,
+        engine.literal("x", { language: "ar", direction: "rtl" }),
+      ),
+      "q2.0l0KEUGzqtmWs5Kn5x2EBNwUFysYvTuNjoLe4fYjrYo",
+    ],
+    [
+      engine.quad(
+        s,
+        p,
+        engine.literal(
+          "42",
+          engine.namedNode("http://www.w3.org/2001/XMLSchema#integer"),
+        ),
+      ),
+      "q2.RMmFCYFniIWQc8gEBoe5oI7tK5uECQWyyovU3qFl0LI",
+    ],
+    [
+      engine.quad(
+        s,
+        p,
+        engine.namedNode("http://example.org/o"),
+        engine.namedNode("http://example.org/g"),
+      ),
+      "q2.tm73WSBvtgNimAfl4CRVcssxneBIWZ_r9MmII1omyp8",
+    ],
+    [
+      engine.quad(engine.blankNode("b0"), p, engine.literal('a"b\n')),
+      "q2.rJNwNmQA40aQOE3HyCkeHFsgai03s8SNC_30CEPOEK0",
+    ],
+  ];
+  for (const [fixture, id] of pinned) {
+    expect(hashQuad(fixture)).toStrictEqual(id);
+  }
+});
+
+test("hashQuad hashes a triple term by its RDF 1.2 N-Quads form", async () => {
+  const fixture = quad(
+    namedNode("urn:s"),
+    namedNode("urn:p"),
+    quad(namedNode("urn:a"), namedNode("urn:b"), literal("x")),
+  );
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode('<urn:s> <urn:p> <<( <urn:a> <urn:b> "x" )>> .\n'),
+  );
+  expect(hashQuad(fixture)).toStrictEqual(
+    "q2." + encodeBase64Url(new Uint8Array(digest)),
+  );
+  // the commit path hashes it instead of refusing the whole patch
+  expect(hashQuads([fixture])).toStrictEqual([hashQuad(fixture)]);
 });

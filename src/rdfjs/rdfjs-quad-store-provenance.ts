@@ -55,8 +55,9 @@ export async function recordPatchProvenance(
 
 /**
  * safeHashQuad returns null instead of throwing for quads the q2 scheme
- * cannot content-address (for example RDF-star triple terms); those quads
- * simply carry no provenance record rather than failing the import.
+ * cannot content-address (for example a triple term in subject position);
+ * those quads simply carry no provenance record rather than failing the
+ * import.
  */
 function safeHashQuad(quad: rdfjs.Quad): string | null {
   try {

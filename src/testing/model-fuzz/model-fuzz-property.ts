@@ -15,6 +15,14 @@ import {
 } from "./vocabulary-arbitrary.ts";
 import type { ModelStep } from "./model-types.ts";
 
+/** ModelFuzzExclusion names a known difference a backend does not test. */
+export interface ModelFuzzExclusion {
+  /** reason says why the difference is intended, or links the issue tracking it. */
+  reason: string;
+  /** matches is true for a sequence that shows the difference. */
+  matches(steps: ModelStep[]): boolean;
+}
+
 /** ModelFuzzOptions configures the model-based comparison of one backend. */
 export interface ModelFuzzOptions {
   /** candidate builds a fresh, empty backend for each case. */
@@ -30,6 +38,8 @@ export interface ModelFuzzOptions {
   features?: ModelFeatures;
   /** maxSteps caps the operations in one sequence (default 6). */
   maxSteps?: number;
+  /** exclusions skip cases that show a known difference, each with a reason. */
+  exclusions?: ModelFuzzExclusion[];
 }
 
 /** modelSteps is the generator of operation sequences. */
@@ -56,6 +66,12 @@ export function modelFuzzProperty(
     modelSteps(options.features, options.maxSteps),
     async (steps) => {
       stats.cases++;
+      const exclusion = options.exclusions?.find((rule) => rule.matches(steps));
+      if (exclusion) {
+        const { reason } = exclusion;
+        stats.excluded.set(reason, (stats.excluded.get(reason) ?? 0) + 1);
+        return;
+      }
       const candidate = await options.candidate();
       try {
         await checkSteps(

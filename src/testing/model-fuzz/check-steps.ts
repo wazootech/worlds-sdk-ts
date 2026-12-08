@@ -36,11 +36,19 @@ export interface ModelFuzzStats {
   expectedErrors: number;
   /** queryErrors counts queries both stores refused alike. */
   queryErrors: number;
+  /** excluded counts cases skipped by an exclusion, by its reason. */
+  excluded: Map<string, number>;
 }
 
 /** newModelFuzzStats starts empty counters. */
 export function newModelFuzzStats(): ModelFuzzStats {
-  return { cases: 0, steps: 0, expectedErrors: 0, queryErrors: 0 };
+  return {
+    cases: 0,
+    steps: 0,
+    expectedErrors: 0,
+    queryErrors: 0,
+    excluded: new Map(),
+  };
 }
 
 async function attempt<T>(run: () => Promise<T>): Promise<T | Error> {

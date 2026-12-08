@@ -336,6 +336,7 @@
       "ModelBlank",
       "ModelFeatures",
       "ModelFuzzCounterexample",
+      "ModelFuzzExclusion",
       "ModelFuzzOptions",
       "ModelFuzzReport",
       "ModelFuzzRunOptions",

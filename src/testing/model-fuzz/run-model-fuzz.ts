@@ -80,6 +80,9 @@ export function formatModelFuzzReport(report: ModelFuzzReport): string {
     `seed ${report.seed}: ${report.runs} runs in ${report.seconds.toFixed(1)}s, ` +
       `${stats.steps} steps, ${stats.expectedErrors} expected errors, ${stats.queryErrors} queries refused by both`,
   ];
+  for (const [reason, count] of stats.excluded) {
+    lines.push(`  excluded ${count}: ${reason}`);
+  }
   if (report.failure) {
     const { failure } = report;
     lines.push(

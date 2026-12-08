@@ -323,6 +323,40 @@
       "WorldsSdkFactory"
     ]
   },
+  "./testing/model-fuzz": {
+    "values": [
+      "ModelFuzzFailure",
+      "formatModelFuzzReport",
+      "modelFuzzProperty",
+      "modelSteps",
+      "newModelFuzzStats",
+      "runModelFuzz"
+    ],
+    "types": [
+      "ModelBlank",
+      "ModelFeatures",
+      "ModelFuzzCounterexample",
+      "ModelFuzzOptions",
+      "ModelFuzzReport",
+      "ModelFuzzRunOptions",
+      "ModelFuzzSide",
+      "ModelFuzzStats",
+      "ModelGraphTarget",
+      "ModelIri",
+      "ModelLiteral",
+      "ModelObject",
+      "ModelOperation",
+      "ModelPattern",
+      "ModelQuad",
+      "ModelQuery",
+      "ModelQueryShape",
+      "ModelStep",
+      "ModelSubject",
+      "ModelTriple",
+      "SerializedFormat",
+      "UpdateStep"
+    ]
+  },
   "./wazoo": {
     "values": [
       "RemoteQuadStore",

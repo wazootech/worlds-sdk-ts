@@ -80,6 +80,10 @@
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
     },
+    "./testing/model-fuzz": {
+      "types": "./dist/testing-model-fuzz.d.ts",
+      "default": "./dist/testing-model-fuzz.js"
+    },
     "./wazoo": {
       "types": "./dist/wazoo.d.ts",
       "default": "./dist/wazoo.js"
@@ -96,6 +100,7 @@
     "lint": "oxlint --deny-warnings",
     "check": "bun check --no-script",
     "test": "bun test",
+    "test:fuzz": "bun scripts/model-fuzz.ts",
     "build": "tsdown",
     "check:package": "bun scripts/check-package.ts",
     "mutation": "stryker run",
@@ -106,9 +111,10 @@
     "@tensorflow/tfjs": "^4.22.0",
     "@tensorflow/tfjs-backend-wasm": "^4.22.0",
     "@tensorflow/tfjs-core": "^4.22.0",
-    "@wazootech/sparql-engine": "^0.5.8",
+    "@wazootech/sparql-engine": "^0.5.15",
     "@wazootech/worlds-client": "^0.8.5",
     "ai": "^6.0.195",
+    "fast-check": "4.11.0",
     "n3": "^2.0.3",
     "rdf-validate-shacl": "0.6.5",
     "re2js": "2.10.0",

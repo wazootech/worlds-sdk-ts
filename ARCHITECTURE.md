@@ -163,9 +163,13 @@ The single engine shipped today is:
 
 A custom engine remains feasible through `SparqlEngineInterface`.
 
-See
-[Wazoopedia decision record](https://github.com/wazootech/wazoopedia/blob/main/wiki/Decision_Sparql_Engine_Rdfjs_Lite.md)
-for the original SPARQL engine rationale.
+This replaces an earlier decision. In July 2026 the SDK chose an existing
+engine over a custom one, because writing a SPARQL engine from scratch looked
+like months of work. That record lives in an archived, private repository and is
+superseded. Wazoo started `@wazootech/sparql-engine` in August 2026 to get an
+engine with zero runtime dependencies that runs in the browser, and it now
+passes the W3C SPARQL 1.1 evaluation suite (see its
+[README](https://github.com/wazootech/sparql-engine#compatibility)).
 
 ## SHACL checks on write
 

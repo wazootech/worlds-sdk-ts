@@ -18,11 +18,11 @@ import { countLines, inScope, sampleLines } from "./mutation/ranges.ts";
 import {
   nothingComment,
   renderComment,
-  summaryLine,
   type MutationReport,
   type RunFacts,
 } from "./mutation/report.ts";
 import { findScope } from "./mutation/scope.ts";
+import { summaryLine } from "./mutation/summary.ts";
 import {
   countMutants,
   countReused,

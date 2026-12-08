@@ -1,3 +1,5 @@
+import { summaryLine } from "./summary.ts";
+
 /** Position is a 1-based line and column in Stryker's JSON report. */
 interface Position {
   line: number;
@@ -46,19 +48,24 @@ export interface RunFacts {
 /** marker finds the single comment this workflow keeps up to date. */
 export const marker = "<!-- mutation-pr -->";
 
+/** listed is the most survivors the comment lists. */
 const listed = 50;
+/** entities escapes what would break HTML or a Markdown table cell. */
+const entities: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  "|": "&#124;",
+};
 
+/** code shows a snippet on one line, shortened, as inline HTML code. */
 function code(text: string): string {
   const flat = text.replace(/\s+/g, " ").trim();
   const short = flat.length > 80 ? `${flat.slice(0, 77)}...` : flat;
-  const escaped = short
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll("|", "&#124;");
-  return `<code>${escaped}</code>`;
+  return `<code>${short.replace(/[&<>|]/g, (char) => entities[char])}</code>`;
 }
 
+/** original is the source text a mutant replaces. */
 function original(source: string, { start, end }: Span): string {
   const lines = source.split(/\r?\n/).slice(start.line - 1, end.line);
   if (lines.length === 0) return "";
@@ -67,37 +74,18 @@ function original(source: string, { start, end }: Span): string {
   return lines.join("\n");
 }
 
-/** tally counts the mutants in each status. */
-export function tally(report: MutationReport): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const { mutants } of Object.values(report.files)) {
-    for (const { status } of mutants) {
-      counts.set(status, (counts.get(status) ?? 0) + 1);
-    }
-  }
-  return counts;
-}
-
+/** survivorRows is one table row per surviving mutant, in line order. */
 function survivorRows(report: MutationReport): string[] {
   return Object.entries(report.files).flatMap(([file, { source, mutants }]) =>
     mutants
       .filter(({ status }) => status === "Survived")
+      .sort((a, b) => a.location.start.line - b.location.start.line)
       .map(({ location, mutatorName, replacement }) => {
         const before = code(original(source, location));
         const after = code(replacement ?? "");
         return `| \`${file}:${location.start.line}\` | ${mutatorName} | ${before} → ${after} |`;
       }),
   );
-}
-
-/** summaryLine states the counts and the time in one sentence. */
-export function summaryLine(report: MutationReport, seconds: number): string {
-  const counts = tally(report);
-  const total = [...counts.values()].reduce((sum, n) => sum + n, 0);
-  const n = (status: string) => counts.get(status) ?? 0;
-  const errors = n("RuntimeError") + n("CompileError");
-  const time = `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`;
-  return `${total} mutants in ${time}: ${n("Killed")} killed, ${n("Survived")} survived, ${n("Timeout")} timed out${errors ? `, ${errors} errors` : ""}.`;
 }
 
 /** renderComment writes the pull request comment for one run. */
@@ -107,15 +95,17 @@ export function renderComment(report: MutationReport, facts: RunFacts): string {
   if (facts.fallback) lines.push(`Ran the full test suite: ${facts.fallback}.`);
   else
     lines.push(
-      `Ran ${facts.tests.length} related test files: ${facts.tests.map((t) => `\`${t}\``).join(", ")}.`,
+      `Ran ${facts.tests.length} related test files: ${facts.tests.map((test) => `\`${test}\``).join(", ")}.`,
     );
   if (facts.sampledFrom) {
     lines.push(
+      "",
       `Sampled the changed lines evenly: ${facts.sampledFrom} mutants were over the cap.`,
     );
   }
   if (facts.reused) {
     lines.push(
+      "",
       `Reused ${facts.reused} results from an earlier run with the same tests.`,
     );
   }

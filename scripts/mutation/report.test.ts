@@ -4,10 +4,9 @@ import {
   marker,
   nothingComment,
   renderComment,
-  summaryLine,
-  tally,
   type MutationReport,
 } from "./report.ts";
+import { formatDuration, summaryLine, tally } from "./summary.ts";
 import { countMutants, runConfig, testCommand } from "./stryker.ts";
 
 function mutant(status: string, line: number, replacement = "false") {
@@ -44,6 +43,11 @@ describe("report", () => {
       Timeout: 1,
       RuntimeError: 1,
     });
+  });
+
+  test("formatDuration never shows 60 seconds", () => {
+    assert.equal(formatDuration(59.6), "1m 0s");
+    assert.equal(formatDuration(3), "0m 3s");
   });
 
   test("summaryLine gives counts and time", () => {

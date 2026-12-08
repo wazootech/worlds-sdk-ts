@@ -2,7 +2,11 @@ import { expect, test } from "bun:test";
 import { DataFactory } from "n3";
 import type * as rdfjs from "@rdfjs/types";
 import { createMemoryWorldsSdk } from "@/memory/mod.ts";
-import { multiGraphWorld, parityCorpus } from "./parity-fixtures.ts";
+import {
+  multiGraphWorld,
+  parityCorpus,
+  rdfStarWorld,
+} from "./parity-fixtures.ts";
 import { runParitySuite, type WorldsSdkFactory } from "./run-parity-suite.ts";
 
 const { quad, namedNode, literal } = DataFactory;
@@ -37,8 +41,8 @@ test("runParitySuite - passes the full corpus on identical in-memory Sdks", asyn
           .join("\n"),
   ).toBe("ok");
 
-  // The declared-gate RDF-star fixture must run clean through the in-memory
-  // path (the SPARQL engine models quoted triples) and be reported, not skipped.
+  // The RDF-star fixture is required: it must run clean through the
+  // in-memory path, with no declared-gate notes.
   const rdfStar = report.results.find((r) => r.name === "rdfStarWorld");
   expect(rdfStar?.ok).toStrictEqual(true);
   expect(
@@ -130,7 +134,7 @@ test("runParitySuite - reports declared-gate notes without failing the suite", a
   const report = await runParitySuite({
     reference: throwingReference,
     candidate: memoryFactory,
-    fixtures: [parityCorpus.fixtures.find((f) => f.name === "rdfStarWorld")!],
+    fixtures: [{ ...rdfStarWorld, gate: "declared" }],
     replaceCases: [],
   });
 

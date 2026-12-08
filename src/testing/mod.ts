@@ -6,7 +6,7 @@
  * devDependency in their phase-4 parity suites.
  *
  * - `parity-fixtures.ts` — the shared fixture corpus (multi-graph worlds,
- *   typed literals, RDF-star [declared], chunk-boundary texts, empty world,
+ *   typed literals, RDF-star, chunk-boundary texts, empty world,
  *   replace-mode) as plain N-Quads data.
  * - `run-parity-suite.ts` — `runParitySuite`, comparing a candidate backend
  *   against a reference WorldsSdk on the corpus. Backend suites pin

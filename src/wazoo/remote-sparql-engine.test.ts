@@ -183,3 +183,81 @@ test("RemoteSparqlEngine.execute throws on API error", async () => {
     engine.execute({ query: "SELECT ?s WHERE { ?s ?p ?o }" }),
   ).rejects.toThrow("SPARQL failed");
 });
+
+test("RemoteSparqlEngine.execute keeps a literal's direction", async () => {
+  const { client } = createMockClient({
+    "/worlds/{worldId}/sparql": {
+      head: { vars: ["o"] },
+      results: {
+        bindings: [
+          {
+            o: {
+              type: "literal",
+              value: "x",
+              "xml:lang": "ar",
+              "its:dir": "rtl",
+            },
+          },
+        ],
+      },
+    },
+  });
+  const engine = new RemoteSparqlEngine(
+    client as import("@wazootech/worlds-client").Client,
+    "w_test",
+  );
+  const result = await engine.execute({
+    query: "SELECT ?o WHERE { ?s ?p ?o }",
+  });
+  expect(result.kind).toStrictEqual("select");
+  if (result.kind === "select") {
+    expect(result.data.results.bindings[0].o).toStrictEqual({
+      type: "literal",
+      value: "x",
+      "xml:lang": "ar",
+      "its:dir": "rtl",
+      datatype: undefined,
+    });
+  }
+});
+
+test("RemoteSparqlEngine.execute parses directional literals in CONSTRUCT", async () => {
+  const { client } = createMockClient({
+    "/worlds/{worldId}/sparql": {
+      head: {},
+      quads: [
+        {
+          subject: "http://example.com/s",
+          predicate: "http://example.com/p",
+          object: '"x"@ar--rtl',
+        },
+        {
+          subject: "http://example.com/s",
+          predicate: "http://example.com/p",
+          object: '"y"@en--ltr',
+        },
+      ],
+    },
+  });
+  const engine = new RemoteSparqlEngine(
+    client as import("@wazootech/worlds-client").Client,
+    "w_test",
+  );
+  const result = await engine.execute({
+    query: "CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }",
+  });
+  expect(result.kind).toStrictEqual("construct");
+  if (result.kind === "construct") {
+    const object = result.data.quads[0].object;
+    expect(object.termType).toStrictEqual("Literal");
+    if (object.termType === "Literal") {
+      expect(object.language).toStrictEqual("ar");
+      expect(object.direction).toStrictEqual("rtl");
+      expect(object.datatype.value).toStrictEqual(
+        "http://www.w3.org/1999/02/22-rdf-syntax-ns#dirLangString",
+      );
+    }
+    const ltr = result.data.quads[1].object;
+    expect(ltr.termType === "Literal" ? ltr.direction : undefined).toBe("ltr");
+  }
+});

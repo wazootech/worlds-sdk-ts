@@ -5,6 +5,9 @@ const { namedNode, blankNode, literal, defaultGraph } = DataFactory;
 
 const XSD_STRING = "http://www.w3.org/2001/XMLSchema#string";
 
+/** TextDirection is the base direction of an RDF 1.2 directional literal. */
+export type TextDirection = "ltr" | "rtl";
+
 /** Term is the backend-neutral serializable record for one RDF term. */
 export interface Term {
   /** termType is the RDF/JS term type discriminator. */
@@ -18,6 +21,21 @@ export interface Term {
 
   /** datatype is the optional datatype IRI for Literal terms. */
   datatype?: string;
+
+  /**
+   * direction is the optional base direction of a language-tagged Literal
+   * (RDF 1.2 `"x"@en--rtl`). Terms stored without it read as plain
+   * language-tagged literals.
+   */
+  direction?: TextDirection;
+}
+
+/**
+ * toTextDirection narrows a stored direction value, returning undefined for
+ * anything other than "ltr" or "rtl" (including null and the empty string).
+ */
+export function toTextDirection(value: unknown): TextDirection | undefined {
+  return value === "ltr" || value === "rtl" ? value : undefined;
 }
 
 /**
@@ -31,6 +49,7 @@ export function fromRdfjsTerm(rdfjsTerm: rdfjs.Term): Term {
       value: rdfjsTerm.value,
       language: literalTerm.language || undefined,
       datatype: literalTerm.datatype?.value || undefined,
+      direction: toTextDirection(literalTerm.direction),
     };
   }
 
@@ -51,7 +70,13 @@ export function toRdfjsTerm(storedTerm: Term): rdfjs.Term {
       return blankNode(storedTerm.value);
     case "Literal": {
       if (storedTerm.language && storedTerm.language.trim().length > 0) {
-        return literal(storedTerm.value, storedTerm.language);
+        const direction = toTextDirection(storedTerm.direction);
+        return direction
+          ? literal(storedTerm.value, {
+              language: storedTerm.language,
+              direction,
+            })
+          : literal(storedTerm.value, storedTerm.language);
       }
       if (storedTerm.datatype && storedTerm.datatype !== XSD_STRING) {
         return literal(storedTerm.value, namedNode(storedTerm.datatype));

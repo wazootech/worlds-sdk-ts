@@ -169,7 +169,8 @@ export const multiGraphWorld: ParityFixture = {
 
 /**
  * typedLiteralsWorld covers the literal type surface: plain (xsd:string),
- * language-tagged (en/es/ar incl. RTL unicode), and typed literals
+ * language-tagged (en/es/ar incl. RTL unicode), RDF 1.2 directional
+ * (`"..."@ar--rtl`, required of every backend), and typed literals
  * (integer, double, date, boolean).
  */
 export const typedLiteralsWorld: ParityFixture = {
@@ -183,9 +184,10 @@ export const typedLiteralsWorld: ParityFixture = {
     '<urn:item1> <urn:ratio> "3.14"^^<' + XSD + "double> .",
     '<urn:item1> <urn:born> "2000-01-01"^^<' + XSD + "date> .",
     '<urn:item1> <urn:active> "true"^^<' + XSD + "boolean> .",
+    '<urn:item1> <urn:caption> "شكرا"@ar--rtl .',
   ].join("\n"),
-  totalQuads: 8,
-  graphSizes: { "": 8 },
+  totalQuads: 9,
+  graphSizes: { "": 9 },
   search: [
     { name: "widget label", request: { query: "Widget", topK: 10 } },
     {
@@ -219,6 +221,23 @@ export const typedLiteralsWorld: ParityFixture = {
         kind: "select",
         bindings: [
           { o: { type: "literal", value: "42", datatype: XSD + "integer" } },
+        ],
+      },
+    },
+    {
+      name: "directional literal keeps its direction",
+      query: "SELECT ?o WHERE { <urn:item1> <urn:caption> ?o }",
+      expected: {
+        kind: "select",
+        bindings: [
+          {
+            o: {
+              type: "literal",
+              value: "شكرا",
+              "xml:lang": "ar",
+              "its:dir": "rtl",
+            },
+          },
         ],
       },
     },

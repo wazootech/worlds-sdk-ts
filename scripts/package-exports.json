@@ -45,7 +45,8 @@
       "resolveLabelPredicates",
       "selectNovelQuads",
       "toRdfjsQuad",
-      "toRdfjsTerm"
+      "toRdfjsTerm",
+      "toTextDirection"
     ],
     "types": [
       "BuildChunkFtsValueOptions",
@@ -117,6 +118,7 @@
       "SparqlSelectResults",
       "SparqlValue",
       "Term",
+      "TextDirection",
       "TextSplitterInterface",
       "TransactionContext",
       "TransactionOptions",
@@ -155,7 +157,8 @@
       "quadFromRow",
       "selectNovelQuads",
       "toRdfjsQuad",
-      "toRdfjsTerm"
+      "toRdfjsTerm",
+      "toTextDirection"
     ],
     "types": [
       "ExportRequest",
@@ -193,6 +196,7 @@
       "ReadonlyStore",
       "SelectNovelQuadsOptions",
       "Term",
+      "TextDirection",
       "TransactionContext",
       "TransactionOptions",
       "TransactionalRdfjsStoreOptions"

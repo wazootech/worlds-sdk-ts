@@ -1,6 +1,6 @@
 import type * as rdfjs from "@rdfjs/types";
 import { DataFactory } from "@wazootech/sparql-engine/data-model";
-import { toRdfjsTerm } from "@/client/quad-store/term.ts";
+import { toRdfjsTerm, toTextDirection } from "@/client/quad-store/term.ts";
 
 const { quad } = DataFactory;
 
@@ -29,6 +29,13 @@ export interface QuadRowReader {
   /** oLang is the object language tag for language-tagged strings, or null. */
   oLang: string | null;
 
+  /**
+   * oDir is the object's base direction ("ltr" or "rtl") for RDF 1.2
+   * directional literals; null or absent for every other term and for
+   * tables without the column.
+   */
+  oDir?: string | null;
+
   /** g is the graph IRI or term value. */
   g: string;
 
@@ -53,6 +60,7 @@ export function quadFromRow(row: QuadRowReader): rdfjs.Quad {
     value: row.o,
     language: row.oLang ?? undefined,
     datatype: row.oDatatype ?? undefined,
+    direction: toTextDirection(row.oDir),
   }) as rdfjs.Quad_Object;
   const graph = toRdfjsTerm({
     termType: row.gType,

@@ -17,3 +17,9 @@ test("a fact in two graphs is one fact, and is found by subject or object", () =
   expect(index.has(fact!)).toBe(false);
   expect(index.find(fact!.subject)).toHaveLength(2);
 });
+
+test("literals that differ only in direction are different facts", () => {
+  const quads = turtle(':a :p "x"@en--ltr, "x"@en--rtl, "x"@en .');
+  expect(quads).toHaveLength(3);
+  expect(new TripleIndex(quads).size).toBe(3);
+});

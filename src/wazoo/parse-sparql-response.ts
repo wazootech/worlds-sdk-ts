@@ -1,5 +1,6 @@
 import type * as rdfjs from "@rdfjs/types";
 import type { SparqlResponse } from "@/client/sparql-engine/mod.ts";
+import { toTextDirection } from "@/client/quad-store/mod.ts";
 import { parseNQuadsTerm } from "./term-parser.ts";
 
 /**
@@ -96,6 +97,7 @@ function sparqlValueFromApi(
       type: "literal",
       value,
       "xml:lang": (val["xml:lang"] as string) || undefined,
+      "its:dir": toTextDirection(val["its:dir"]),
       datatype: (val.datatype as string) || undefined,
     };
   }

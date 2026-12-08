@@ -1,10 +1,10 @@
 import type * as rdfjs from "@rdfjs/types";
 
-/** termKey identifies a term by its type and value, datatype and language included. */
+/** termKey identifies a term by its type and value, datatype, language and direction included. */
 export function termKey(term: rdfjs.Term): string {
   switch (term.termType) {
     case "Literal":
-      return `"${term.datatype.value} ${term.language} ${term.value}`;
+      return `"${term.datatype.value} ${term.language} ${term.direction ?? ""} ${term.value}`;
     case "Quad":
       return `<<${tripleKey(term)}`;
     default:

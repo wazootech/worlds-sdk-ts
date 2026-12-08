@@ -1,6 +1,8 @@
 import type * as rdfjs from "@rdfjs/types";
 
 const XSD_STRING = "http://www.w3.org/2001/XMLSchema#string";
+const RDF_DIR_LANG_STRING =
+  "http://www.w3.org/1999/02/22-rdf-syntax-ns#dirLangString";
 
 const LITERAL_RE = /^"(.*)"(?:\^\^(<.*>))?(@.*)?$/;
 
@@ -18,6 +20,16 @@ export function parseNQuadsTerm(value: string): rdfjs.Term {
     const match = value.match(LITERAL_RE);
     if (match) {
       const [, lexical, datatype, lang] = match;
+      const [language, direction] = (lang ?? "").slice(1).split("--");
+      if (direction === "ltr" || direction === "rtl") {
+        return {
+          termType: "Literal",
+          value: lexical,
+          language,
+          direction,
+          datatype: { termType: "NamedNode", value: RDF_DIR_LANG_STRING },
+        } as rdfjs.Term;
+      }
       if (lang) {
         return {
           termType: "Literal",

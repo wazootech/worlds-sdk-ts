@@ -9,6 +9,7 @@ import {
   sequenceEqual,
 } from "./parity-helpers.ts";
 import type { ParitySuiteOptions, WorldsSdkFactory } from "./parity-types.ts";
+import { sameNquadsDataset } from "./same-nquads-dataset.ts";
 
 export async function checkQuadCounts(
   fixtureName: string,
@@ -55,8 +56,10 @@ export async function checkGraphSizes(
 
 /**
  * checkRoundTrip verifies that exporting a world and re-importing the
- * exported serialization yields the same serialization on the candidate's own
- * engine. Only blank node labels may differ: every document has its own.
+ * exported serialization yields the same quads on the candidate's own engine.
+ * Line order and blank node labels may differ: a dataset has no order, and
+ * every document has its own labels (a store that exports in quad-hash order
+ * reorders lines whose blank nodes were relabeled).
  */
 export async function checkRoundTrip(
   fixtureName: string,
@@ -72,21 +75,11 @@ export async function checkRoundTrip(
   await importNquads(sdk2, out1.data);
   const out2 = await exportSerialized(sdk2);
 
-  if (numberBlankNodes(out1.data) !== numberBlankNodes(out2.data)) {
+  if (!sameNquadsDataset(out1.data, out2.data)) {
     failures.push(
       `[${fixtureName}] candidate serialized export is not round-trip idempotent`,
     );
   }
-}
-
-/** numberBlankNodes renames labels in N-Quads by the order they first appear. */
-function numberBlankNodes(nquads: string): string {
-  const names = new Map<string, string>();
-  return nquads.replace(/_:\S+/g, (label) => {
-    const name = names.get(label) ?? `_:${names.size}`;
-    names.set(label, name);
-    return name;
-  });
 }
 
 export async function checkSearchCase(

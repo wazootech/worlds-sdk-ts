@@ -231,6 +231,11 @@ test("RemoteSparqlEngine.execute parses directional literals in CONSTRUCT", asyn
           predicate: "http://example.com/p",
           object: '"x"@ar--rtl',
         },
+        {
+          subject: "http://example.com/s",
+          predicate: "http://example.com/p",
+          object: '"y"@en--ltr',
+        },
       ],
     },
   });
@@ -252,5 +257,7 @@ test("RemoteSparqlEngine.execute parses directional literals in CONSTRUCT", asyn
         "http://www.w3.org/1999/02/22-rdf-syntax-ns#dirLangString",
       );
     }
+    const ltr = result.data.quads[1].object;
+    expect(ltr.termType === "Literal" ? ltr.direction : undefined).toBe("ltr");
   }
 });

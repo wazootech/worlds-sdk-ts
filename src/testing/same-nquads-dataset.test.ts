@@ -40,6 +40,24 @@ test("sameNquadsDataset tells blank node shapes apart", () => {
   expect(sameNquadsDataset(cycle, loops)).toBe(false);
 });
 
+test("sameNquadsDataset looks past a blank node's direct neighbors", () => {
+  // Every blank node has the same degree, and one round of coloring sees the
+  // same lines in both: only the third hop tells "x" and "y" apart.
+  const world = (first: string, second: string): string =>
+    [
+      '_:a <urn:t> "1" .',
+      "_:a <urn:p> _:b .",
+      "_:b <urn:p> _:c .",
+      `_:c <urn:s> "${first}" .`,
+      '_:d <urn:t> "2" .',
+      "_:d <urn:p> _:e .",
+      "_:e <urn:p> _:f .",
+      `_:f <urn:s> "${second}" .`,
+    ].join("\n");
+  expect(sameNquadsDataset(world("x", "y"), world("x", "y"))).toBe(true);
+  expect(sameNquadsDataset(world("x", "y"), world("y", "x"))).toBe(false);
+});
+
 test("sameNquadsDataset counts duplicate lines", () => {
   const once = "<urn:s> <urn:p> <urn:o> .";
   expect(sameNquadsDataset(once, `${once}\n${once}`)).toBe(false);

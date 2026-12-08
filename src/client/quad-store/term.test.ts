@@ -6,9 +6,10 @@ import { fromRdfjsQuad, toRdfjsQuad } from "./quad.ts";
 import { quadFromRow } from "./quad-row-reader.ts";
 import { fromRdfjsTerm, toRdfjsTerm } from "./term.ts";
 
-const { namedNode, literal, quad } = DataFactory;
+const { blankNode, namedNode, literal, quad } = DataFactory;
 
 const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
+const XSD_STRING = "http://www.w3.org/2001/XMLSchema#string";
 const rtl = literal("x", { language: "en", direction: "rtl" });
 
 test("fromRdfjsTerm keeps a literal's text direction", () => {
@@ -87,4 +88,38 @@ test("quadFromRow reads an object's direction column when present", () => {
   // an unknown stored direction is not passed on
   const unknown = quadFromRow({ ...row, oDatatype: null, oDir: "up" });
   expect(unknown.object.equals(literal("x", "en"))).toBe(true);
+});
+
+// The object `<<( _:x <urn:p> <<( <urn:a> <urn:b> "q\"\n" )>> )>>` and the
+// text worlds-libsql (#94) and worlds-cloudflare (#147) store for it.
+const nested = quad(
+  blankNode("x"),
+  namedNode("urn:p"),
+  quad(namedNode("urn:a"), namedNode("urn:b"), literal('q"\n')),
+);
+const nestedText = `["T",["B","x"],["I","urn:p"],["T",["I","urn:a"],["I","urn:b"],["L","q\\"\\n","","","${XSD_STRING}"]]]`;
+
+test("fromRdfjsTerm and toRdfjsTerm keep a nested triple term", () => {
+  expect(fromRdfjsTerm(nested)).toStrictEqual({
+    termType: "Quad",
+    value: nestedText,
+  });
+  expect(toRdfjsTerm(fromRdfjsTerm(nested)).equals(nested)).toBe(true);
+});
+
+test("a quad whose object is a triple term round-trips", () => {
+  const original = quad(namedNode("urn:bob"), namedNode("urn:saw"), nested);
+  expect(toRdfjsQuad(fromRdfjsQuad(original)).equals(original)).toBe(true);
+  const fromRow = quadFromRow({
+    s: "urn:bob",
+    sType: "NamedNode",
+    p: "urn:saw",
+    o: nestedText,
+    oType: "Quad",
+    oDatatype: null,
+    oLang: null,
+    g: "",
+    gType: "DefaultGraph",
+  });
+  expect(fromRow.equals(original)).toBe(true);
 });

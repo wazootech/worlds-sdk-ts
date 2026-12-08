@@ -1,19 +1,24 @@
 import type * as rdfjs from "@rdfjs/types";
 import { DataFactory } from "@wazootech/sparql-engine/data-model";
+import { type TextDirection, toTextDirection } from "./text-direction.ts";
+import { decodeTripleTerm, encodeTripleTerm } from "./triple-term.ts";
+
+export { type TextDirection, toTextDirection } from "./text-direction.ts";
+export { decodeTripleTerm, encodeTripleTerm } from "./triple-term.ts";
 
 const { namedNode, blankNode, literal, defaultGraph } = DataFactory;
 
 const XSD_STRING = "http://www.w3.org/2001/XMLSchema#string";
-
-/** TextDirection is the base direction of an RDF 1.2 directional literal. */
-export type TextDirection = "ltr" | "rtl";
 
 /** Term is the backend-neutral serializable record for one RDF term. */
 export interface Term {
   /** termType is the RDF/JS term type discriminator. */
   termType: string;
 
-  /** value is the lexical or IRI value for the term. */
+  /**
+   * value is the lexical or IRI value for the term. For a triple term
+   * (termType "Quad") it is the JSON text encodeTripleTerm writes.
+   */
   value: string;
 
   /** language is the optional language tag for Literal terms. */
@@ -31,14 +36,6 @@ export interface Term {
 }
 
 /**
- * toTextDirection narrows a stored direction value, returning undefined for
- * anything other than "ltr" or "rtl" (including null and the empty string).
- */
-export function toTextDirection(value: unknown): TextDirection | undefined {
-  return value === "ltr" || value === "rtl" ? value : undefined;
-}
-
-/**
  * fromRdfjsTerm flattens an RDF/JS term into a backend-neutral Term.
  */
 export function fromRdfjsTerm(rdfjsTerm: rdfjs.Term): Term {
@@ -51,6 +48,9 @@ export function fromRdfjsTerm(rdfjsTerm: rdfjs.Term): Term {
       datatype: literalTerm.datatype?.value || undefined,
       direction: toTextDirection(literalTerm.direction),
     };
+  }
+  if (rdfjsTerm.termType === "Quad") {
+    return { termType: "Quad", value: encodeTripleTerm(rdfjsTerm) };
   }
 
   return {
@@ -85,6 +85,8 @@ export function toRdfjsTerm(storedTerm: Term): rdfjs.Term {
     }
     case "DefaultGraph":
       return defaultGraph();
+    case "Quad":
+      return decodeTripleTerm(storedTerm.value);
     default:
       throw new Error(`Unsupported term type: ${storedTerm.termType}`);
   }

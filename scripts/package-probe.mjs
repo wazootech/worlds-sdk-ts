@@ -83,19 +83,15 @@ async function hostedRequests() {
   return requests;
 }
 
-// `/wazoo` does not work on Deno yet, because `@wazootech/worlds-client` does
-// not (wazootech/worlds-client-ts#42). Remove this condition once it does.
-if (!process.versions.deno) {
-  deepStrictEqual(await hostedRequests(), [
-    [
-      "POST",
-      "/worlds/w/search",
-      "Bearer t",
-      { query: "caves", limit: 5, filter: {} },
-    ],
-    ["POST", "/worlds/w/sparql", "Bearer t", { query: "ASK { ?s ?p ?o }" }],
-  ]);
-}
+deepStrictEqual(await hostedRequests(), [
+  [
+    "POST",
+    "/worlds/w/search",
+    "Bearer t",
+    { query: "caves", limit: 5, filter: {} },
+  ],
+  ["POST", "/worlds/w/sparql", "Bearer t", { query: "ASK { ?s ?p ?o }" }],
+]);
 
 console.log(
   JSON.stringify({ exports, search, sparql, quadIds, parity, embeddings }),

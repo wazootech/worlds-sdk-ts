@@ -33,11 +33,6 @@ Open an issue with the use case to change that.
 
 ## Known limitations
 
-- **`@wazootech/worlds-sdk/wazoo` does not work on Deno.** It loads, but every call fails
-  with `Cannot read properties of undefined (reading 'code')` before a request is
-  sent. The cause is in `@wazootech/worlds-client`
-  ([worlds-client-ts#42](https://github.com/wazootech/worlds-client-ts/issues/42)).
-  The JSR releases have the same problem. Node.js and Bun are fine.
 - **`pnpm add` exits 1 on pnpm 12.** The packages are installed and all 12
   subpaths work, but pnpm reports `ERR_PNPM_IGNORED_BUILDS` for `core-js@3.29.1` (a
   build script pulled in through the TensorFlow.js dependency) and fails the

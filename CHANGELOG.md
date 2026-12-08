@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.11.8 (2026-12-08)
+
+### Fixed
+
+- Committing a quad that holds an RDF 1.2 triple term works. It failed on every
+  storage package with `failed to compute content hashes for incoming quads`.
+  A triple term in object position hashes in the N-Quads 1.2 form `<<( s p o )>>`.
+  Hashes of quads without triple terms don't change.
+- A literal's text direction survives `fromRdfjsTerm` and `toRdfjsTerm`, so
+  `"x"@en--rtl` no longer reads back as `"x"@en`. `/wazoo` SELECT and CONSTRUCT
+  results keep it too, and the SHACL index tells `--ltr` and `--rtl` apart.
+
+### Added
+
+- `@wazootech/worlds-sdk/testing/model-fuzz`: a model-based random test for
+  storage packages. It runs random imports, exports and SPARQL updates against a
+  backend and the in-memory reference, and checks them after every step.
+- `Term.direction`, `QuadRowReader.oDir`, `TextDirection` and `toTextDirection`.
+
+### Changed
+
+- The parity suite now requires triple terms (`rdfStarWorld` is no longer
+  optional) and text direction to round-trip. A storage package that doesn't
+  store them fails its parity suite after upgrading.
+
 ## 0.11.7 (2026-12-05)
 
 ### Fixed

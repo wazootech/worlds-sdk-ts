@@ -1,59 +1,56 @@
 import type * as rdfjs from "@rdfjs/types";
+import { DataFactory } from "@wazootech/sparql-engine/data-model";
 
-const XSD_STRING = "http://www.w3.org/2001/XMLSchema#string";
-const RDF_DIR_LANG_STRING =
-  "http://www.w3.org/1999/02/22-rdf-syntax-ns#dirLangString";
+const { namedNode, blankNode, literal } = DataFactory;
 
-const LITERAL_RE = /^"(.*)"(?:\^\^(<.*>))?(@.*)?$/;
+/**
+ * LITERAL_RE splits an N-Quads literal into its escaped lexical form and either
+ * a datatype IRI or a language tag with an optional RDF 1.2 direction.
+ */
+const LITERAL_RE =
+  /^"((?:[^"\\]|\\.)*)"(?:\^\^<([^>]*)>|@([a-zA-Z]+(?:-[a-zA-Z0-9]+)*)(?:--(ltr|rtl))?)?$/;
+
+/** ESCAPE_RE matches an N-Quads ECHAR or UCHAR escape. */
+const ESCAPE_RE = /\\(?:u([0-9A-Fa-f]{4})|U([0-9A-Fa-f]{8})|(.))/g;
+
+const ECHAR: Record<string, string> = {
+  t: "\t",
+  b: "\b",
+  n: "\n",
+  r: "\r",
+  f: "\f",
+  '"': '"',
+  "'": "'",
+  "\\": "\\",
+};
+
+function decodeEscapes(text: string): string {
+  return text.replace(
+    ESCAPE_RE,
+    (whole, u4?: string, u8?: string, char?: string) => {
+      const code = parseInt(u4 ?? u8 ?? "", 16);
+      if (code <= 0x10ffff) return String.fromCodePoint(code);
+      return ECHAR[char ?? ""] ?? whole;
+    },
+  );
+}
 
 /**
  * parseNQuadsTerm converts an N-Quads-serialized string (IRI, blank node,
- * or literal) into an RDF/JS term. Used by both the remote quad store and
- * the remote SPARQL engine when the API returns N-Quads string values.
+ * or literal) into an RDF/JS term. Used by the remote SPARQL engine when the
+ * API returns N-Quads string values. It decodes escapes, and a language-tagged
+ * literal gets rdf:langString (or rdf:dirLangString with a direction).
  */
 export function parseNQuadsTerm(value: string): rdfjs.Term {
-  if (value.startsWith("_:")) {
-    return { termType: "BlankNode", value: value.slice(2) } as rdfjs.Term;
+  if (value.startsWith("_:")) return blankNode(value.slice(2));
+  const match = value.startsWith('"') ? LITERAL_RE.exec(value) : null;
+  if (!match) return namedNode(value);
+  const [, lexical, datatype, language, direction] = match;
+  const text = decodeEscapes(lexical);
+  if (language && (direction === "ltr" || direction === "rtl")) {
+    return literal(text, { language, direction });
   }
-
-  if (value.startsWith('"')) {
-    const match = value.match(LITERAL_RE);
-    if (match) {
-      const [, lexical, datatype, lang] = match;
-      const [language, direction] = (lang ?? "").slice(1).split("--");
-      if (direction === "ltr" || direction === "rtl") {
-        return {
-          termType: "Literal",
-          value: lexical,
-          language,
-          direction,
-          datatype: { termType: "NamedNode", value: RDF_DIR_LANG_STRING },
-        } as rdfjs.Term;
-      }
-      if (lang) {
-        return {
-          termType: "Literal",
-          value: lexical,
-          language: lang.slice(1),
-          datatype: { termType: "NamedNode", value: XSD_STRING },
-        } as rdfjs.Term;
-      }
-      if (datatype) {
-        return {
-          termType: "Literal",
-          value: lexical,
-          language: "",
-          datatype: { termType: "NamedNode", value: datatype.slice(1, -1) },
-        } as rdfjs.Term;
-      }
-      return {
-        termType: "Literal",
-        value: lexical,
-        language: "",
-        datatype: { termType: "NamedNode", value: XSD_STRING },
-      } as rdfjs.Term;
-    }
-  }
-
-  return { termType: "NamedNode", value } as rdfjs.Term;
+  if (language) return literal(text, language);
+  if (datatype) return literal(text, namedNode(decodeEscapes(datatype)));
+  return literal(text);
 }

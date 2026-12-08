@@ -1,0 +1,60 @@
+# Mutation testing on the lines a pull request changed, with only the tests that
+# import them (scripts/mutation-pr.ts). Report only: it comments the surviving
+# mutants and never fails because of them. A pilot; see wazootech/workspace#103.
+name: mutation-pr
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+
+concurrency:
+  group: mutation-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  mutation:
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-mutation') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The whole history, to diff against the merge base with the base branch.
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.x"
+      - name: Install dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      # Earlier results for this branch. The script throws them away unless the
+      # tests and every unmutated source file are unchanged.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            reports/stryker-incremental.json
+            reports/stryker-incremental.json.key
+          key: mutation-${{ github.event.pull_request.number }}-${{ github.sha }}
+          restore-keys: mutation-${{ github.event.pull_request.number }}-
+      - name: Mutate the changed lines
+        run: bun scripts/mutation-pr.ts --base "origin/$BASE_REF"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+      # Forks get a read-only token; their report stays in the job summary.
+      - name: Post or update the comment
+        if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- mutation-pr -->")) | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@reports/mutation-pr/comment.md > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@reports/mutation-pr/comment.md > /dev/null
+          fi

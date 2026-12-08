@@ -440,8 +440,11 @@ this repo's specifics:
 - Before pushing, run `bun run ci` (fmt, lint, check, test).
 - `bun run mutation --mutate src/path/to/file.ts` checks the tests for one file:
   Stryker changes the code in small ways and lists every change that no test
-  notices. Run it locally on the files you wrote tests for. It isn't in CI, because
-  a full run takes too long. Some survivors behave the same as the original, so
+  notices. Run it locally on the files you wrote tests for. A full run takes too
+  long for CI, so on pull requests `mutation-pr.yml` (a pilot,
+  wazootech/workspace#103) mutates only the changed lines with the tests that
+  import them, and comments the survivors; it never fails on them, and the
+  `no-mutation` label skips it. Some survivors behave the same as the original, so
   don't write a test just to raise the score.
 - `bun run lint` (Oxlint) keeps `typescript/no-explicit-any` on; use real types or `unknown`.
 - `@ts-ignore` is not used; prefer `@ts-expect-error` with a reason.

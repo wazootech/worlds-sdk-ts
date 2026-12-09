@@ -23,3 +23,8 @@ export type {
   CommitConformanceSubject,
   CommitConformanceSuiteOptions,
 } from "./commit-conformance-types.ts";
+export * from "./run-provenance-conformance.ts";
+export type {
+  ProvenanceConformanceSubject,
+  ProvenanceConformanceSuiteOptions,
+} from "./provenance-conformance-types.ts";

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.11.9 (2026-12-08)
+
+### Fixed
+
+- `fromRdfjsTerm` and `toRdfjsTerm` keep RDF 1.2 triple terms. A triple term's
+  `value` is now a JSON form of its parts, the same text worlds-libsql and
+  worlds-cloudflare already store, so their rows read back unchanged. Before,
+  the value was empty and reading it back threw `Unsupported term type: Quad`.
+- The parity suite's round-trip check compares exports as datasets, so a
+  storage package that exports in a different order or relabels blank nodes no
+  longer fails it. It still fails when a quad is lost, changed or duplicated.
+- `/wazoo` results decode N-Quads escapes, and a language-tagged literal gets
+  `rdf:langString` (or `rdf:dirLangString`), not `xsd:string`. Its terms now
+  have `equals()`.
+
+### Added
+
+- `encodeTripleTerm` and `decodeTripleTerm`, from `.` and `./quad-store`.
+
 ## 0.11.8 (2026-12-08)
 
 ### Fixed

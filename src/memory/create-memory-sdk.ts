@@ -20,9 +20,15 @@ import { MemoryStore, WazooSparqlEngine } from "@wazootech/sparql-engine";
  */
 export function createMemoryWorldsSdk(): WorldsSdk {
   const store = new MemoryStore();
+  const quadStore = new RdfjsQuadStore({ store });
   return new WorldsSdk({
-    quadStore: new RdfjsQuadStore({ store }),
-    sparqlEngine: new WazooSparqlEngine({ store }),
+    quadStore,
+    // SPARQL UPDATE commits through the quad store, so it records provenance
+    // as imports do.
+    sparqlEngine: new WazooSparqlEngine({
+      store,
+      createTransaction: () => quadStore.createTransaction(),
+    }),
     searchIndex: new RdfjsSearchIndex(store),
   });
 }

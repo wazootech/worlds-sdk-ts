@@ -52,6 +52,33 @@ Durable backends implement the same quad store, search index, and SPARQL
 interfaces. The LibSQL backend ships its own factory (`createLibsqlWorldsSdk`)
 that assembles a `WorldsSdk` internally.
 
+### Where a change lands
+
+A world must behave the same on every backend. Packages depend in layers, and
+each is published before the next can use it:
+
+```text
+sparql-engine
+  └─ worlds-sdk          interfaces, in-memory reference, @wazootech/worlds-sdk/testing
+       ├─ worlds-sqlite  sql-core: the shared SQL commit
+       │    ├─ worlds-libsql
+       │    ├─ worlds-postgres
+       │    └─ worlds-cloudflare  (+ reasoner)  ← worlds-api runs on this one
+       └─ worlds-indexeddb
+```
+
+A change to storage behavior goes down the layers in this order:
+
+1. **`worlds-sdk`**: the interface, the in-memory reference, and cases in the
+   shared tests (`runCommitConformanceSuite` and `runParitySuite`).
+2. **`worlds-sqlite`**: `sql-core`, which the three SQL backends below it reuse.
+3. **Each backend**, which runs the shared tests and adds only what its storage
+   needs.
+
+Starting from the hosted backend instead leaves the others behind. This
+happened with provenance: today only `worlds-cloudflare` and the in-memory store
+record it (#221).
+
 ## Runtime model
 
 ### Dependency injection

@@ -91,3 +91,17 @@ test("recordPatchProvenance - a raw patch deleting and re-adding a stored quad r
   });
   expect(await provenanceStore.list()).toStrictEqual([]);
 });
+
+test("RdfjsQuadStore - works with no options and records provenance", async () => {
+  const quadStore = new RdfjsQuadStore();
+  const stored = DataFactory.quad(
+    DataFactory.namedNode("urn:s"),
+    DataFactory.namedNode("urn:p"),
+    DataFactory.literal("o"),
+  );
+  await quadStore.import({ source: { kind: "quads", quads: [stored] } });
+  const records = await quadStore.provenanceStore.list();
+  expect(records.map((record) => record.quadId)).toStrictEqual([
+    hashQuad(stored),
+  ]);
+});

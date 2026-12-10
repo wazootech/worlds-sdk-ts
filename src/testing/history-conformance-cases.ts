@@ -110,7 +110,12 @@ export async function beforeStartCase(ctx: HistoryCaseContext): Promise<void> {
 export async function badRequestCase(ctx: HistoryCaseContext): Promise<void> {
   const subject = await ctx.create();
   await subject.startHistory();
-  const requests = [{}, { commitId: "x", at: now() }, { at: "not a time" }];
+  const requests = [
+    {},
+    { commitId: "x", at: now() },
+    { at: "not a time" },
+    { commitId: "" },
+  ];
   for (const request of requests) {
     const got = await rejectsWith(() => subject.stateAt(request));
     if (got !== "RangeError") {

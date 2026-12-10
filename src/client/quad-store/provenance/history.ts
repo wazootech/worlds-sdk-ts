@@ -75,7 +75,8 @@ export interface HistoryHandler {
    * provenance record of them, every link to them, and their kept text. It
    * records nothing, so past states read afterwards never held them, and a
    * commit whose records were all erased can no longer be named. It works
-   * with history off too.
+   * with history off too. SHACL shapes never refuse it: a fact a shape needs
+   * still goes, because erasing is an obligation, not an edit.
    */
   erase(request: EraseRequest): Promise<void>;
 }

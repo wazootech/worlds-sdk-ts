@@ -151,3 +151,10 @@ async function holds(
   const stream = store.match(subject, predicate, object, graph);
   return (await collectQuadsFromStream(stream)).length > 0;
 }
+
+/** collectAllQuads drains every quad currently in the store. */
+export async function collectAllQuads(
+  store: RdfjsStoreLike,
+): Promise<rdfjs.Quad[]> {
+  return await collectQuadsFromStream(store.match(null, null, null, null));
+}

@@ -44,6 +44,7 @@ function createSubject(options?: { history?: boolean }) {
       failNext = true;
     },
     startHistory: () => quadStore.startHistory(),
+    stopHistory: () => quadStore.stopHistory(),
     stateAt: (request) => quadStore.stateAt(request),
   };
   return { quadStore, subject };
@@ -57,7 +58,7 @@ test("history suite - the in-memory store passes every case", async () => {
     create: () => createSubject().subject,
   });
   expect(failures(report)).toStrictEqual([]);
-  expect(report.results.length).toStrictEqual(5);
+  expect(report.results.length).toStrictEqual(6);
 });
 
 test("history suite - the provenance suite still passes with history on", async () => {

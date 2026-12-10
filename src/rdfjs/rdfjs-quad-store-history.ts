@@ -28,6 +28,12 @@ export class InMemoryHistory {
     return { startedAt: this.mark.startedAt };
   }
 
+  /** stop turns history off and drops everything it kept. */
+  public stop(): void {
+    this.mark = null;
+    this.removedQuads.clear();
+  }
+
   /** startMark returns the start mark, or null while history is off. */
   public startMark(): HistoryStart | null {
     return this.mark && { startedAt: this.mark.startedAt };

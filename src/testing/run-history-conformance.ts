@@ -6,6 +6,7 @@ import {
   commitStatesCase,
   timeStatesCase,
 } from "./history-conformance-cases.ts";
+import { stopCase } from "./history-conformance-stop-case.ts";
 import { historyRandomCase } from "./history-conformance-random-case.ts";
 import {
   type ConformanceCase,
@@ -19,6 +20,7 @@ const historyCases: ConformanceCase<HistoryConformanceSuiteOptions>[] = [
   ["states from before history started cannot be read", beforeStartCase],
   ["a request must name exactly one state", badRequestCase],
   ["random commits can all be read back", historyRandomCase],
+  ["stopping history refuses earlier states", stopCase],
 ];
 
 /**

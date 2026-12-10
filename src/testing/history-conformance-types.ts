@@ -13,6 +13,9 @@ export interface HistoryConformanceSubject extends ProvenanceConformanceSubject 
   /** startHistory turns history on from now (see HistoryHandler.startHistory). */
   startHistory(): Promise<HistoryStart>;
 
+  /** stopHistory turns history off (see HistoryHandler.stopHistory). */
+  stopHistory(): Promise<void>;
+
   /** stateAt reads one past state (see HistoryHandler.stateAt). */
   stateAt(request: HistoryRequest): Promise<HistoryResponse>;
 }

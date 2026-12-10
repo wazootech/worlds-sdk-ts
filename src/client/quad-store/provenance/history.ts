@@ -47,6 +47,14 @@ export interface HistoryHandler {
    */
   startHistory(): Promise<HistoryStart>;
 
+  /**
+   * stopHistory turns history off: it deletes the kept text of removed facts
+   * and the start mark, so no past state can be read until history starts
+   * again, from then. Provenance records stay. With history off, it does
+   * nothing.
+   */
+  stopHistory(): Promise<void>;
+
   /** historyStart returns the start mark, or null while history is off. */
   historyStart(): Promise<HistoryStart | null>;
 

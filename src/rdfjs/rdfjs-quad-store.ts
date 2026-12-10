@@ -1,4 +1,3 @@
-import type * as rdfjs from "@rdfjs/types";
 import type {
   ExportRequest,
   ExportResponse,
@@ -29,6 +28,7 @@ import type {
   ProvenanceStore,
 } from "@/client/quad-store/mod.ts";
 import {
+  collectAllQuads,
   recordPatchProvenance,
   storedIds,
 } from "./rdfjs-quad-store-provenance.ts";
@@ -94,6 +94,11 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
     return this.runInOrder(async () =>
       this.history.start((await this.provenanceStore.list()).length),
     );
+  }
+
+  /** stopHistory turns history off; see HistoryHandler. */
+  public stopHistory(): Promise<void> {
+    return this.runInOrder(() => Promise.resolve(this.history.stop()));
   }
 
   /** historyStart returns the start mark, or null while history is off. */
@@ -195,11 +200,4 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
     this.commitQueue = run.catch(() => {});
     return run;
   }
-}
-
-/**
- * collectAllQuads drains every quad currently in the store.
- */
-async function collectAllQuads(store: RdfjsStoreLike): Promise<rdfjs.Quad[]> {
-  return await collectQuadsFromStream(store.match(null, null, null, null));
 }

@@ -76,3 +76,15 @@ test("WorldsSdk history - the history option wins over the quad store", async ()
   });
   expect(await sdk.historyStart()).toStrictEqual(start);
 });
+
+test("WorldsSdk history - a quad store missing any history method is not used", async () => {
+  const names = ["startHistory", "historyStart", "stateAt", "erase"] as const;
+  for (const missing of names) {
+    const quadStore = new RdfjsQuadStore({ store: new Store() });
+    Object.defineProperty(quadStore, missing, { value: undefined });
+    const sdk = new WorldsSdk({ quadStore });
+    await expect(sdk.historyStart()).rejects.toThrow(
+      "History is not configured.",
+    );
+  }
+});

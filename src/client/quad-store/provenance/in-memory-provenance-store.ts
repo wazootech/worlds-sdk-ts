@@ -8,7 +8,7 @@ import type {
 
 /**
  * InMemoryProvenanceStore is an append-only provenance store. Records are
- * never mutated or deleted; indexes over quadId and supersedesQuadId keep
+ * never mutated or deleted, except by erase; indexes over quadId and supersedesQuadId keep
  * list and history walks off linear scans.
  */
 export class InMemoryProvenanceStore implements ProvenanceStore {
@@ -21,12 +21,25 @@ export class InMemoryProvenanceStore implements ProvenanceStore {
       ...input,
       recordedAt: input.recordedAt ?? new Date().toISOString(),
     };
-    this.records.push(record);
-    appendToIndex(this.byQuadId, record.quadId, record);
-    if (record.supersedesQuadId) {
-      appendToIndex(this.bySupersedes, record.supersedesQuadId, record);
-    }
+    this.add(record);
     return Promise.resolve(record);
+  }
+
+  /** erase deletes the records of `quadIds` and the links other records have to them. */
+  public erase(quadIds: readonly string[]): Promise<void> {
+    const gone = new Set(quadIds);
+    const kept = this.records
+      .filter((record) => !gone.has(record.quadId))
+      .map((record) => {
+        if (!gone.has(record.supersedesQuadId ?? "")) return record;
+        const { supersedesQuadId: _, ...rest } = record;
+        return rest;
+      });
+    this.records.length = 0;
+    this.byQuadId.clear();
+    this.bySupersedes.clear();
+    kept.forEach((record) => this.add(record));
+    return Promise.resolve();
   }
 
   public list(query?: ProvenanceListQuery): Promise<ProvenanceRecord[]> {
@@ -49,6 +62,15 @@ export class InMemoryProvenanceStore implements ProvenanceStore {
       supersedes: this.walkAncestors(quadId),
       supersededBy: this.walkDescendants(quadId),
     });
+  }
+
+  /** add appends one record and indexes it. */
+  private add(record: ProvenanceRecord): void {
+    this.records.push(record);
+    appendToIndex(this.byQuadId, record.quadId, record);
+    if (record.supersedesQuadId) {
+      appendToIndex(this.bySupersedes, record.supersedesQuadId, record);
+    }
   }
 
   private walkAncestors(quadId: string): ProvenanceRecord[] {

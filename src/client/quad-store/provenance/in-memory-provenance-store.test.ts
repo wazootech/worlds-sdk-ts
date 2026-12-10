@@ -120,3 +120,20 @@ test("InMemoryProvenanceStore.history tolerates cyclic supersedes chains", async
     history.supersedes.length + history.supersededBy.length >= 1,
   ).toStrictEqual(true);
 });
+
+test("InMemoryProvenanceStore.erase removes records and links, and keeps the rest walkable", async () => {
+  const store = new InMemoryProvenanceStore();
+  await store.record({ quadId: "q1" });
+  await store.record({ quadId: "q2", supersedesQuadId: "q1" });
+  await store.record({ quadId: "q3", supersedesQuadId: "q2" });
+  await store.erase(["q1"]);
+  expect((await store.list()).map((r) => r.quadId)).toStrictEqual(["q2", "q3"]);
+  expect(
+    (await store.list({ quadId: "q2" }))[0]?.supersedesQuadId,
+  ).toBeUndefined();
+  expect((await store.history("q2")).supersedes).toStrictEqual([]);
+  expect(
+    (await store.history("q2")).supersededBy.map((r) => r.quadId),
+  ).toStrictEqual(["q3"]);
+  expect((await store.history("q1")).supersededBy).toStrictEqual([]);
+});

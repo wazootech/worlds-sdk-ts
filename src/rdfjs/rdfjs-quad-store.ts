@@ -1,4 +1,5 @@
 import type {
+  EraseRequest,
   ExportRequest,
   ExportResponse,
   HistoryHandler,
@@ -32,7 +33,7 @@ import {
   recordPatchProvenance,
   storedIds,
 } from "./rdfjs-quad-store-provenance.ts";
-import { InMemoryHistory } from "./rdfjs-quad-store-history.ts";
+import { eraseFacts, InMemoryHistory } from "./rdfjs-quad-store-history.ts";
 
 export { recordPatchProvenance } from "./rdfjs-quad-store-provenance.ts";
 export type {
@@ -136,6 +137,15 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
     });
   }
 
+  /** erase takes facts out for good; see HistoryHandler. */
+  public erase(request: EraseRequest): Promise<void> {
+    const { provenanceStore, history } = this;
+    const write = (patch: Patch) => this.write(patch);
+    return this.runInOrder(() =>
+      eraseFacts({ write, provenanceStore, history }, request.quads),
+    );
+  }
+
   public async export(request: ExportRequest): Promise<ExportResponse> {
     return await exportFromRdfjsStore(this.store, request);
   }
@@ -174,8 +184,6 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
     patch: Patch,
     context?: TransactionContext,
   ): Promise<void> {
-    const commitHandler =
-      this.options?.commit ?? createRdfjsStoreCommitHandler(this.store);
     const replacing = context?.importMode === "replace";
     const priorQuads = replacing ? await collectAllQuads(this.store) : [];
     const existingQuadIds = await storedIds(
@@ -183,7 +191,7 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
       replacing ? priorQuads : [...patch.insertions, ...patch.deletions],
       replacing,
     );
-    await commitHandler(patch, context);
+    await this.write(patch, context);
     const { removed } = await recordPatchProvenance({
       provenanceStore: this.provenanceStore,
       patch,
@@ -192,6 +200,13 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
       existingQuadIds,
     });
     this.history.keep(removed);
+  }
+
+  /** write runs the configured write path, or writes straight to the store. */
+  private write(patch: Patch, context?: TransactionContext): Promise<void> {
+    const write =
+      this.options?.commit ?? createRdfjsStoreCommitHandler(this.store);
+    return write(patch, context);
   }
 
   /** runInOrder runs `task` after every earlier commit has settled. */

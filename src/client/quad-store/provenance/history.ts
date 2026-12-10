@@ -25,6 +25,12 @@ export interface HistoryResponse {
   quads: rdfjs.Quad[];
 }
 
+/** EraseRequest names the facts to erase. */
+export interface EraseRequest {
+  /** quads are the facts, stored now or kept as removed. Unknown ones are ignored. */
+  quads: rdfjs.Quad[];
+}
+
 /**
  * HistoryUnavailableError says a past state cannot be read: history is off,
  * the state is from before it started, or the commit is unknown.
@@ -63,6 +69,15 @@ export interface HistoryHandler {
    * that state cannot be read, and with RangeError for a malformed request.
    */
   stateAt(request: HistoryRequest): Promise<HistoryResponse>;
+
+  /**
+   * erase takes facts out for good: out of the store if stored, with every
+   * provenance record of them, every link to them, and their kept text. It
+   * records nothing, so past states read afterwards never held them, and a
+   * commit whose records were all erased can no longer be named. It works
+   * with history off too.
+   */
+  erase(request: EraseRequest): Promise<void>;
 }
 
 /**

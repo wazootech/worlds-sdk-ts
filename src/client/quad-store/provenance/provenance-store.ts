@@ -110,6 +110,14 @@ export interface ProvenanceStore {
    * chain, not an error.
    */
   history(quadId: string): Promise<ProvenanceHistory>;
+
+  /**
+   * erase deletes every record of these quads and drops the links other
+   * records have to them, the one exception to append-only. A quad ID is a
+   * plain hash, so a short fact could be guessed from a record left behind.
+   * Optional: a store without it cannot erase.
+   */
+  erase?(quadIds: readonly string[]): Promise<void>;
 }
 
 /**

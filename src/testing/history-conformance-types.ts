@@ -1,3 +1,4 @@
+import type * as rdfjs from "@rdfjs/types";
 import type {
   HistoryRequest,
   HistoryResponse,
@@ -18,6 +19,9 @@ export interface HistoryConformanceSubject extends ProvenanceConformanceSubject 
 
   /** stateAt reads one past state (see HistoryHandler.stateAt). */
   stateAt(request: HistoryRequest): Promise<HistoryResponse>;
+
+  /** erase takes facts out for good (see HistoryHandler.erase). */
+  erase(quads: rdfjs.Quad[]): Promise<void>;
 }
 
 /** HistoryConformanceSuiteOptions configures one run of the history suite. */

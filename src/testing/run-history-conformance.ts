@@ -7,6 +7,10 @@ import {
   timeStatesCase,
 } from "./history-conformance-cases.ts";
 import { stopCase } from "./history-conformance-stop-case.ts";
+import {
+  eraseCase,
+  eraseWithoutHistoryCase,
+} from "./history-conformance-erase-cases.ts";
 import { historyRandomCase } from "./history-conformance-random-case.ts";
 import {
   type ConformanceCase,
@@ -21,12 +25,15 @@ const historyCases: ConformanceCase<HistoryConformanceSuiteOptions>[] = [
   ["a request must name exactly one state", badRequestCase],
   ["random commits can all be read back", historyRandomCase],
   ["stopping history refuses earlier states", stopCase],
+  ["erasing leaves no trace of a fact", eraseCase],
+  ["erasing works with history off", eraseWithoutHistoryCase],
 ];
 
 /**
  * runHistoryConformanceSuite checks that a backend keeps a world's history:
  * once history starts, the state right after any commit, or at any time since
- * the start, can be read back exactly, and earlier states are refused. Every
+ * the start, can be read back exactly, and earlier states are refused; and an
+ * erased fact leaves no trace in the store, the records or the past. Every
  * backend with history runs it, so past states read the same everywhere.
  * Run `runProvenanceConformanceSuite` too: history is read from provenance.
  *

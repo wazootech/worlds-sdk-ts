@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.11.10 (2026-12-09)
+
+### Added
+
+- `runProvenanceConformanceSuite` in `./testing`: one set of cases for what a
+  storage package records as provenance, so every package with provenance can
+  check it records the same thing. `worlds-cloudflare` passes it unchanged.
+- `RdfjsQuadStore.createTransaction()`, a transaction that commits through the
+  store, provenance included.
+
+### Changed
+
+- The in-memory store records provenance only for real changes, as
+  `worlds-cloudflare` does. Writing a quad it already holds adds no record, and
+  deleting a quad it doesn't hold adds none. Commits run one at a time.
+
+### Fixed
+
+- In `createMemoryWorldsSdk`, SPARQL UPDATE records provenance. It used to
+  write past the quad store and leave no records.
+
 ## 0.11.9 (2026-12-08)
 
 ### Fixed

@@ -2,6 +2,12 @@ import { WorldsSdk } from "@/client/client.ts";
 import { RdfjsQuadStore, RdfjsSearchIndex } from "@/rdfjs/mod.ts";
 import { MemoryStore, WazooSparqlEngine } from "@wazootech/sparql-engine";
 
+/** CreateMemoryWorldsSdkOptions configures createMemoryWorldsSdk. */
+export interface CreateMemoryWorldsSdkOptions {
+  /** history turns history on from the start (see WorldsSdk.startHistory). */
+  history?: boolean;
+}
+
 /**
  * createMemoryWorldsSdk builds a portable in-memory WorldsSdk backed by the Wazoo
  * engine's MemoryStore (the in-memory baseline, per the durable-backend map's
@@ -18,9 +24,11 @@ import { MemoryStore, WazooSparqlEngine } from "@wazootech/sparql-engine";
  * topology. Use a factory (`() => createMemoryWorldsSdk()`) where each case needs
  * an isolated world.
  */
-export function createMemoryWorldsSdk(): WorldsSdk {
+export function createMemoryWorldsSdk(
+  options?: CreateMemoryWorldsSdkOptions,
+): WorldsSdk {
   const store = new MemoryStore();
-  const quadStore = new RdfjsQuadStore({ store });
+  const quadStore = new RdfjsQuadStore({ store, history: options?.history });
   return new WorldsSdk({
     quadStore,
     // SPARQL UPDATE commits through the quad store, so it records provenance

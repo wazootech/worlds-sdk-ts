@@ -312,7 +312,7 @@
   },
   "./memory": {
     "values": ["createMemoryWorldsSdk"],
-    "types": []
+    "types": ["CreateMemoryWorldsSdkOptions"]
   },
   "./ai-sdk": {
     "values": ["AiSdkEmbeddingService"],

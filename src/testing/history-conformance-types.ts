@@ -1,0 +1,27 @@
+import type {
+  HistoryRequest,
+  HistoryResponse,
+  HistoryStart,
+} from "@/client/quad-store/mod.ts";
+import type { ProvenanceConformanceSubject } from "./provenance-conformance-types.ts";
+
+/**
+ * HistoryConformanceSubject is a backend's commit path with provenance on and
+ * its history calls, as the history suite drives them. History starts off.
+ */
+export interface HistoryConformanceSubject extends ProvenanceConformanceSubject {
+  /** startHistory turns history on from now (see HistoryHandler.startHistory). */
+  startHistory(): Promise<HistoryStart>;
+
+  /** stateAt reads one past state (see HistoryHandler.stateAt). */
+  stateAt(request: HistoryRequest): Promise<HistoryResponse>;
+}
+
+/** HistoryConformanceSuiteOptions configures one run of the history suite. */
+export interface HistoryConformanceSuiteOptions {
+  /** create builds a fresh, empty subject per case, with history off. */
+  create: () => Promise<HistoryConformanceSubject> | HistoryConformanceSubject;
+
+  /** randomCommits is how many commits the randomized case makes (default 200). */
+  randomCommits?: number;
+}

@@ -2,12 +2,17 @@ import type * as rdfjs from "@rdfjs/types";
 import type {
   ExportRequest,
   ExportResponse,
+  HistoryHandler,
+  HistoryRequest,
+  HistoryResponse,
+  HistoryStart,
   ImportRequest,
   Patch,
   QuadStoreInterface,
   TransactionContext,
 } from "@/client/quad-store/mod.ts";
 import {
+  checkHistoryRequest,
   collectQuadsFromStream,
   createRdfjsStoreCommitHandler,
   exportFromRdfjsStore,
@@ -25,11 +30,15 @@ import type {
 } from "@/client/quad-store/mod.ts";
 import {
   recordPatchProvenance,
-  safeHashQuad,
+  storedIds,
 } from "./rdfjs-quad-store-provenance.ts";
+import { InMemoryHistory } from "./rdfjs-quad-store-history.ts";
 
 export { recordPatchProvenance } from "./rdfjs-quad-store-provenance.ts";
-export type { RecordPatchProvenanceOptions } from "./rdfjs-quad-store-provenance.ts";
+export type {
+  RecordedProvenance,
+  RecordPatchProvenanceOptions,
+} from "./rdfjs-quad-store-provenance.ts";
 
 /**
  * RdfjsQuadStoreOptions configures RdfjsQuadStore dependencies.
@@ -49,6 +58,9 @@ export interface RdfjsQuadStoreOptions {
    * Defaults to an InMemoryProvenanceStore scoped to this store instance.
    */
   provenanceStore?: ProvenanceStore;
+
+  /** history turns history on from construction (see startHistory). */
+  history?: boolean;
 }
 
 /**
@@ -58,19 +70,47 @@ export interface RdfjsQuadStoreOptions {
  * adds, removal tombstones for quads it takes out (including replace-mode
  * wipes), and supersedesQuadId links when a commit replaces a quad sharing
  * subject, predicate, and graph. Commits run one at a time, because what one
- * changes depends on the one before it.
+ * changes depends on the one before it. With history on, it also keeps the
+ * text of removed facts, so past states can be read.
  */
-export class RdfjsQuadStore implements QuadStoreInterface {
+export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
   public readonly provenanceStore: ProvenanceStore;
 
   private readonly store: RdfjsStoreLike;
 
-  private commitQueue: Promise<void> = Promise.resolve();
+  private commitQueue: Promise<unknown> = Promise.resolve();
+
+  private readonly history = new InMemoryHistory();
 
   public constructor(private readonly options?: RdfjsQuadStoreOptions) {
     this.store = options?.store ?? new MemoryStore();
     this.provenanceStore =
       options?.provenanceStore ?? new InMemoryProvenanceStore();
+    if (options?.history) void this.startHistory();
+  }
+
+  /** startHistory turns history on from now; see HistoryHandler. */
+  public startHistory(): Promise<HistoryStart> {
+    return this.runInOrder(async () =>
+      this.history.start((await this.provenanceStore.list()).length),
+    );
+  }
+
+  /** historyStart returns the start mark, or null while history is off. */
+  public historyStart(): Promise<HistoryStart | null> {
+    return this.runInOrder(() => Promise.resolve(this.history.startMark()));
+  }
+
+  /** stateAt reads one past state; see HistoryHandler. */
+  public async stateAt(request: HistoryRequest): Promise<HistoryResponse> {
+    checkHistoryRequest(request);
+    return await this.runInOrder(async () => ({
+      quads: this.history.stateAt(
+        request,
+        await collectAllQuads(this.store),
+        await this.provenanceStore.list(),
+      ),
+    }));
   }
 
   public async import(request: ImportRequest): Promise<void> {
@@ -133,49 +173,27 @@ export class RdfjsQuadStore implements QuadStoreInterface {
       this.options?.commit ?? createRdfjsStoreCommitHandler(this.store);
     const replacing = context?.importMode === "replace";
     const priorQuads = replacing ? await collectAllQuads(this.store) : [];
-    const existingQuadIds = await this.storedIds(
+    const existingQuadIds = await storedIds(
+      this.store,
       replacing ? priorQuads : [...patch.insertions, ...patch.deletions],
       replacing,
     );
     await commitHandler(patch, context);
-    await recordPatchProvenance({
+    const { removed } = await recordPatchProvenance({
       provenanceStore: this.provenanceStore,
       patch,
       context,
       priorQuads,
       existingQuadIds,
     });
+    this.history.keep(removed);
   }
 
   /** runInOrder runs `task` after every earlier commit has settled. */
-  private runInOrder(task: () => Promise<void>): Promise<void> {
+  private runInOrder<T>(task: () => Promise<T>): Promise<T> {
     const run = this.commitQueue.then(task);
     this.commitQueue = run.catch(() => {});
     return run;
-  }
-
-  /**
-   * storedIds returns the IDs of the given quads that the store holds now.
-   * `known` says the quads were just read from the store.
-   */
-  private async storedIds(
-    quads: readonly rdfjs.Quad[],
-    known: boolean,
-  ): Promise<Set<string>> {
-    const ids = new Set<string>();
-    for (const quad of quads) {
-      const quadId = safeHashQuad(quad);
-      if (quadId === null || ids.has(quadId)) continue;
-      if (known || (await this.holds(quad))) ids.add(quadId);
-    }
-    return ids;
-  }
-
-  /** holds says whether the store has exactly this quad. */
-  private async holds(quad: rdfjs.Quad): Promise<boolean> {
-    const { subject, predicate, object, graph } = quad;
-    const stream = this.store.match(subject, predicate, object, graph);
-    return (await collectQuadsFromStream(stream)).length > 0;
   }
 }
 

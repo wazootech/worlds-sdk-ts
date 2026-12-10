@@ -55,3 +55,30 @@ test("createMemoryWorldsSdk — each call returns an independent fresh topology"
   if (secondExport.kind !== "quads") throw new Error("Expected quads");
   expect(secondExport.quads.length).toStrictEqual(0);
 });
+
+test("createMemoryWorldsSdk — SPARQL UPDATE records provenance like an import", async () => {
+  const sdk = createMemoryWorldsSdk();
+  await sdk.import({
+    source: {
+      kind: "serialized",
+      data: '<urn:car> <urn:color> "red" .',
+      contentType: "application/n-quads",
+    },
+  });
+  await sdk.sparql({
+    query:
+      'DELETE { <urn:car> <urn:color> "red" } INSERT { <urn:car> <urn:color> "blue" } WHERE {}',
+  });
+
+  const { results } = await sdk.provenance({});
+  expect(results.length).toStrictEqual(1);
+  const [result] = results;
+  expect(result.quad.object.value).toStrictEqual("blue");
+  expect(result.records.map((record) => record.type)).toStrictEqual(["write"]);
+  expect(result.history.supersedes.map((record) => record.type)).toStrictEqual([
+    "remove",
+  ]);
+
+  const search = await sdk.search({ query: "blue" });
+  expect(search.results?.map((hit) => hit.text)).toStrictEqual(["blue"]);
+});

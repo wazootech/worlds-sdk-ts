@@ -97,7 +97,7 @@ console.log(sparqlResponse);
 > [!TIP]
 > For production search and scale, use the durable LibSQL backend
 > (`@wazootech/worlds-libsql`). The Deno KV backend (`@worlds/denokv`) is
-> [archived](https://github.com/wazootech/worlds-denokv); use `@wazootech/worlds-libsql`
+> [archived](https://github.com/wazootech-archive/worlds-denokv); use `@wazootech/worlds-libsql`
 > instead.
 
 ## How a fact moves through a world
@@ -173,7 +173,7 @@ in separate packages:
 parity-green CI suites. Each assembles a quad store, hybrid search index, and
 SPARQL engine through the standard `create*WorldsSdk` factory. The Deno KV
 backend (`@worlds/denokv`) is
-[archived](https://github.com/wazootech/worlds-denokv); use `@wazootech/worlds-libsql`.
+[archived](https://github.com/wazootech-archive/worlds-denokv); use `@wazootech/worlds-libsql`.
 
 **Choosing persistence:** LibSQL is the default for hybrid FTS/vector search and
 faster cold quad index preload at scale. See
@@ -207,7 +207,7 @@ For LibSQL examples, see the
 [`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql) repository.
 
 Agent evaluation and memory benchmarking lives in the separate
-[wazoo-memorybench](https://github.com/wazootech/wazoo-memorybench) repository,
+[wazoo-memorybench](https://github.com/wazootech-archive/wazoo-memorybench) repository,
 successor to the archived worlds-client-evals eval harness.
 
 ## Agent skills

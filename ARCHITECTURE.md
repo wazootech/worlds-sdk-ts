@@ -31,7 +31,7 @@ backend. Durable backends are published as separate packages.
 | [`@wazootech/worlds-indexeddb`](https://www.npmjs.com/package/@wazootech/worlds-indexeddb) ([repo](https://github.com/wazootech/worlds-indexeddb))    | Browser IndexedDB          | JS hybrid TF-IDF + cosine   | **Available** — full SDK factory (`createIndexeddbWorldsSdk`)                                                                                   |
 
 The Deno KV backend (`@worlds/denokv`) is
-[archived](https://github.com/wazootech/worlds-denokv); `@wazootech/worlds-libsql` (Turso)
+[archived](https://github.com/wazootech-archive/worlds-denokv); `@wazootech/worlds-libsql` (Turso)
 is the supported cloud durable backend. Backend maturity: every durable backend
 ships a full SDK factory through the standard `create*WorldsSdk` assembly.
 `@wazootech/worlds-sqlite` is additionally the **source of truth for SQLite-family SQL

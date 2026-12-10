@@ -61,3 +61,18 @@ test("replayHistory - a stored fact with no ID stays in every past state", () =>
   });
   expect(quads).toStrictEqual([nested]);
 });
+
+test("replayHistory - a state at the exact time of a commit includes it", () => {
+  const a = fact("a");
+  const records: ProvenanceRecord[] = [
+    { quadId: hashQuad(a), recordedAt: at(1), type: "write", commitId: "c1" },
+  ];
+  const quads = replayHistory({
+    stored: [a],
+    records,
+    removedQuads: new Map(),
+    start,
+    request: { at: at(1) },
+  });
+  expect(quads).toStrictEqual([a]);
+});

@@ -44,7 +44,7 @@ The in-memory RDF surface used by adapters and the SPARQL engine (the Wazoo
 engine). Durable backends (LibSQL/Turso) query **persistent hexastore** stores
 (`LibsqlRdfjsStore`) in their respective packages. The Deno KV backend
 (`@worlds/denokv`, `DenokvRdfjsStore`) is
-[archived](https://github.com/wazootech/worlds-denokv). This package provides
+[archived](https://github.com/wazootech-archive/worlds-denokv). This package provides
 the engine's zero-dependency `MemoryStore` for local development and tests.
 
 ### Durable reads vs in-memory MemoryStore
@@ -199,7 +199,7 @@ This package ships only the core client abstractions and the in-memory RDF/JS
 backend. Durable backends (LibSQL/Turso) are published as separate npm packages:
 [`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql). The Deno KV
 backend (`@worlds/denokv`) is
-[archived](https://github.com/wazootech/worlds-denokv).
+[archived](https://github.com/wazootech-archive/worlds-denokv).
 
 - `package.json` is the published manifest. `exports` points at `dist/`, which
   `bun run build` makes with tsdown (it needs Node.js 22.18 or 24.11 and newer).
@@ -424,7 +424,7 @@ that defined these prompts lived in
 [worlds-client-evals](https://github.com/wazootech/worlds-client-evals)
 (`src/tools/create-eval-tools.ts`, `eval-agent-system-prompt.ts`), which is now
 archived; agent evaluation and memory benchmarking continues in
-[wazoo-memorybench](https://github.com/wazootech/wazoo-memorybench).
+[wazoo-memorybench](https://github.com/wazootech-archive/wazoo-memorybench).
 
 ## Scale and topology guidance
 

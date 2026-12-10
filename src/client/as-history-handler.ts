@@ -13,6 +13,7 @@ export function asHistoryHandler(
   const store = quadStore as Partial<HistoryHandler> | undefined;
   if (
     typeof store?.startHistory === "function" &&
+    typeof store.stopHistory === "function" &&
     typeof store.historyStart === "function" &&
     typeof store.stateAt === "function" &&
     typeof store.erase === "function"

@@ -82,6 +82,12 @@ export interface WorldsSdkInterface {
    */
   startHistory(): Promise<HistoryStart>;
 
+  /**
+   * stopHistory turns history off and deletes the kept text of removed facts,
+   * so no past state can be read until history starts again.
+   */
+  stopHistory(): Promise<void>;
+
   /** historyStart returns the start mark, or null while history is off. */
   historyStart(): Promise<HistoryStart | null>;
 
@@ -177,6 +183,10 @@ export class WorldsSdk implements WorldsSdkInterface {
 
   public async startHistory(): Promise<HistoryStart> {
     return await this.history().startHistory();
+  }
+
+  public async stopHistory(): Promise<void> {
+    await this.history().stopHistory();
   }
 
   public async historyStart(): Promise<HistoryStart | null> {

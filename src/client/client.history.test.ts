@@ -47,6 +47,8 @@ test("WorldsSdk history - startHistory turns it on in a world that had it off", 
   expect(await sdk.historyStart()).toBeNull();
   const start = await sdk.startHistory();
   expect(await sdk.historyStart()).toStrictEqual(start);
+  await sdk.stopHistory();
+  expect(await sdk.historyStart()).toBeNull();
 });
 
 test("WorldsSdk history - every call fails the same way without a handler", async () => {
@@ -54,6 +56,7 @@ test("WorldsSdk history - every call fails the same way without a handler", asyn
   const calls = [
     () => sdk.startHistory(),
     () => sdk.historyStart(),
+    () => sdk.stopHistory(),
     () => sdk.stateAt({ at: new Date().toISOString() }),
     () => sdk.erase({ quads: [] }),
   ];
@@ -66,6 +69,7 @@ test("WorldsSdk history - the history option wins over the quad store", async ()
   const start = { startedAt: "2026-12-09T00:00:00.000Z" };
   const history: HistoryHandler = {
     startHistory: () => Promise.resolve(start),
+    stopHistory: () => Promise.resolve(),
     historyStart: () => Promise.resolve(start),
     stateAt: () => Promise.resolve({ quads: [] }),
     erase: () => Promise.resolve(),
@@ -78,7 +82,13 @@ test("WorldsSdk history - the history option wins over the quad store", async ()
 });
 
 test("WorldsSdk history - a quad store missing any history method is not used", async () => {
-  const names = ["startHistory", "historyStart", "stateAt", "erase"] as const;
+  const names = [
+    "startHistory",
+    "stopHistory",
+    "historyStart",
+    "stateAt",
+    "erase",
+  ] as const;
   for (const missing of names) {
     const quadStore = new RdfjsQuadStore({ store: new Store() });
     Object.defineProperty(quadStore, missing, { value: undefined });

@@ -43,6 +43,13 @@ export interface ProvenanceRecord {
    * forming the correction chain that history walks in both directions.
    */
   supersedesQuadId?: string;
+
+  /**
+   * commitId names the commit that made this record. Every record of one
+   * commit shares it, and no two commits share one. Records from before
+   * commit IDs existed have none.
+   */
+  commitId?: string;
 }
 
 /**
@@ -56,6 +63,7 @@ export interface ProvenanceRecordInput {
   writer?: string;
   source?: string;
   supersedesQuadId?: string;
+  commitId?: string;
 }
 
 /**

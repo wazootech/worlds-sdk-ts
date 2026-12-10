@@ -49,7 +49,7 @@ const failures = (report: ParityReport) =>
 test("provenance suite - the in-memory store passes every case", async () => {
   const report = await runProvenanceConformanceSuite({ create: createSubject });
   expect(failures(report)).toStrictEqual([]);
-  expect(report.results.length).toStrictEqual(8);
+  expect(report.results.length).toStrictEqual(9);
 });
 
 test("provenance suite - recording every insertion and deletion fails it", async () => {

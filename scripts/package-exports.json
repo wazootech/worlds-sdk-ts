@@ -310,6 +310,7 @@
       "replaceModeCase",
       "runCommitConformanceSuite",
       "runParitySuite",
+      "runProvenanceConformanceSuite",
       "typedLiteralsWorld"
     ],
     "types": [
@@ -327,6 +328,8 @@
       "ParitySearchCase",
       "ParitySparqlCase",
       "ParitySuiteOptions",
+      "ProvenanceConformanceSubject",
+      "ProvenanceConformanceSuiteOptions",
       "SparqlExpectation",
       "WorldsSdkFactory"
     ]

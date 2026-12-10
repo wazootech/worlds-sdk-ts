@@ -10,39 +10,47 @@ import { hashQuad } from "@/client/quad-store/mod.ts";
  * recordPatchProvenance records sidecar provenance for one applied patch:
  * removal tombstones for deletions and prior quads, write records for
  * insertions, and supersedesQuadId links when an inserted quad occupies the
- * same subject/predicate/object/graph position as a removed one. Durable
- * backends and custom commit handlers (for example SPARQL update commits) can
- * call this directly so patch-driven removals are recorded too.
+ * same subject/predicate/graph position as a removed one. Durable backends and
+ * custom commit handlers (for example SPARQL update commits) can call this
+ * directly so patch-driven removals are recorded too.
+ *
+ * With `existingQuadIds`, only real changes are recorded, as every durable
+ * backend does: a quad already stored gets no write record, a deletion of a
+ * quad that is not stored gets no remove record, and a quad both deleted and
+ * inserted gets neither.
  */
 export async function recordPatchProvenance(
   options: RecordPatchProvenanceOptions,
 ): Promise<void> {
   const { provenanceStore, patch, context, priorQuads = [] } = options;
   const meta = context?.provenance;
-  const insertionIds = new Set<string>();
+  const existing = options.existingQuadIds;
+  const inserted = new Map<string, rdfjs.Quad>();
   for (const quad of patch.insertions) {
     const quadId = safeHashQuad(quad);
-    if (quadId !== null) insertionIds.add(quadId);
+    if (quadId !== null) inserted.set(quadId, quad);
   }
-  const removedQuads = [...patch.deletions, ...priorQuads].filter((quad) => {
+  const removed = new Map<string, rdfjs.Quad>();
+  for (const quad of [...patch.deletions, ...priorQuads]) {
     const quadId = safeHashQuad(quad);
-    return quadId !== null && !insertionIds.has(quadId);
-  });
+    if (quadId === null || inserted.has(quadId)) continue;
+    if (existing && !existing.has(quadId)) continue;
+    removed.set(quadId, quad);
+  }
   const supersededBySpog = new Map(
-    removedQuads.map((quad) => [spogKey(quad), hashQuad(quad)]),
+    [...removed].map(([quadId, quad]) => [spogKey(quad), quadId]),
   );
   const recordedAt = new Date().toISOString();
-  for (const removedQuad of removedQuads) {
+  for (const quadId of removed.keys()) {
     await provenanceStore.record({
-      quadId: hashQuad(removedQuad),
+      quadId,
       type: "remove",
       recordedAt,
       ...meta,
     });
   }
-  for (const quad of patch.insertions) {
-    const quadId = safeHashQuad(quad);
-    if (quadId === null) continue;
+  for (const [quadId, quad] of inserted) {
+    if (existing?.has(quadId)) continue;
     await provenanceStore.record({
       quadId,
       type: "write",
@@ -59,7 +67,7 @@ export async function recordPatchProvenance(
  * those quads simply carry no provenance record rather than failing the
  * import.
  */
-function safeHashQuad(quad: rdfjs.Quad): string | null {
+export function safeHashQuad(quad: rdfjs.Quad): string | null {
   try {
     return hashQuad(quad);
   } catch {
@@ -76,6 +84,12 @@ export interface RecordPatchProvenanceOptions {
   context?: TransactionContext;
   /** priorQuads are the quads that existed before a replace-mode wipe. */
   priorQuads?: rdfjs.Quad[];
+  /**
+   * existingQuadIds are the IDs, among the patch's quads, that the store held
+   * before the commit. Given, only real changes are recorded; omitted, every
+   * insertion and deletion is.
+   */
+  existingQuadIds?: ReadonlySet<string>;
 }
 
 /**

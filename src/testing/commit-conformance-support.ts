@@ -7,6 +7,7 @@ import type {
   CommitConformanceSubject,
   CommitConformanceSuiteOptions,
 } from "./commit-conformance-types.ts";
+import type { ConformanceCaseContext } from "./run-conformance-cases.ts";
 
 const { quad, namedNode, literal } = DataFactory;
 const g = namedNode("urn:conformance:g");
@@ -30,12 +31,7 @@ export const failingEmbeddings: EmbeddingService = {
 };
 
 /** CaseContext is what every conformance case receives. */
-export type CaseContext = CommitConformanceSuiteOptions & {
-  /** fail records a failed expectation. */
-  fail: (message: string) => void;
-  /** skip records that the case could not run, with the reason; the report notes it. */
-  skip: (note: string) => void;
-};
+export type CaseContext = ConformanceCaseContext<CommitConformanceSuiteOptions>;
 
 /** ids returns the content hash of each quad, sorted for set comparison. */
 export function sortedIds(quads: rdfjs.Quad[]): string[] {

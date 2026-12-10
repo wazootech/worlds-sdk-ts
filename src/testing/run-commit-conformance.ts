@@ -14,7 +14,8 @@ import {
   incrementalCase,
 } from "./commit-conformance-mode-cases.ts";
 import { laterWriteFailureCase } from "./commit-conformance-later-write-case.ts";
-import type { ParityCaseResult, ParityReport } from "./parity-types.ts";
+import type { ParityReport } from "./parity-types.ts";
+import { runConformanceCases } from "./run-conformance-cases.ts";
 
 /** conformanceCases lists every case; the key is the name reported on failure. */
 const conformanceCases: Array<[string, (ctx: CaseContext) => Promise<void>]> = [
@@ -48,32 +49,5 @@ const conformanceCases: Array<[string, (ctx: CaseContext) => Promise<void>]> = [
 export async function runCommitConformanceSuite(
   options: CommitConformanceSuiteOptions,
 ): Promise<ParityReport> {
-  const results: ParityCaseResult[] = [];
-  const notes: string[] = [];
-  for (const [name, run] of conformanceCases) {
-    const failures: string[] = [];
-    const skipped: string[] = [];
-    const ctx: CaseContext = {
-      ...options,
-      fail: (m) => failures.push(m),
-      skip: (note) => skipped.push(note),
-    };
-    try {
-      await run(ctx);
-    } catch (error) {
-      failures.push(
-        `threw unexpectedly: ${(error as Error)?.message ?? error}`,
-      );
-    }
-    if (skipped.length > 0 && failures.length === 0) {
-      notes.push(...skipped.map((note) => `${name}: ${note}`));
-      continue;
-    }
-    results.push({ name, ok: failures.length === 0, failures });
-  }
-  return {
-    ok: results.every((r) => r.ok),
-    results,
-    ...(notes.length && { notes }),
-  };
+  return await runConformanceCases(conformanceCases, options);
 }

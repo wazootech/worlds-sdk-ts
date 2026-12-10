@@ -20,8 +20,8 @@ import type { RdfjsStoreLike } from "@/client/quad-store/rdfjs-store-like.ts";
  * quad that is not stored gets no remove record, and a quad both deleted and
  * inserted gets neither.
  *
- * Every record of one call shares one commit ID. The result names it and
- * lists the facts that got a remove record.
+ * Every record of one call shares one commit ID. The result names it, unless
+ * nothing was recorded, and lists the facts that got a remove record.
  */
 export async function recordPatchProvenance(
   options: RecordPatchProvenanceOptions,
@@ -46,6 +46,7 @@ export async function recordPatchProvenance(
   );
   const recordedAt = new Date().toISOString();
   const commitId = options.commitId ?? crypto.randomUUID();
+  let recorded = removed.size;
   for (const quadId of removed.keys()) {
     await provenanceStore.record({
       quadId,
@@ -57,6 +58,7 @@ export async function recordPatchProvenance(
   }
   for (const [quadId, quad] of inserted) {
     if (existing?.has(quadId)) continue;
+    recorded++;
     await provenanceStore.record({
       quadId,
       type: "write",
@@ -66,13 +68,19 @@ export async function recordPatchProvenance(
       ...meta,
     });
   }
-  return { commitId, removed: [...removed.values()] };
+  return {
+    ...(recorded > 0 ? { commitId } : {}),
+    removed: [...removed.values()],
+  };
 }
 
 /** RecordedProvenance is what recordPatchProvenance recorded for one commit. */
 export interface RecordedProvenance {
-  /** commitId is the commit ID on every record it made. */
-  commitId: string;
+  /**
+   * commitId is the commit ID on every record it made. It is absent when the
+   * patch changed nothing, so it recorded nothing.
+   */
+  commitId?: string;
 
   /** removed lists the facts that got a remove record. */
   removed: rdfjs.Quad[];

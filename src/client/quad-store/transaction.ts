@@ -2,6 +2,7 @@ import type * as rdfjs from "@rdfjs/types";
 import { DataFactory } from "@wazootech/sparql-engine/data-model";
 import { EventEmitter } from "node:events";
 import type { TransactionContext } from "@/client/quad-store/mod.ts";
+import type { CommitResult } from "./commit-result.ts";
 import { buildNetPatch, type QuadChange } from "./net-patch.ts";
 
 const { namedNode } = DataFactory;
@@ -22,13 +23,13 @@ export interface TransactionOptions {
   commit?: (
     patch: import("./patch.ts").Patch,
     context?: TransactionContext,
-  ) => Promise<void>;
+  ) => Promise<void | CommitResult>;
 
   /** fallbackCommit runs when commit is omitted. */
   fallbackCommit?: (
     patch: import("./patch.ts").Patch,
     context?: TransactionContext,
-  ) => Promise<void>;
+  ) => Promise<void | CommitResult>;
 }
 
 /**
@@ -108,21 +109,32 @@ export class Transaction {
     return this.removeMatches(match, null, null, null, graphTerm);
   }
 
-  /** commit persists the net patch through the configured commitHandler. */
+  /**
+   * commit persists the net patch through the configured commitHandler. It
+   * resolves to nothing, as WazooSparqlTransaction requires; use
+   * commitWithResult for the commit ID.
+   */
   public async commit(context?: TransactionContext): Promise<void> {
+    await this.commitWithResult(context);
+  }
+
+  /**
+   * commitWithResult commits like commit and returns what the handler
+   * reports, such as the commit ID.
+   */
+  public async commitWithResult(
+    context?: TransactionContext,
+  ): Promise<CommitResult> {
     if (this.changes.length === 0) {
-      return;
+      return {};
     }
 
     const patch = buildNetPatch(this.changes);
-
-    if (this.options.commit) {
-      await this.options.commit(patch, context);
-    } else if (this.options.fallbackCommit) {
-      await this.options.fallbackCommit(patch, context);
-    }
+    const handler = this.options.commit ?? this.options.fallbackCommit;
+    const result = await handler?.(patch, context);
 
     this.clearBuffer();
+    return result ?? {};
   }
 
   /** rollback discards any uncommitted insertions and deletions. */

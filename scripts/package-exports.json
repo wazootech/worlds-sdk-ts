@@ -60,6 +60,7 @@
       "ChunkAndEmbedResult",
       "ChunkRebuildDriver",
       "ChunkRowPayload",
+      "CommitResult",
       "Document",
       "EmbeddedChunk",
       "EmbeddingService",
@@ -177,6 +178,7 @@
       "toTextDirection"
     ],
     "types": [
+      "CommitResult",
       "EraseRequest",
       "ExportRequest",
       "ExportResponse",

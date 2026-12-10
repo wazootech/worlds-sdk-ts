@@ -34,23 +34,26 @@ export async function runOperation(
 ): Promise<void> {
   switch (operation.op) {
     case "importQuads":
-      return await sdk.import({
+      await sdk.import({
         mode: operation.mode,
         source: { kind: "quads", quads: operation.quads.map(fromModelQuad) },
       });
+      return;
     case "importText": {
       const { format, mode } = operation;
       const data = documentText(operation);
-      return await sdk.import({
+      await sdk.import({
         mode,
         source: { kind: "serialized", data, contentType: format },
       });
+      return;
     }
     case "update":
       await sdk.sparql({ query: writeUpdate(operation.steps) });
       return;
     case "roundTrip":
-      return await roundTrip(sdk, operation.format);
+      await roundTrip(sdk, operation.format);
+      return;
   }
 }
 

@@ -16,7 +16,7 @@ const colors = (response: { quads: { object: { value: string } }[] }) =>
 test("WorldsSdk history - reads the state before a SPARQL update, then erases", async () => {
   const sdk = createMemoryWorldsSdk({ history: true });
   expect((await sdk.historyStart())?.startedAt).toBeString();
-  await sdk.import({
+  const { commitId: imported } = await sdk.import({
     source: {
       kind: "serialized",
       data: red,
@@ -24,7 +24,7 @@ test("WorldsSdk history - reads the state before a SPARQL update, then erases", 
     },
   });
   const [{ records }] = (await sdk.provenance({})).results;
-  const imported = records[0]!.commitId!;
+  expect(imported).toBe(records[0]!.commitId!);
   await sdk.sparql({ query: recolor });
   expect(colors(await sdk.stateAt({ commitId: imported }))).toStrictEqual([
     "red",

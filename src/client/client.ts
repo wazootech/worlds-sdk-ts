@@ -1,4 +1,5 @@
 import type {
+  CommitResult,
   EraseRequest,
   ExportRequest,
   ExportResponse,
@@ -33,9 +34,10 @@ export interface WorldsSdkInterface {
   /**
    * import imports data into the Worlds API.
    * @param request The import request body.
-   * @returns A promise that resolves when import completes.
+   * @returns The commit's ID, when the import changed something and the
+   * store reports commit IDs.
    */
-  import(request: ImportRequest): Promise<void>;
+  import(request: ImportRequest): Promise<CommitResult>;
 
   /**
    * export exports data from the Worlds API.
@@ -131,11 +133,13 @@ export interface WorldsSdkOptions {
 export class WorldsSdk implements WorldsSdkInterface {
   public constructor(private readonly options: WorldsSdkOptions) {}
 
-  public import(request: ImportRequest): Promise<void> {
+  public import(request: ImportRequest): Promise<CommitResult> {
     if (!this.options.quadStore) {
       throw new Error("Quad store is not configured.");
     }
-    return this.options.quadStore.import(request);
+    return this.options.quadStore
+      .import(request)
+      .then((result) => result ?? {});
   }
 
   public export(request: ExportRequest): Promise<ExportResponse> {

@@ -12,6 +12,7 @@ import {
 } from "@/client/quad-store/rdf-formats.ts";
 
 import type { Transaction } from "./transaction.ts";
+import type { CommitResult } from "./commit-result.ts";
 
 /**
  * ImportViaBufferedRdfjsStoreOptions configures durable import over a Transaction.
@@ -22,12 +23,13 @@ export interface ImportViaTransactionOptions {
 }
 
 /**
- * importViaTransaction drains an ImportRequest directly into a transactional patch.
+ * importViaTransaction drains an ImportRequest directly into a transactional
+ * patch and returns what its commit reports.
  */
 export async function importViaTransaction(
   request: ImportRequest,
   options: ImportViaTransactionOptions,
-): Promise<void> {
+): Promise<CommitResult> {
   const mode = request.mode ?? "merge";
   const quads = await materializeImportQuads(request.source);
 
@@ -36,7 +38,10 @@ export async function importViaTransaction(
     for (const quad of quads) {
       tx.addQuad(quad);
     }
-    await tx.commit({ importMode: mode, provenance: request.provenance });
+    return await tx.commitWithResult({
+      importMode: mode,
+      provenance: request.provenance,
+    });
   } catch (error) {
     tx.rollback();
     throw error;

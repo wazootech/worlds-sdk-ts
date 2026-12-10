@@ -6,6 +6,7 @@ import type {
   HistoryRequest,
   HistoryResponse,
   HistoryStart,
+  CommitResult,
   ImportRequest,
   Patch,
   QuadStoreInterface,
@@ -119,8 +120,9 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
     }));
   }
 
-  public async import(request: ImportRequest): Promise<void> {
-    await importViaTransaction(request, {
+  /** import commits the data and returns the commit's ID. */
+  public import(request: ImportRequest): Promise<CommitResult> {
+    return importViaTransaction(request, {
       createTransaction: () => this.createTransaction(),
     });
   }
@@ -179,11 +181,11 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
     return { results };
   }
 
-  /** commitPatch writes one patch and records its provenance. */
+  /** commitPatch writes one patch, records its provenance and returns its ID. */
   private async commitPatch(
     patch: Patch,
     context?: TransactionContext,
-  ): Promise<void> {
+  ): Promise<CommitResult> {
     const replacing = context?.importMode === "replace";
     const priorQuads = replacing ? await collectAllQuads(this.store) : [];
     const existingQuadIds = await storedIds(
@@ -192,7 +194,7 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
       replacing,
     );
     await this.write(patch, context);
-    const { removed } = await recordPatchProvenance({
+    const { commitId, removed } = await recordPatchProvenance({
       provenanceStore: this.provenanceStore,
       patch,
       context,
@@ -200,6 +202,7 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
       existingQuadIds,
     });
     this.history.keep(removed);
+    return commitId === undefined ? {} : { commitId };
   }
 
   /** write runs the configured write path, or writes straight to the store. */

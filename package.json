@@ -128,7 +128,7 @@
     "@stryker-mutator/core": "10.1.1",
     "@types/bun": "1.4.5",
     "@types/n3": "1.26.6",
-    "oxlint": "1.95.0",
+    "oxlint": "1.97.0",
     "tsdown": "0.23.8",
     "typescript": "^5.9.2"
   }

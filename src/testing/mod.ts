@@ -28,3 +28,8 @@ export type {
   ProvenanceConformanceSubject,
   ProvenanceConformanceSuiteOptions,
 } from "./provenance-conformance-types.ts";
+export * from "./run-history-conformance.ts";
+export type {
+  HistoryConformanceSubject,
+  HistoryConformanceSuiteOptions,
+} from "./history-conformance-types.ts";

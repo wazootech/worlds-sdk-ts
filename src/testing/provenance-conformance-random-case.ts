@@ -6,7 +6,7 @@ import {
 } from "./provenance-conformance-support.ts";
 
 /** seeded is a small seeded generator, so a failure repeats. */
-function seeded(seed: number): () => number {
+export function seeded(seed: number): () => number {
   let state = seed;
   return () => {
     state = (state * 1103515245 + 12345) % 2147483648;
@@ -15,7 +15,7 @@ function seeded(seed: number): () => number {
 }
 
 /** randomCommit picks a few facts from a pool of eight, to add and to delete. */
-function randomCommit(next: () => number): [Patch, TransactionContext?] {
+export function randomCommit(next: () => number): [Patch, TransactionContext?] {
   const pick = () =>
     Array.from({ length: Math.floor(next() * 4) }, () => {
       const index = Math.floor(next() * 8);

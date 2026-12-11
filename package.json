@@ -113,7 +113,7 @@
     "@tensorflow/tfjs-core": "^4.22.0",
     "@wazootech/sparql-engine": "^0.5.15",
     "@wazootech/worlds-client": "^0.8.5",
-    "ai": "^6.0.195",
+    "ai": "^7.0.0",
     "fast-check": "4.11.0",
     "n3": "^2.0.3",
     "rdf-validate-shacl": "0.7.0",

@@ -2,13 +2,16 @@ import type * as rdfjs from "@rdfjs/types";
 import type {
   HistoryRequest,
   HistoryStart,
+  Patch,
   ProvenanceRecord,
+  ProvenanceStore,
 } from "@/client/quad-store/mod.ts";
 import {
   hashQuad,
   HistoryUnavailableError,
   replayHistory,
 } from "@/client/quad-store/mod.ts";
+import { safeHashQuad } from "./rdfjs-quad-store-provenance.ts";
 
 /**
  * InMemoryHistory keeps one RdfjsQuadStore's history: its start mark and the
@@ -45,6 +48,11 @@ export class InMemoryHistory {
     for (const quad of quads) this.removedQuads.set(hashQuad(quad), quad);
   }
 
+  /** forget drops the kept text of these facts. */
+  public forget(quadIds: readonly string[]): void {
+    quadIds.forEach((quadId) => this.removedQuads.delete(quadId));
+  }
+
   /** stateAt replays `records`, all of the store's records, back to the requested state. */
   public stateAt(
     request: HistoryRequest,
@@ -60,4 +68,30 @@ export class InMemoryHistory {
       request,
     });
   }
+}
+
+/** EraseTarget is what eraseFacts changes in one RdfjsQuadStore. */
+export interface EraseTarget {
+  /** write runs the store's write path, without provenance. */
+  write: (patch: Patch) => Promise<void>;
+  provenanceStore: ProvenanceStore;
+  history: InMemoryHistory;
+}
+
+/**
+ * eraseFacts takes facts out of the store, deletes their provenance records
+ * and the links to them, and drops their kept text. It records nothing.
+ */
+export async function eraseFacts(
+  target: EraseTarget,
+  quads: readonly rdfjs.Quad[],
+): Promise<void> {
+  const { provenanceStore } = target;
+  if (!provenanceStore.erase) {
+    throw new Error("This provenance store cannot erase records.");
+  }
+  const quadIds = quads.flatMap((quad) => safeHashQuad(quad) ?? []);
+  await target.write({ insertions: [], deletions: [...quads] });
+  await provenanceStore.erase(quadIds);
+  target.history.forget(quadIds);
 }

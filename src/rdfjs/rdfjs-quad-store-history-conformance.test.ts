@@ -6,6 +6,7 @@ import {
   checkHistoryRequest,
   createRdfjsStoreCommitHandler,
   HistoryUnavailableError,
+  InMemoryProvenanceStore,
   replayHistory,
 } from "@/client/quad-store/mod.ts";
 import type { HistoryStart } from "@/client/quad-store/mod.ts";
@@ -46,6 +47,7 @@ function createSubject(options?: { history?: boolean }) {
     startHistory: () => quadStore.startHistory(),
     stopHistory: () => quadStore.stopHistory(),
     stateAt: (request) => quadStore.stateAt(request),
+    erase: (quads) => quadStore.erase({ quads }),
   };
   return { quadStore, subject };
 }
@@ -58,7 +60,7 @@ test("history suite - the in-memory store passes every case", async () => {
     create: () => createSubject().subject,
   });
   expect(failures(report)).toStrictEqual([]);
-  expect(report.results.length).toStrictEqual(6);
+  expect(report.results.length).toStrictEqual(8);
 });
 
 test("history suite - the provenance suite still passes with history on", async () => {
@@ -136,4 +138,44 @@ test("RdfjsQuadStore - with history off, stateAt rejects", async () => {
   await expect(
     quadStore.stateAt({ at: new Date().toISOString() }),
   ).rejects.toBeInstanceOf(HistoryUnavailableError);
+});
+
+test("history suite - erasing only from the store fails the erase cases", async () => {
+  const report = await runHistoryConformanceSuite({
+    randomCommits: 10,
+    create: () => {
+      const { subject } = createSubject();
+      return {
+        ...subject,
+        erase: (quads) => subject.commit({ insertions: [], deletions: quads }),
+      };
+    },
+  });
+  const failed = report.results.filter((r) => !r.ok).map((r) => r.name);
+  expect(failed).toStrictEqual([
+    "erasing leaves no trace of a fact",
+    "erasing works with history off",
+  ]);
+});
+
+test("RdfjsQuadStore - erase refuses, and changes nothing, without an erasable provenance store", async () => {
+  const inner = new InMemoryProvenanceStore();
+  const quadStore = new RdfjsQuadStore({
+    provenanceStore: {
+      record: (input) => inner.record(input),
+      list: (query) => inner.list(query),
+      history: (quadId) => inner.history(quadId),
+    },
+  });
+  const fact = DataFactory.quad(
+    DataFactory.namedNode("urn:s"),
+    DataFactory.namedNode("urn:p"),
+    DataFactory.literal("o"),
+  );
+  await quadStore.import({ source: { kind: "quads", quads: [fact] } });
+  await expect(quadStore.erase({ quads: [fact] })).rejects.toThrow(
+    "cannot erase",
+  );
+  const exported = await quadStore.export({ format: { kind: "quads" } });
+  expect(JSON.stringify(exported)).toContain("urn:s");
 });

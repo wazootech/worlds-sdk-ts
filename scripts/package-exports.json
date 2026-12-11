@@ -63,6 +63,7 @@
       "Document",
       "EmbeddedChunk",
       "EmbeddingService",
+      "EraseRequest",
       "ExportRequest",
       "ExportResponse",
       "HexastoreIndexDescriptor",
@@ -176,6 +177,7 @@
       "toTextDirection"
     ],
     "types": [
+      "EraseRequest",
       "ExportRequest",
       "ExportResponse",
       "HexastoreIndexDescriptor",

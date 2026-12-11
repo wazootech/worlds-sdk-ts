@@ -1,5 +1,6 @@
 import type * as rdfjs from "@rdfjs/types";
 import type { ImportProvenance } from "./provenance/mod.ts";
+import type { CommitResult } from "./commit-result.ts";
 
 /**
  * ImportMode is the type of import to perform.
@@ -52,8 +53,9 @@ export interface QuadStoreInterface {
    * import merges or replaces the underlying store with provided RDF source data.
    *
    * @param request The payload defining the ingestion source and overwrite mode.
+   * @returns What the commit reports, such as its ID, if the store reports it.
    */
-  import(request: ImportRequest): Promise<void>;
+  import(request: ImportRequest): Promise<void | CommitResult>;
 
   /**
    * export extracts the graph contents in raw quads or serialized formats.

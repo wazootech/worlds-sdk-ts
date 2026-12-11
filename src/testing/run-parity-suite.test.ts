@@ -90,7 +90,7 @@ test("runParitySuite - fails when the candidate's quad counts differ", async () 
     // Deliberately add a stray quad after every import to break the count contract.
     sdk.import = async (request) => {
       await originalImport(request);
-      await originalImport({
+      return await originalImport({
         mode: "merge",
         source: { kind: "quads", quads: [extraQuad] },
       });
@@ -126,7 +126,7 @@ test("runParitySuite - reports declared-gate notes without failing the suite", a
       ) {
         throw new Error("Unsupported term type: Quad");
       }
-      await originalImport(request);
+      return await originalImport(request);
     };
     return sdk;
   };

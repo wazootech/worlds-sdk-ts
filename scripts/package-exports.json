@@ -60,6 +60,7 @@
       "ChunkAndEmbedResult",
       "ChunkRebuildDriver",
       "ChunkRowPayload",
+      "CommitResult",
       "Document",
       "EmbeddedChunk",
       "EmbeddingService",
@@ -177,6 +178,7 @@
       "toTextDirection"
     ],
     "types": [
+      "CommitResult",
       "EraseRequest",
       "ExportRequest",
       "ExportResponse",
@@ -312,7 +314,7 @@
   },
   "./memory": {
     "values": ["createMemoryWorldsSdk"],
-    "types": []
+    "types": ["CreateMemoryWorldsSdkOptions"]
   },
   "./ai-sdk": {
     "values": ["AiSdkEmbeddingService"],

@@ -70,14 +70,15 @@ sparql-engine
 A change to storage behavior goes down the layers in this order:
 
 1. **`worlds-sdk`**: the interface, the in-memory reference, and cases in the
-   shared tests (`runCommitConformanceSuite` and `runParitySuite`).
+   shared tests (`runCommitConformanceSuite`, `runParitySuite`,
+   `runProvenanceConformanceSuite` and `runHistoryConformanceSuite`).
 2. **`worlds-sqlite`**: `sql-core`, which the three SQL backends below it reuse.
 3. **Each backend**, which runs the shared tests and adds only what its storage
    needs.
 
 Starting from the hosted backend instead leaves the others behind. This
 happened with provenance: today only `worlds-cloudflare` and the in-memory store
-record it (#221).
+record it, and only the in-memory store keeps history (#221).
 
 ## Runtime model
 

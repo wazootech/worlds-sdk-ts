@@ -33,6 +33,11 @@ function buggy(override: Override): () => WorldsSdkInterface {
       search: (request) => inner.search(request),
       reindex: (request) => inner.reindex(request),
       provenance: (request) => inner.provenance(request),
+      startHistory: () => inner.startHistory(),
+      stopHistory: () => inner.stopHistory(),
+      historyStart: () => inner.historyStart(),
+      stateAt: (request) => inner.stateAt(request),
+      erase: (request) => inner.erase(request),
       ...override(inner),
     };
   };

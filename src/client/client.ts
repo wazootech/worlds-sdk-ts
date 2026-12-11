@@ -1,6 +1,12 @@
 import type {
+  CommitResult,
+  EraseRequest,
   ExportRequest,
   ExportResponse,
+  HistoryHandler,
+  HistoryRequest,
+  HistoryResponse,
+  HistoryStart,
   ImportRequest,
   ProvenanceQueryHandler,
   ProvenanceQueryRequest,
@@ -19,6 +25,7 @@ import type {
   SearchRequest,
   SearchResponse,
 } from "./search-index/mod.ts";
+import { asHistoryHandler } from "./as-history-handler.ts";
 
 /**
  * WorldsSdkInterface is the public contract for the Worlds SDK.
@@ -27,9 +34,10 @@ export interface WorldsSdkInterface {
   /**
    * import imports data into the Worlds API.
    * @param request The import request body.
-   * @returns A promise that resolves when import completes.
+   * @returns The commit's ID, when the import changed something and the
+   * store reports commit IDs.
    */
-  import(request: ImportRequest): Promise<void>;
+  import(request: ImportRequest): Promise<CommitResult>;
 
   /**
    * export exports data from the Worlds API.
@@ -68,6 +76,35 @@ export interface WorldsSdkInterface {
    * @returns A promise that resolves to per-quad provenance records and history.
    */
   provenance(request: ProvenanceQueryRequest): Promise<ProvenanceQueryResponse>;
+
+  /**
+   * startHistory turns history on from now: from then on, the text of removed
+   * facts is kept, so past states can be read. Called again, it keeps the
+   * first start mark.
+   */
+  startHistory(): Promise<HistoryStart>;
+
+  /**
+   * stopHistory turns history off and deletes the kept text of removed facts,
+   * so no past state can be read until history starts again.
+   */
+  stopHistory(): Promise<void>;
+
+  /** historyStart returns the start mark, or null while history is off. */
+  historyStart(): Promise<HistoryStart | null>;
+
+  /**
+   * stateAt reads the facts stored right after a commit or at a time since
+   * history started. It rejects with HistoryUnavailableError for a state it
+   * cannot read.
+   */
+  stateAt(request: HistoryRequest): Promise<HistoryResponse>;
+
+  /**
+   * erase takes facts out for good: out of the world, with their provenance
+   * records and their kept text, so no past state holds them.
+   */
+  erase(request: EraseRequest): Promise<void>;
 }
 
 /**
@@ -85,6 +122,9 @@ export interface WorldsSdkOptions {
 
   /** provenance overrides the provenance query handler; defaults to the quad store when it exposes one. */
   provenance?: ProvenanceQueryHandler;
+
+  /** history overrides the history handler; defaults to the quad store when it can keep history. */
+  history?: HistoryHandler;
 }
 
 /**
@@ -93,11 +133,13 @@ export interface WorldsSdkOptions {
 export class WorldsSdk implements WorldsSdkInterface {
   public constructor(private readonly options: WorldsSdkOptions) {}
 
-  public import(request: ImportRequest): Promise<void> {
+  public import(request: ImportRequest): Promise<CommitResult> {
     if (!this.options.quadStore) {
       throw new Error("Quad store is not configured.");
     }
-    return this.options.quadStore.import(request);
+    return this.options.quadStore
+      .import(request)
+      .then((result) => result ?? {});
   }
 
   public export(request: ExportRequest): Promise<ExportResponse> {
@@ -141,6 +183,31 @@ export class WorldsSdk implements WorldsSdkInterface {
       throw new RangeError("Provenance limit must be a positive integer.");
     }
     return await handler.provenanceQuery(request);
+  }
+
+  public async startHistory(): Promise<HistoryStart> {
+    return await this.history().startHistory();
+  }
+
+  public async stopHistory(): Promise<void> {
+    await this.history().stopHistory();
+  }
+
+  public async historyStart(): Promise<HistoryStart | null> {
+    return await this.history().historyStart();
+  }
+
+  public async stateAt(request: HistoryRequest): Promise<HistoryResponse> {
+    return await this.history().stateAt(request);
+  }
+
+  public async erase(request: EraseRequest): Promise<void> {
+    await this.history().erase(request);
+  }
+
+  /** history returns the configured history handler, or throws. */
+  private history(): HistoryHandler {
+    return asHistoryHandler(this.options.history, this.options.quadStore);
   }
 }
 

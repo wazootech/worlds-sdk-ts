@@ -121,7 +121,7 @@
     "zod": "^3.25.76 || ^4.1.8"
   },
   "devDependencies": {
-    "@ai-sdk/google": "^3.0.80",
+    "@ai-sdk/google": "^4.0.0",
     "@langchain/core": "^1.1.48",
     "@langchain/textsplitters": "^1.0.1",
     "@std/encoding": "npm:@jsr/std__encoding@^1.0.10",

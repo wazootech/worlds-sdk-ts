@@ -18,6 +18,8 @@ import { hashQuad } from "@/client/quad-store/mod.ts";
  * backend does: a quad already stored gets no write record, a deletion of a
  * quad that is not stored gets no remove record, and a quad both deleted and
  * inserted gets neither.
+ *
+ * Every record of one call shares one commit ID.
  */
 export async function recordPatchProvenance(
   options: RecordPatchProvenanceOptions,
@@ -41,11 +43,13 @@ export async function recordPatchProvenance(
     [...removed].map(([quadId, quad]) => [spogKey(quad), quadId]),
   );
   const recordedAt = new Date().toISOString();
+  const commitId = options.commitId ?? crypto.randomUUID();
   for (const quadId of removed.keys()) {
     await provenanceStore.record({
       quadId,
       type: "remove",
       recordedAt,
+      commitId,
       ...meta,
     });
   }
@@ -55,6 +59,7 @@ export async function recordPatchProvenance(
       quadId,
       type: "write",
       recordedAt,
+      commitId,
       supersedesQuadId: supersededBySpog.get(spogKey(quad)),
       ...meta,
     });
@@ -90,6 +95,8 @@ export interface RecordPatchProvenanceOptions {
    * insertion and deletion is.
    */
   existingQuadIds?: ReadonlySet<string>;
+  /** commitId names the commit on every record; omitted, a new one is made. */
+  commitId?: string;
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   replaceCase,
   rewriteCase,
 } from "./provenance-conformance-cases.ts";
+import { commitIdCase } from "./provenance-conformance-commit-case.ts";
 import { randomCase } from "./provenance-conformance-random-case.ts";
 import {
   type ConformanceCase,
@@ -24,6 +25,7 @@ const provenanceCases: ConformanceCase<ProvenanceConformanceSuiteOptions>[] = [
   ["a correction links to the value it replaced", correctionCase],
   ["a replace import records only the difference", replaceCase],
   ["a failed write leaves records that match the store", failedWriteCase],
+  ["records of one commit share one commit ID", commitIdCase],
   ["random commits keep records matching the store", randomCase],
 ];
 
@@ -31,7 +33,8 @@ const provenanceCases: ConformanceCase<ProvenanceConformanceSuiteOptions>[] = [
  * runProvenanceConformanceSuite checks that a backend records provenance for
  * what each commit really changes, and nothing else: one write record per
  * quad it adds, one remove record per stored quad it takes out, a link from a
- * correction to the value it replaced, and records that match the stored quads
+ * correction to the value it replaced, one commit ID shared by the records of
+ * each commit, and records that match the stored quads
  * after every commit, including failed ones. Every backend with provenance
  * runs it, so a world's provenance is the same wherever it is stored.
  *

@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.11.11 (2026-12-10)
+
+### Added
+
+- History, off by default. Once it starts, the text of each removed fact is
+  kept, so the facts stored right after any commit, or at any time since the
+  start, can be read back. `WorldsSdk` gains `startHistory`, `stopHistory`,
+  `historyStart`, `stateAt` and `erase`;
+  `createMemoryWorldsSdk({ history: true })` starts it at once. States from
+  before the start are refused with `HistoryUnavailableError`. Stopping
+  history deletes the kept text, so turning it on again starts afresh.
+- `erase` takes facts out for good: out of the world, with their provenance
+  records, the links to them and their kept text. It works with history off,
+  and SHACL shapes never refuse it.
+- A `commitId` on every provenance record, shared by the records of one commit.
+  `import` returns it as `{ commitId }`, ready for `stateAt`; a commit that
+  changes nothing has none. `Transaction.commitWithResult` returns it too.
+- `runHistoryConformanceSuite` in `./testing`, and a commit ID case in
+  `runProvenanceConformanceSuite`. `replayHistory` and `checkHistoryRequest`
+  let a storage package read past states the same way.
+- `ProvenanceStore.erase`, optional. `InMemoryProvenanceStore` has it.
+
+### Changed
+
+- `WorldsSdkInterface` has the five history methods. Code that implements it
+  by hand, rather than through `WorldsSdk`, needs them too.
+- `WorldsSdkInterface.import` resolves to a `CommitResult`. Code that types an
+  SDK's `import` as `Promise<void>` stops compiling; use `Promise<unknown>`.
+  `QuadStoreInterface.import` may return one, so storage packages compile
+  unchanged.
+
 ## 0.11.10 (2026-12-09)
 
 ### Added

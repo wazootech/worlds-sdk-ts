@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.11.12 (2026-12-12)
+
+### Added
+
+- `validateWrite` resolves with `{ warnings }`: the write's new results from
+  shapes at `sh:Warning` or `sh:Info`, each with a `severity`. They were
+  dropped before. Only violations still block a write. `ValidateWriteResult`
+  is exported from `./shacl`.
+- `application/trig` as an import and export content type.
+- `examples/holon-registries`, a makerspace modelled with named-graph
+  registries, a projection, an ASK gate and a SHACL check.
+
+### Changed
+
+- An unknown content type now throws, on import and on export. Before, it was
+  read or written as N-Quads, and export labelled the N-Quads with the
+  requested type. Media-type parameters such as `; charset=utf-8` are ignored.
+- `@wazootech/sparql-engine` 0.5.17: `SERVICE` raises an error instead of
+  running against the local store, and `SERVICE SILENT` leaves the solutions
+  unchanged.
+
 ## 0.11.11 (2026-12-10)
 
 ### Added

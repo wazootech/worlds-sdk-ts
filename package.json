@@ -1,6 +1,6 @@
 {
   "name": "@wazootech/worlds-sdk",
-  "version": "0.11.11",
+  "version": "0.11.12",
   "description": "Give an agent a knowledge graph it can search and query with SPARQL: in memory, on a Worlds storage package such as SQLite or Postgres, or on the hosted Worlds API.",
   "keywords": [
     "wazoo",
@@ -112,7 +112,7 @@
     "@tensorflow/tfjs": "^4.22.0",
     "@tensorflow/tfjs-backend-wasm": "^4.22.0",
     "@tensorflow/tfjs-core": "^4.22.0",
-    "@wazootech/sparql-engine": "^0.5.15",
+    "@wazootech/sparql-engine": "^0.5.17",
     "@wazootech/worlds-client": "^0.8.5",
     "ai": "^7.0.0",
     "fast-check": "4.11.0",

@@ -77,6 +77,9 @@ test("getFormat defaults to N-Quads, lowercases and drops parameters", () => {
 });
 
 test("getFormat throws for a content type it can't read or write", () => {
+  for (const inherited of ["__proto__", "constructor", "toString"]) {
+    expect(() => getFormat(inherited)).toThrow("Unsupported RDF content type");
+  }
   expect(() => getFormat("application/ld+json")).toThrow(
     "Unsupported RDF content type: application/ld+json",
   );

@@ -53,7 +53,9 @@ export const FORMATS: Record<string, RdfFormat> = {
 export function getFormat(contentType: string | undefined): RdfFormat {
   const mediaType = contentType?.split(";")[0].trim().toLowerCase();
   if (!mediaType) return FORMATS["application/n-quads"];
-  const format = FORMATS[mediaType];
+  const format = Object.hasOwn(FORMATS, mediaType)
+    ? FORMATS[mediaType]
+    : undefined;
   if (!format) {
     const supported = Object.keys(FORMATS).join(", ");
     throw new Error(

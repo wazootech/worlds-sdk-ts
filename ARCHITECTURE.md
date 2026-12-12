@@ -207,6 +207,9 @@ world, and commits only if it resolves.
 
 - **Shapes live in the world**, in the named graph
   `https://wazoo.dev/ns/worlds#shapes`. All other graphs together are the data.
+  A shape can't be limited to one named graph: finding the affected nodes
+  ignores graphs, and no use so far needs one graph checked alone. If you need
+  it, comment on [#378](https://github.com/wazootech/worlds-sdk-ts/issues/378).
 - **Only affected nodes are checked.** From the shapes, `collectReads` works out
   every kind of fact a check looks at. Following those backwards from the changed
   facts gives the nodes to check. Only the facts those checks ask for are loaded.

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `CommitResult.warnings`: a commit's new SHACL results at `sh:Warning` or
+  `sh:Info`, which don't block it. `WorldsSdk.import()` returns them, and
+  leaves the field out when there are none. A quad store whose `import`
+  resolves to nothing still works.
+
 ## 0.11.12 (2026-12-12)
 
 ### Added

@@ -137,9 +137,7 @@ export class WorldsSdk implements WorldsSdkInterface {
     if (!this.options.quadStore) {
       throw new Error("Quad store is not configured.");
     }
-    return this.options.quadStore
-      .import(request)
-      .then((result) => result ?? {});
+    return this.options.quadStore.import(request).then(reportedResult);
   }
 
   public export(request: ExportRequest): Promise<ExportResponse> {
@@ -226,4 +224,11 @@ function asProvenanceHandler(
     return quadStore as unknown as ProvenanceQueryHandler;
   }
   return undefined;
+}
+
+/** reportedResult is a commit's result, without a list of warnings that is empty. */
+function reportedResult(result: void | CommitResult): CommitResult {
+  if (!result) return {};
+  const { warnings, ...rest } = result;
+  return warnings?.length ? { ...rest, warnings } : rest;
 }

@@ -3,6 +3,7 @@ import type {
   SparqlResponse,
 } from "@wazootech/sparql-engine";
 import type { ImportProvenance } from "@/client/quad-store/mod.ts";
+import type { ShaclViolation } from "@/shacl/shacl-errors.ts";
 
 /**
  * SparqlRequest is the engine's request plus what the SDK needs to say about an
@@ -16,6 +17,21 @@ export interface SparqlRequest extends EngineSparqlRequest {
    */
   provenance?: ImportProvenance;
 }
+
+/**
+ * WorldsSparqlResponse is what WorldsSdk.sparql returns: the engine's response,
+ * except that an update reports its commit's SHACL warnings.
+ */
+export type WorldsSparqlResponse =
+  | Exclude<SparqlResponse, { kind: "void" }>
+  | {
+      kind: "void";
+      /**
+       * warnings are the update's new SHACL results at `sh:Warning` or
+       * `sh:Info`. Absent when there are none.
+       */
+      warnings?: ShaclViolation[];
+    };
 
 /**
  * SparqlEngineInterface evaluates SPARQL queries and updates. An engine that

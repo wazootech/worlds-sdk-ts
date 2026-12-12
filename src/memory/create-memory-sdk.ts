@@ -1,4 +1,5 @@
 import { WorldsSdk } from "@/client/client.ts";
+import { sparqlTransaction } from "@/client/quad-store/mod.ts";
 import { RdfjsQuadStore, RdfjsSearchIndex } from "@/rdfjs/mod.ts";
 import { MemoryStore, WazooSparqlEngine } from "@wazootech/sparql-engine";
 
@@ -35,7 +36,7 @@ export function createMemoryWorldsSdk(
     // as imports do.
     sparqlEngine: new WazooSparqlEngine({
       store,
-      createTransaction: () => quadStore.createTransaction(),
+      createTransaction: () => sparqlTransaction(quadStore.createTransaction()),
     }),
     searchIndex: new RdfjsSearchIndex(store),
   });

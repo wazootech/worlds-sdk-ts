@@ -9,4 +9,5 @@ export type {
 export type {
   SparqlEngineInterface,
   SparqlRequest,
+  WorldsSparqlResponse,
 } from "./sparql-engine-interface.ts";

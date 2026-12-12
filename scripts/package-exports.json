@@ -49,6 +49,7 @@
       "replayHistory",
       "resolveLabelPredicates",
       "selectNovelQuads",
+      "sparqlTransaction",
       "toRdfjsQuad",
       "toRdfjsTerm",
       "toTextDirection"
@@ -136,7 +137,8 @@
       "TransactionOptions",
       "TransactionalRdfjsStoreOptions",
       "WorldsSdkInterface",
-      "WorldsSdkOptions"
+      "WorldsSdkOptions",
+      "WorldsSparqlResponse"
     ]
   },
   "./quad-store": {
@@ -173,6 +175,7 @@
       "quadFromRow",
       "replayHistory",
       "selectNovelQuads",
+      "sparqlTransaction",
       "toRdfjsQuad",
       "toRdfjsTerm",
       "toTextDirection"
@@ -289,7 +292,8 @@
       "SparqlRequest",
       "SparqlResponse",
       "SparqlSelectResults",
-      "SparqlValue"
+      "SparqlValue",
+      "WorldsSparqlResponse"
     ]
   },
   "./rdfjs": {

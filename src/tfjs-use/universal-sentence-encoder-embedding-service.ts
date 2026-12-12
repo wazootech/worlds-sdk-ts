@@ -1,7 +1,6 @@
 import { realpathSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { pathToFileURL } from "node:url";
-import "@tensorflow/tfjs-backend-wasm";
 import * as tf from "@tensorflow/tfjs";
 import type { GraphModel } from "@tensorflow/tfjs";
 import type { EmbeddingService } from "@/client/search-index/embedding-service/mod.ts";
@@ -140,12 +139,22 @@ export class UniversalSentenceEncoderEmbeddingService implements EmbeddingServic
   private modelPromise: Promise<UniversalSentenceEncoderLite> | null = null;
 
   /**
+   * backendReady settles once the WebAssembly backend is registered and set.
+   * The backend is imported at run time, not at the top of the module, so the
+   * published `.d.ts` does not import it. Its types pull in `@webgpu/types`,
+   * whose declarations clash with the DOM lib of TypeScript 7.
+   */
+  private readonly backendReady: Promise<unknown>;
+
+  /**
    * options is the configuration for local or remote model resources.
    */
   public constructor(
     private readonly options: UniversalSentenceEncoderEmbeddingServiceOptions = {},
   ) {
-    tf.setBackend("wasm").catch(console.error);
+    this.backendReady = import("@tensorflow/tfjs-backend-wasm")
+      .then(() => tf.setBackend("wasm"))
+      .catch(console.error);
   }
 
   /**
@@ -161,7 +170,9 @@ export class UniversalSentenceEncoderEmbeddingService implements EmbeddingServic
         ? resolveModelResourcePath(this.options.vocabUrl)
         : undefined;
 
-      this.modelPromise = model.load(modelUrl, vocabUrl).then(() => model);
+      this.modelPromise = this.backendReady
+        .then(() => model.load(modelUrl, vocabUrl))
+        .then(() => model);
       await this.modelPromise;
     }
     return this.modelPromise;

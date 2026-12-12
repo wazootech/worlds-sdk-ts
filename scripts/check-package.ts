@@ -87,7 +87,7 @@ function assertTypes(): void {
   );
   writeFileSync(join(project, "types.ts"), lines.join("\n"));
   const flags =
-    "--noEmit --strict --module nodenext --target es2022 --lib es2022,dom,dom.iterable --types node,emscripten,long --skipLibCheck false";
+    "--ignoreConfig --noEmit --strict --module nodenext --target es2022 --lib es2022,dom,dom.iterable --types node --skipLibCheck false";
   const compiler = join(repository, "node_modules/typescript/bin/tsc");
   runTool(project, "node", [compiler, ...flags.split(" "), "types.ts"]);
   runTool(project, "deno", ["check", "types.ts"]);

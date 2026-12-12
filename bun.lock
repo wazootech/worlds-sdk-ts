@@ -9,7 +9,7 @@
         "@tensorflow/tfjs": "^4.22.0",
         "@tensorflow/tfjs-backend-wasm": "^4.22.0",
         "@tensorflow/tfjs-core": "^4.22.0",
-        "@wazootech/sparql-engine": "^0.5.17",
+        "@wazootech/sparql-engine": "^0.5.18",
         "@wazootech/worlds-client": "^0.8.5",
         "ai": "^7.0.0",
         "fast-check": "4.11.0",
@@ -353,7 +353,7 @@
 
     "@vocabulary/sh": ["@vocabulary/sh@2.1.0", "", { "peerDependencies": { "@rdfjs/types": "^2.0.0" } }, "sha512-mqnNjt+d93E84+zhMbytY/6Kji8sUxTEx6FXt/fqvLNg4efsYsLQMI6uUFjB6SIj50M431dN1srKvUg4bMNcaA=="],
 
-    "@wazootech/sparql-engine": ["@wazootech/sparql-engine@0.5.17", "", { "dependencies": { "@rdfjs/types": "^2.0.1" } }, "sha512-pKPFCI4jwBOmtdzizBZiz+gOOYQDqBa8Chbsk7YOhiQbi3J7ckkQqTpE89t4UkrhHtWSchPiifhrZhFoGueNgA=="],
+    "@wazootech/sparql-engine": ["@wazootech/sparql-engine@0.5.18", "", { "dependencies": { "@rdfjs/types": "^2.0.1" } }, "sha512-js8YjDLdLBGlhJftFpoldsDtzsKEG8As5g76YfIG70X5XLf8Q83Q/cbGX65StdQXijB84KMngq5IICAmzfHZiA=="],
 
     "@wazootech/worlds-client": ["@wazootech/worlds-client@0.8.5", "", {}, "sha512-vNcuaAERhMhYc/ZFOldbhE9PuIK1kTws6xProKwFfsFgZej9sYVOvpVblIb9Vp82wgWdeo99dHQDZaJDbdXBuA=="],
 

@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `CommitResult.warnings`: a commit's new SHACL results at `sh:Warning` or
+  `sh:Info`, which don't block it. `WorldsSdk.import()` returns them, and
+  leaves the field out when there are none. A quad store whose `import`
+  resolves to nothing still works.
+- `WorldsSdk.sparql()` returns an update's warnings the same way, as
+  `{ kind: "void", warnings }`; its type is `WorldsSparqlResponse`. A backend
+  passes `sparqlTransaction(transaction)` as the engine's `createTransaction`
+  to report them. One that passes a `Transaction` as it is still works, without
+  warnings.
+
+### Changed
+
+- `@wazootech/sparql-engine` 0.5.18, whose update responses carry the commit's
+  value.
+
 ## 0.11.12 (2026-12-12)
 
 ### Added

@@ -16,7 +16,7 @@ import type {
 import type {
   SparqlEngineInterface,
   SparqlRequest,
-  SparqlResponse,
+  WorldsSparqlResponse,
 } from "./sparql-engine/mod.ts";
 import type {
   ReindexRequest,
@@ -51,7 +51,7 @@ export interface WorldsSdkInterface {
    * @param request The SPARQL request body.
    * @returns A promise that resolves to the SPARQL response.
    */
-  sparql(request: SparqlRequest): Promise<SparqlResponse>;
+  sparql(request: SparqlRequest): Promise<WorldsSparqlResponse>;
 
   /**
    * search searches the RDF store for the given query.
@@ -137,9 +137,7 @@ export class WorldsSdk implements WorldsSdkInterface {
     if (!this.options.quadStore) {
       throw new Error("Quad store is not configured.");
     }
-    return this.options.quadStore
-      .import(request)
-      .then((result) => result ?? {});
+    return this.options.quadStore.import(request).then(reportedResult);
   }
 
   public export(request: ExportRequest): Promise<ExportResponse> {
@@ -149,11 +147,14 @@ export class WorldsSdk implements WorldsSdkInterface {
     return this.options.quadStore.export(request);
   }
 
-  public async sparql(request: SparqlRequest): Promise<SparqlResponse> {
+  public async sparql(request: SparqlRequest): Promise<WorldsSparqlResponse> {
     if (!this.options.sparqlEngine) {
       throw new Error("SPARQL engine is not configured.");
     }
-    return await this.options.sparqlEngine.execute(request);
+    const response = await this.options.sparqlEngine.execute(request);
+    if (response.kind !== "void") return response;
+    const { warnings } = reportedResult(asCommitResult(response.commit));
+    return warnings ? { kind: "void", warnings } : { kind: "void" };
   }
 
   public search(request: SearchRequest): Promise<SearchResponse> {
@@ -226,4 +227,18 @@ function asProvenanceHandler(
     return quadStore as unknown as ProvenanceQueryHandler;
   }
   return undefined;
+}
+
+/** reportedResult is a commit's result, without a list of warnings that is empty. */
+function reportedResult(result: void | CommitResult): CommitResult {
+  if (!result) return {};
+  const { warnings, ...rest } = result;
+  return warnings?.length ? { ...rest, warnings } : rest;
+}
+
+/** asCommitResult reads an update's commit value as a CommitResult, if it is one. */
+function asCommitResult(commit: unknown): CommitResult | undefined {
+  if (typeof commit !== "object" || commit === null) return undefined;
+  const { warnings } = commit as CommitResult;
+  return Array.isArray(warnings) ? { warnings } : undefined;
 }

@@ -4,6 +4,7 @@ import type { TransactionContext } from "@/client/quad-store/mod.ts";
 import { createRdfjsShaclSource } from "./shacl-source.ts";
 import { ShaclViolationError } from "./shacl-errors.ts";
 import { validateWrite } from "./validate-write.ts";
+import type { ValidateWriteResult } from "./validate-write.ts";
 import { SHAPES_GRAPH } from "./vocabulary.ts";
 
 const PREFIXES = `
@@ -35,12 +36,12 @@ export interface TestWrite {
 }
 
 /** check runs a write through validateWrite. */
-export async function check(write: TestWrite): Promise<void> {
+export async function check(write: TestWrite): Promise<ValidateWriteResult> {
   const store = new MemoryStore([
     ...inShapesGraph(write.shapes ?? ""),
     ...turtle(write.stored ?? ""),
   ]);
-  await validateWrite({
+  return await validateWrite({
     patch: {
       insertions: [
         ...turtle(write.add ?? ""),
@@ -52,6 +53,19 @@ export async function check(write: TestWrite): Promise<void> {
     source: createRdfjsShaclSource(store),
     maxCheckedFacts: write.maxCheckedFacts,
   });
+}
+
+/** warningsOf returns `severity node path constraint` for each new non-blocking result. */
+export async function warningsOf(write: TestWrite): Promise<string[]> {
+  const { warnings } = await check(write);
+  return warnings
+    .map(({ severity, focusNode, path, constraint }) =>
+      [severity, focusNode, path, constraint]
+        .filter(Boolean)
+        .join(" ")
+        .replaceAll("https://example.org/", ":"),
+    )
+    .sort();
 }
 
 /** violationsOf returns `node path constraint` for each violation; none when the write is fine. */

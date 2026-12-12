@@ -112,7 +112,7 @@
     "@tensorflow/tfjs": "^4.22.0",
     "@tensorflow/tfjs-backend-wasm": "^4.22.0",
     "@tensorflow/tfjs-core": "^4.22.0",
-    "@wazootech/sparql-engine": "^0.5.17",
+    "@wazootech/sparql-engine": "^0.5.18",
     "@wazootech/worlds-client": "^0.8.5",
     "ai": "^7.0.0",
     "fast-check": "4.11.0",

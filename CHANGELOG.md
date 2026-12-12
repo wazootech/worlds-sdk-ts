@@ -14,6 +14,11 @@
   to report them. One that passes a `Transaction` as it is still works, without
   warnings.
 
+### Changed
+
+- `@wazootech/sparql-engine` 0.5.18, whose update responses carry the commit's
+  value.
+
 ## 0.11.12 (2026-12-12)
 
 ### Added

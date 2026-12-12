@@ -1,0 +1,49 @@
+# A makerspace modelled with the registry pattern from Kurt Cagle's
+# "Holon Registries: A Proposal" (The Holonic Web, 2026-12-12).
+@prefix holon: <https://w3id.org/holon/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix person: <urn:ms:person:> .
+@prefix space: <urn:ms:space:> .
+@prefix role: <urn:ms:role:> .
+@prefix cred: <urn:ms:credential:> .
+@prefix ex: <https://example.org/> .
+
+# Structure only: which spaces are part of the makerspace, and where each
+# space's registry is.
+<urn:holarchy:MS> {
+  <urn:holarchy:MS> a holon:Holarchy ; holon:root space:MS .
+  space:MS a holon:Holon ; rdfs:label "Makerspace" ;
+    holon:hasRegistryGraph <urn:registry:MS> .
+  space:Woodshop a holon:Holon ; rdfs:label "Woodshop" ;
+    holon:isPartOf space:MS ; holon:hasRegistryGraph <urn:registry:Woodshop> .
+  space:Office a holon:Holon ; rdfs:label "Office" ;
+    holon:isPartOf space:MS ; holon:hasRegistryGraph <urn:registry:Office> .
+  space:Lounge a holon:Holon ; rdfs:label "Lounge" ;
+    holon:isPartOf space:MS ; holon:hasRegistryGraph <urn:registry:Lounge> .
+}
+
+# The root registry declares each person once.
+<urn:registry:MS> {
+  person:Ada a ex:Person ; rdfs:label "Ada" ; holon:hasRole role:Member ;
+    holon:holdsCredential cred:ToolSafety .
+  person:Grace a ex:Person ; rdfs:label "Grace" ; holon:hasRole role:Member ;
+    holon:holdsCredential cred:ToolSafety ; ex:prefersNotToEnter space:Woodshop .
+  person:Linus a ex:Person ; rdfs:label "Linus" ; holon:hasRole role:Staff .
+}
+
+# Each part says who it admits, and keeps facts that only matter there on a
+# presence node that points back at the declared person.
+<urn:registry:Woodshop> {
+  space:Woodshop holon:admitsHolderOf cred:ToolSafety ; holon:admitsRole role:Staff ;
+    holon:hasPresence <urn:ms:space:Woodshop#Ada> .
+  <urn:ms:space:Woodshop#Ada> holon:entity person:Ada ; ex:bench "B3" .
+}
+<urn:registry:Office> { space:Office holon:admitsRole role:Staff . }
+<urn:registry:Lounge> { space:Lounge holon:admitsRole role:Member , role:Staff . }
+
+# Where people are now.
+<urn:scene:MS> {
+  person:Ada holon:currentPlace space:Woodshop .
+  person:Grace holon:currentPlace space:Lounge .
+  person:Linus holon:currentPlace space:Office .
+}

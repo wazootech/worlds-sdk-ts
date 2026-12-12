@@ -310,7 +310,12 @@
       "createRdfjsShaclSource",
       "validateWrite"
     ],
-    "types": ["ShaclSource", "ShaclViolation", "ValidateWriteRequest"]
+    "types": [
+      "ShaclSource",
+      "ShaclViolation",
+      "ValidateWriteRequest",
+      "ValidateWriteResult"
+    ]
   },
   "./memory": {
     "values": ["createMemoryWorldsSdk"],

@@ -34,7 +34,7 @@ export class ShapeValidator {
     this.validator = new SHACLValidator(shapes.index, options);
   }
 
-  /** validate lists the violations of one node, in one state of the world. */
+  /** validate lists the results of one node, of every severity, in one state of the world. */
   public validate(
     focusNode: rdfjs.Term,
     shape: rdfjs.Term,
@@ -45,10 +45,7 @@ export class ShapeValidator {
     validator.validationEngine = engine;
     validator.$data = validator.factory.clownface({ dataset: state });
     validator.nodeConformsToShape(focusNode, shape, engine);
-    return engine
-      .getReport()
-      .results.filter((result) => result.severity?.value === `${SH}Violation`)
-      .map((result) => this.describe(result));
+    return engine.getReport().results.map((result) => this.describe(result));
   }
 
   private describe(
@@ -60,6 +57,8 @@ export class ShapeValidator {
     const constraint = component
       .slice(SH.length)
       .replace(/ConstraintComponent$/, "");
+    // compileShapes allows only sh:Violation, sh:Warning and sh:Info.
+    const severity = result.severity?.value.slice(SH.length);
     return {
       key: JSON.stringify([
         component,
@@ -74,6 +73,7 @@ export class ShapeValidator {
           shape: sourceShape.value,
         }),
         message: result.message[0]?.value ?? `Breaks sh:${constraint}`,
+        ...((severity === "Warning" || severity === "Info") && { severity }),
       },
     };
   }

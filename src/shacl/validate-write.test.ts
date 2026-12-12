@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { ShaclLimitError, ShaclViolationError } from "./shacl-errors.ts";
-import { check, violationsOf } from "./shacl-test-helpers.ts";
+import { check, violationsOf, warningsOf } from "./shacl-test-helpers.ts";
 
 const PERSON = `
   :PersonShape a sh:NodeShape ; sh:targetClass :Person ;
@@ -263,6 +263,9 @@ test("warnings and deactivated shapes don't block a write", async () => {
     "sh:minCount 1 ; sh:severity sh:Warning",
   );
   expect(await violationsOf({ shapes: warning, add })).toEqual([]);
+  expect(await warningsOf({ shapes: warning, add })).toEqual([
+    "Warning :a :name MinCount",
+  ]);
   const off = PERSON.replace(
     "a sh:NodeShape",
     "a sh:NodeShape ; sh:deactivated true",

@@ -17,6 +17,9 @@ export interface ShaclViolation {
 
   /** message is the shape's `sh:message`, or a description of the constraint. */
   message: string;
+
+  /** severity is the shape's `sh:severity` for a result that doesn't block the write; absent for a violation. */
+  severity?: "Warning" | "Info";
 }
 
 /** ShaclViolationError rejects a write that would add new violations. Nothing was written. */

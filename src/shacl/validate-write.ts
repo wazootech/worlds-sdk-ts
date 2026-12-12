@@ -8,6 +8,8 @@ import { ShaclViolationError } from "./shacl-errors.ts";
 import type { ShaclSource } from "./shacl-source.ts";
 import type { ShapeTarget } from "./shape-target.ts";
 import { ShapeValidator } from "./shape-validator.ts";
+import type { FoundViolation } from "./shape-validator.ts";
+import type { ShaclViolation } from "./shacl-errors.ts";
 
 /** DEFAULT_MAX_CHECKED_FACTS is how many stored quads one check may read by default. */
 export const DEFAULT_MAX_CHECKED_FACTS = 50_000;
@@ -27,6 +29,15 @@ export interface ValidateWriteRequest {
   maxCheckedFacts?: number;
 }
 
+/** ValidateWriteResult is what a write that may go ahead still has to say. */
+export interface ValidateWriteResult {
+  /**
+   * warnings are the new results of shapes whose `sh:severity` isn't
+   * `sh:Violation`, such as `sh:Warning` or `sh:Info`. They don't block the write.
+   */
+  warnings: ShaclViolation[];
+}
+
 /**
  * validateWrite rejects when a write would add new violations of the world's own
  * shapes, which are the quads in {@link SHAPES_GRAPH}. Call it before writing.
@@ -34,7 +45,8 @@ export interface ValidateWriteRequest {
  * It checks only the nodes the write can affect, and reads only the facts those
  * checks look at. A violation is new when the checked node didn't have it before, so
  * shapes can be added to a world whose data breaks them. Linking another node to
- * one that is broken gives the linking node a new violation.
+ * one that is broken gives the linking node a new violation. New results of
+ * other severities don't block the write; it resolves with them.
  *
  * A world without shapes costs one read. A change to the class tree
  * (`rdfs:subClassOf`) is treated like a change to the shapes: it applies to later
@@ -46,15 +58,17 @@ export interface ValidateWriteRequest {
  */
 export async function validateWrite(
   request: ValidateWriteRequest,
-): Promise<void> {
+): Promise<ValidateWriteResult> {
   const { patch, source } = request;
   const replacing = isReplaceImportCommit(request.context);
   const shapeQuads = await shapesAfter(patch, replacing, source);
-  if (shapeQuads.length === 0) return;
+  if (shapeQuads.length === 0) return { warnings: [] };
 
   const shapes = compileShapes(shapeQuads);
   const changed = [...patch.insertions, ...patch.deletions].filter(isData);
-  if (changed.length === 0 || shapes.targets.length === 0) return;
+  if (changed.length === 0 || shapes.targets.length === 0) {
+    return { warnings: [] };
+  }
 
   const facts = new LoadedFacts({
     source,
@@ -67,7 +81,7 @@ export async function validateWrite(
     findAffectedNodes(changed, shapes.targets, facts.after),
   );
   const validator = new ShapeValidator(shapes.graph);
-  const violations = await facts.settle(() =>
+  const found = await facts.settle(() =>
     affected.flatMap(({ node, target }) => {
       const now = validator.validate(node, target.shape, facts.after);
       if (now.length === 0 || !facts.before.isTarget(node, target)) return now;
@@ -79,12 +93,17 @@ export async function validateWrite(
       return now.filter((found) => !old.has(found.key));
     }),
   );
-  if (violations.length > 0) {
-    const unique = new Map(violations.map((found) => [found.key, found]));
-    throw new ShaclViolationError(
-      [...unique.values()].map((found) => found.violation),
-    );
-  }
+  const violations = distinct(found.filter((item) => !item.violation.severity));
+  if (violations.length > 0) throw new ShaclViolationError(violations);
+  return {
+    warnings: distinct(found.filter((item) => item.violation.severity)),
+  };
+}
+
+/** distinct drops results found more than once, through more than one target. */
+function distinct(found: FoundViolation[]): ShaclViolation[] {
+  const unique = new Map(found.map((item) => [item.key, item.violation]));
+  return [...unique.values()];
 }
 
 /** shapesAfter is the shapes graph as the write would leave it. */

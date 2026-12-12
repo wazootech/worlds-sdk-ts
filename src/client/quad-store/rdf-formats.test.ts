@@ -64,12 +64,54 @@ test("FORMATS maps content types to engine writer formats", () => {
   expect(FORMATS["text/n3"].engineFormat).toStrictEqual("turtle");
 });
 
-test("getFormat defaults to N-Quads and lowercases the content type", () => {
+test("getFormat defaults to N-Quads, lowercases and drops parameters", () => {
   expect(getFormat(undefined).engineFormat).toStrictEqual("n-quads");
+  expect(getFormat("").engineFormat).toStrictEqual("n-quads");
   expect(getFormat("TEXT/TURTLE").engineFormat).toStrictEqual("turtle");
-  expect(getFormat("application/unknown").engineFormat).toStrictEqual(
-    "n-quads",
+  expect(
+    getFormat("application/trig; charset=utf-8").contentType,
+  ).toStrictEqual("application/trig");
+  expect(getFormat("text/turtle ; charset=utf-8").contentType).toStrictEqual(
+    "text/turtle",
   );
+});
+
+test("getFormat throws for a content type it can't read or write", () => {
+  for (const inherited of ["__proto__", "constructor", "toString"]) {
+    expect(() => getFormat(inherited)).toThrow("Unsupported RDF content type");
+  }
+  expect(() => getFormat("application/ld+json")).toThrow(
+    "Unsupported RDF content type: application/ld+json",
+  );
+  expect(() => getFormat("text/csv")).toThrow(
+    "Use one of text/turtle, application/trig, application/n-quads",
+  );
+});
+
+test("exportQuadsResponse labels its output with the type it wrote", () => {
+  const trig = exportQuadsResponse(fixtureQuads, {
+    format: { kind: "serialized", contentType: "application/trig" },
+  });
+  if (trig.kind !== "serialized") throw new Error("expected serialized");
+  expect(trig.contentType).toStrictEqual("application/trig");
+  expect(trig.data.includes("<urn:graph:public> {")).toBeTruthy();
+  assertSameQuadSet(parseTurtleQuads(trig.data), fixtureQuads);
+
+  expect(() =>
+    exportQuadsResponse(fixtureQuads, {
+      format: { kind: "serialized", contentType: "application/ld+json" },
+    }),
+  ).toThrow("Unsupported RDF content type");
+});
+
+test("materializeImportQuads refuses an unknown content type", async () => {
+  await expect(
+    materializeImportQuads({
+      kind: "serialized",
+      contentType: "text/csv",
+      data: "<urn:a> <urn:b> <urn:c> .",
+    }),
+  ).rejects.toThrow("Unsupported RDF content type: text/csv");
 });
 
 test("parseQuads + collectQuadsFromStream parse TriG named-graph blocks", async () => {

@@ -30,6 +30,10 @@ export interface RdfFormat {
  */
 export const FORMATS: Record<string, RdfFormat> = {
   "text/turtle": { contentType: "text/turtle", engineFormat: "turtle" },
+  "application/trig": {
+    contentType: "application/trig",
+    engineFormat: "turtle",
+  },
   "application/n-quads": {
     contentType: "application/n-quads",
     engineFormat: "n-quads",
@@ -42,11 +46,23 @@ export const FORMATS: Record<string, RdfFormat> = {
 };
 
 /**
- * getFormat resolves the appropriate RdfFormat mapping for the given content type, defaulting to N-Quads.
+ * getFormat resolves the RdfFormat for a content type, ignoring media-type
+ * parameters such as `charset`. It defaults to N-Quads when no type is given,
+ * and throws for a type it can't read or write rather than guessing.
  */
 export function getFormat(contentType: string | undefined): RdfFormat {
-  const format = contentType?.toLowerCase() || "application/n-quads";
-  return FORMATS[format] || FORMATS["application/n-quads"];
+  const mediaType = contentType?.split(";")[0].trim().toLowerCase();
+  if (!mediaType) return FORMATS["application/n-quads"];
+  const format = Object.hasOwn(FORMATS, mediaType)
+    ? FORMATS[mediaType]
+    : undefined;
+  if (!format) {
+    const supported = Object.keys(FORMATS).join(", ");
+    throw new Error(
+      `Unsupported RDF content type: ${contentType}. Use one of ${supported}.`,
+    );
+  }
+  return format;
 }
 
 /**
@@ -111,9 +127,7 @@ export function exportQuadsResponse(
   }
 
   if (request.format.kind === "serialized") {
-    const contentType = request.format.contentType ?? "application/n-quads";
-    const { engineFormat } = getFormat(contentType);
-
+    const { contentType, engineFormat } = getFormat(request.format.contentType);
     const data = serializeTurtle(quads, { format: engineFormat });
 
     return { kind: "serialized", data, contentType };

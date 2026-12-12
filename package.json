@@ -95,6 +95,7 @@
     "example:ai-sdk-hello-world": "bun ./examples/ai-sdk-hello-world/main.ts",
     "example:tfjs-universal-sentence-encoder": "bun ./examples/tfjs-universal-sentence-encoder/main.ts",
     "example:wazoo-hello-world": "bun ./examples/wazoo-hello-world/main.ts",
+    "example:holon-registries": "bun ./examples/holon-registries/main.ts",
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",
     "lint": "oxlint --deny-warnings",

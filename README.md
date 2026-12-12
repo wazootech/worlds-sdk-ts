@@ -197,11 +197,12 @@ const client = new WorldsSdk({
 
 ## Examples
 
-| Example                          | Description                         | Command                                           |
-| -------------------------------- | ----------------------------------- | ------------------------------------------------- |
-| Hello world                      | In-memory graph with search         | `bun run example:hello-world`                     |
-| AI SDK                           | Vercel AI SDK tools with Gemini     | `bun run example:ai-sdk-hello-world`              |
-| TF.js Universal Sentence Encoder | Offline TF.js USE embedding service | `bun run example:tfjs-universal-sentence-encoder` |
+| Example                          | Description                                                         | Command                                           |
+| -------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------- |
+| Hello world                      | In-memory graph with search                                         | `bun run example:hello-world`                     |
+| AI SDK                           | Vercel AI SDK tools with Gemini                                     | `bun run example:ai-sdk-hello-world`              |
+| TF.js Universal Sentence Encoder | Offline TF.js USE embedding service                                 | `bun run example:tfjs-universal-sentence-encoder` |
+| Holon registries                 | Named-graph registries, a projection, an ASK gate and a SHACL check | `bun run example:holon-registries`                |
 
 For LibSQL examples, see the
 [`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql) repository.

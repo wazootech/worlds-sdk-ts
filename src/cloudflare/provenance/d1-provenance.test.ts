@@ -20,12 +20,21 @@ const red = fact("car", "color", "red");
 const blue = fact("car", "color", "blue");
 const wheels = fact("car", "wheels", "4");
 
-/** timeless drops timestamps and empty fields so two stores can be compared. */
+/**
+ * timeless drops timestamps and empty fields so two stores can be compared.
+ * Commit IDs are random, so it numbers them in the order they first appear.
+ */
 function timeless(results: ProvenanceQueryResult[]) {
-  const clean = JSON.parse(JSON.stringify(results), (key, value) =>
+  const sorted = JSON.parse(JSON.stringify(results), (key, value) =>
     key === "recordedAt" || key === "quad" ? undefined : value,
   ) as ProvenanceQueryResult[];
-  return clean.sort((a, b) => a.quadId.localeCompare(b.quadId));
+  sorted.sort((a, b) => a.quadId.localeCompare(b.quadId));
+  const commits = new Map<unknown, number>();
+  return JSON.parse(JSON.stringify(sorted), (key, value) => {
+    if (key !== "commitId") return value;
+    if (!commits.has(value)) commits.set(value, commits.size);
+    return commits.get(value);
+  }) as ProvenanceQueryResult[];
 }
 
 test("provenance: an import records time, writer and source, and a correction links back", () =>
@@ -66,13 +75,7 @@ test("provenance: matches the SDK's in-memory store over a chain of replacements
     const query = { subject: iri("car") };
     const actual = await sdk.provenance(query);
     const expected = await memory.provenanceQuery(query);
-    // D1 doesn't record commit IDs yet (#159), so the in-memory store's
-    // commitId, in records and history alike, is the one field left out.
-    const withoutCommitIds = JSON.parse(
-      JSON.stringify(expected.results),
-      (key, value: unknown) => (key === "commitId" ? undefined : value),
-    ) as ProvenanceQueryResult[];
-    assert.deepEqual(timeless(actual.results), timeless(withoutCommitIds));
+    assert.deepEqual(timeless(actual.results), timeless(expected.results));
   }));
 
 test("provenance: SPARQL UPDATE is recorded, without a writer", () =>

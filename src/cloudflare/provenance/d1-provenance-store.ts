@@ -35,6 +35,7 @@ function recordFromRow(row: Record<string, unknown>): ProvenanceRecord {
     ...(row.supersedes_quad_id != null && {
       supersedesQuadId: String(row.supersedes_quad_id),
     }),
+    ...(row.commit_id != null && { commitId: String(row.commit_id) }),
   };
 }
 
@@ -54,7 +55,12 @@ export class D1ProvenanceStore implements ProvenanceStore {
       buildInsertProvenance(
         type,
         [[input.quadId, input.supersedesQuadId]],
-        { recordedAt, writer: input.writer, source: input.source },
+        {
+          recordedAt,
+          writer: input.writer,
+          source: input.source,
+          commitId: input.commitId,
+        },
         this.options.worldId,
       ),
     );

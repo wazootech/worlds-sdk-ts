@@ -14,6 +14,9 @@ export interface ProvenanceStamp {
   recordedAt: string;
   writer?: string;
   source?: string;
+
+  /** commitId names the commit; every record of one commit shares it. */
+  commitId?: string;
 }
 
 /** ProvenanceEntry is one record's quad and, for a correction, the quad it replaced. */
@@ -23,7 +26,7 @@ export type ProvenanceEntry = [quadId: string, supersedesQuadId?: string];
 export function buildProvenanceTable(worldId?: string): string[] {
   const scope = worldId ? "world_id, " : "";
   return [
-    `CREATE TABLE IF NOT EXISTS provenance (record_id INTEGER PRIMARY KEY, quad_id TEXT NOT NULL, type TEXT NOT NULL, recorded_at TEXT NOT NULL, writer TEXT, source TEXT, supersedes_quad_id TEXT${
+    `CREATE TABLE IF NOT EXISTS provenance (record_id INTEGER PRIMARY KEY, quad_id TEXT NOT NULL, type TEXT NOT NULL, recorded_at TEXT NOT NULL, writer TEXT, source TEXT, supersedes_quad_id TEXT, commit_id TEXT${
       worldId ? ", world_id TEXT NOT NULL" : ""
     })`,
     `CREATE INDEX IF NOT EXISTS idx_provenance_quad ON provenance(${scope}quad_id)`,
@@ -49,9 +52,9 @@ export function buildInsertProvenance(
   worldId?: string,
 ): D1Statement[] {
   return chunk(entries).map((group) => ({
-    sql: `INSERT INTO provenance (quad_id, supersedes_quad_id, type, recorded_at, writer, source${
+    sql: `INSERT INTO provenance (quad_id, supersedes_quad_id, type, recorded_at, writer, source, commit_id${
       worldId ? ", world_id" : ""
-    }) SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), ?, ?, ?, ?${
+    }) SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), ?, ?, ?, ?, ?${
       worldId ? ", ?" : ""
     } FROM json_each(?) ORDER BY key`,
     args: [
@@ -59,6 +62,7 @@ export function buildInsertProvenance(
       stamp.recordedAt,
       stamp.writer ?? null,
       stamp.source ?? null,
+      stamp.commitId ?? null,
       ...(worldId ? [worldId] : []),
       JSON.stringify(group),
     ],

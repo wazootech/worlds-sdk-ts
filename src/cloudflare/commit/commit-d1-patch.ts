@@ -38,7 +38,7 @@ import { readWorldVersion } from "./world-version.ts";
  *
  * Inference and SHACL checks read the world before the batch. When another write
  * gets in between, the batch fails and the commit is planned again. It returns
- * the SHACL warnings of the attempt that was written.
+ * the SHACL warnings and commit ID of the attempt that was written.
  */
 export async function commitD1Patch(
   patch: Patch,
@@ -50,13 +50,22 @@ export async function commitD1Patch(
     projection?.embeddingService &&
     rememberEmbeddings(projection.embeddingService);
   const shared = new SharedWork();
-  const warnings = await retryOnConflict(() =>
+  const { warnings, commitId } = await retryOnConflict(() =>
     tryCommit(patch, context, options, {
       projection: projection && { ...projection, embeddingService },
       shared,
     }),
   );
-  return warnings.length > 0 ? { warnings } : {};
+  return {
+    ...(commitId !== undefined && { commitId }),
+    ...(warnings.length > 0 && { warnings }),
+  };
+}
+
+/** AttemptResult is what one written attempt reports: its SHACL warnings and, with provenance, its commit ID. */
+interface AttemptResult {
+  warnings: ShaclViolation[];
+  commitId?: string;
 }
 
 /** tryCommit plans and writes the commit once. */
@@ -65,7 +74,7 @@ async function tryCommit(
   context: TransactionContext | undefined,
   options: D1QuadStoreOptions,
   attempts: { projection?: SqlProjectionOptions; shared: SharedWork },
-): Promise<ShaclViolation[]> {
+): Promise<AttemptResult> {
   const { connection, worldId, searchIndexProjector: projector } = options;
   const sync = projector?.createVectorSync();
   const driverOptions = {
@@ -131,5 +140,5 @@ async function tryCommit(
   });
   await sync?.flush();
   sync?.logDrift(indexing.reindexAfterCommit ? "reindex" : "import");
-  return checked.warnings;
+  return { warnings: checked.warnings, commitId: provenance?.commitId };
 }

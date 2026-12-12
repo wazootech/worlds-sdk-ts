@@ -65,15 +65,16 @@ export function insertRecords(
   values: string,
   scope: CommitScope,
 ): Sql {
-  const { worldId, recordedAt, writer, source } = scope;
+  const { worldId, recordedAt, writer, source, commitId } = scope;
   return {
-    sql: `INSERT INTO provenance (quad_id, supersedes_quad_id, type, recorded_at, writer, source${
+    sql: `INSERT INTO provenance (quad_id, supersedes_quad_id, type, recorded_at, writer, source, commit_id${
       worldId ? ", world_id" : ""
-    }) SELECT ${values}, '${type}', ?, ?, ?${worldId ? ", ?" : ""} FROM`,
+    }) SELECT ${values}, '${type}', ?, ?, ?, ?${worldId ? ", ?" : ""} FROM`,
     args: [
       recordedAt,
       writer ?? null,
       source ?? null,
+      commitId ?? null,
       ...(worldId ? [worldId] : []),
     ],
   };

@@ -27,6 +27,13 @@ export interface D1ProvenancePlan {
   /** lookupExisting answers the commit with the plan's own lookup, so both agree on the quads it inserts. */
   lookupExisting: (ids: string[]) => Promise<Set<string>>;
 
+  /**
+   * commitId names the commit on each of its records. It is absent when the
+   * patch has nothing to add or take out. A patch that only deletes quads the
+   * world doesn't hold still gets one, though the batch records nothing.
+   */
+  commitId?: string;
+
   /** undo makes the records true again after a partial write; `recorded` says if all of `records` ran. */
   undo: (recorded: boolean) => D1Statement[];
 }
@@ -86,6 +93,7 @@ export async function planD1Provenance(
   const scope: CommitScope = {
     ...context?.provenance,
     recordedAt: new Date().toISOString(),
+    commitId: crypto.randomUUID(),
     worldId: options.worldId,
     inferenceEnabled: options.inferenceEnabled,
   };
@@ -97,6 +105,9 @@ export async function planD1Provenance(
       ...buildWriteRecords(added, replacing ? "world" : replaceable, scope),
     ],
     lookupExisting,
+    ...((leaving === "world" || leaving.length > 0 || ids.length > 0) && {
+      commitId: scope.commitId,
+    }),
     undo: (recorded) => buildUndoRecords(leaving, ids, recorded, scope),
   };
 }

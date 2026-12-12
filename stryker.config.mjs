@@ -52,6 +52,9 @@ export default {
     ].join(" "),
   },
   coverageAnalysis: "off",
+  // Stryker cannot rewrite a TypeScript 7 tsconfig, and the command runner needs
+  // no rewrite, so point it at a file that does not exist (as worlds-sdk-ts does).
+  tsconfigFile: "skip-tsconfig-rewrite",
   // This turns `i += size` into `i -= size`. A loop that fills a list then never ends, and
   // can use up the machine's memory before the time limit stops it.
   mutator: { excludedMutations: ["AssignmentOperator"] },

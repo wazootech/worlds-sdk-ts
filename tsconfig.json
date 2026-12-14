@@ -11,5 +11,6 @@
     "types": ["node"]
   },
   "include": ["src", "tests", "scripts", "tsdown.config.ts"],
-  "exclude": ["node_modules"]
+  // package-consumer.ts imports the built package, so only check-package compiles it.
+  "exclude": ["node_modules", "scripts/package-consumer.ts"]
 }

@@ -12,7 +12,6 @@
 import { deepStrictEqual } from "node:assert/strict";
 import {
   copyFileSync,
-  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -22,6 +21,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import process from "node:process";
+import { type Manifest, probeFromRegistry } from "./probe-from-registry.ts";
 import { runTool } from "./run-tool.ts";
 
 const repository = resolve(import.meta.dirname, "..");
@@ -65,7 +65,10 @@ function assertImportable(installed: string): void {
   }
 }
 
-/** assertTypes compiles an import of every exported name, with strict settings. */
+/**
+ * assertTypes compiles an import of every exported name, and a call of every
+ * factory with a real Worlds client, with strict settings.
+ */
 function assertTypes(): void {
   const lines = Object.entries(expectedExports).map(
     ([subpath, { values, types }], index) => {
@@ -76,11 +79,18 @@ function assertTypes(): void {
     },
   );
   writeFileSync(join(project, "types.ts"), lines.join("\n"));
+  const consumer = join(repository, "scripts/package-consumer.ts");
+  copyFileSync(consumer, join(project, "consumer.ts"));
   const flags =
-    "--noEmit --strict --module nodenext --target es2022 --lib es2022,dom,dom.iterable --skipLibCheck false";
+    "--ignoreConfig --noEmit --strict --module nodenext --target es2022 --lib es2022,dom,dom.iterable --skipLibCheck false";
   const compiler = join(repository, "node_modules/typescript/bin/tsc");
-  runTool(project, "node", [compiler, ...flags.split(" "), "types.ts"]);
-  runTool(project, "deno", ["check", "types.ts"]);
+  runTool(project, "node", [
+    compiler,
+    ...flags.split(" "),
+    "types.ts",
+    "consumer.ts",
+  ]);
+  runTool(project, "deno", ["check", "types.ts", "consumer.ts"]);
 }
 
 /** ProbeResult is the part of package-probe.mjs's output read here. */
@@ -98,34 +108,6 @@ function assertValues(loaded: ProbeResult["exports"]): void {
     Object.fromEntries(wanted),
     "the package's exports differ from scripts/package-exports.json",
   );
-}
-
-/** Manifest is the part of the installed package.json read here. */
-interface Manifest {
-  version: string;
-  exports: Record<string, unknown>;
-  dependencies: Record<string, string>;
-}
-
-/** probeFromRegistry loads the package through Deno's own npm client. */
-function probeFromRegistry(manifest: Manifest, subpaths: string): string {
-  const empty = join(project, "deno");
-  mkdirSync(empty);
-  copyFileSync(join(project, "probe.mjs"), join(empty, "probe.mjs"));
-  // The probe's own imports have no version, so this gives them the package's.
-  const imports = Object.entries(manifest.dependencies).flatMap(
-    ([dependency, range]) => [
-      [dependency, `npm:${dependency}@${range}`],
-      [`${dependency}/`, `npm:/${dependency}@${range}/`],
-    ],
-  );
-  const map = { imports: Object.fromEntries(imports) };
-  writeFileSync(join(empty, "map.json"), JSON.stringify(map));
-  // Deno skips day-old releases by default, and this one is minutes old.
-  const flags =
-    "run --allow-all --no-config --node-modules-dir=none --minimum-dependency-age=0 --import-map=map.json";
-  const probe = ["probe.mjs", `npm:${name}@${manifest.version}`, subpaths];
-  return runTool(empty, "deno", [...flags.split(" "), ...probe]);
 }
 
 function check(argument: string | undefined): void {
@@ -149,7 +131,7 @@ function check(argument: string | undefined): void {
   };
   if (argument?.startsWith(`${name}@`)) {
     const list = subpaths.join(",");
-    seen["deno (npm:)"] = probeFromRegistry(manifest, list);
+    seen["deno (npm:)"] = probeFromRegistry(project, name, manifest, list);
   }
   for (const [runtime, output] of Object.entries(seen)) {
     if (output === expected) continue;

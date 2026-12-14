@@ -74,7 +74,7 @@ export function writeQuery(query: ModelQuery): string {
       return `SELECT * ${where}`;
     case "terms":
       return (
-        'SELECT ?o (IF(isBLANK(?o), "_", STR(?o)) AS ?str) (LANG(?o) AS ?lang) (DATATYPE(?o) AS ?dt) ' +
+        "SELECT ?o (STR(?o) AS ?str) (LANG(?o) AS ?lang) (DATATYPE(?o) AS ?dt) " +
         `(isBlank(?s) AS ?blank) (isTRIPLE(?o) AS ?triple) ${where}`
       );
   }

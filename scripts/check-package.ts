@@ -23,7 +23,11 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import process from "node:process";
-import { checkDefaultInstall } from "./check-default-install.ts";
+import {
+  checkDefaultInstall,
+  needsNoPeer,
+  withoutPeerPaths,
+} from "./check-default-install.ts";
 import { runTool } from "./run-tool.ts";
 
 const repository = resolve(import.meta.dirname, "..");
@@ -151,11 +155,14 @@ function check(argument: string | undefined): void {
     deno: runTool(project, "deno", ["run", "--allow-all", ...probe]),
   };
   if (argument?.startsWith(`${name}@`)) {
-    const list = subpaths.join(",");
+    // Deno's npm client installs no optional peers, so skip what needs one.
+    const list = subpaths.filter(needsNoPeer).join(",");
     seen["deno (npm:)"] = probeFromRegistry(manifest.version, list);
   }
   for (const [runtime, output] of Object.entries(seen)) {
-    if (output === expected) continue;
+    const want =
+      runtime === "deno (npm:)" ? withoutPeerPaths(expected) : expected;
+    if (output === want) continue;
     throw new Error(`${runtime} differs from node:\n${output}\n${expected}`);
   }
   console.log(expected);

@@ -23,6 +23,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import process from "node:process";
+import { checkDefaultInstall } from "./check-default-install.ts";
 import { runTool } from "./run-tool.ts";
 
 const repository = resolve(import.meta.dirname, "..");
@@ -42,8 +43,11 @@ function optionalPeers(): string[] {
   );
 }
 
-/** installTarget installs the argument, or a fresh pack, into the project. */
-function installTarget(argument: string | undefined): void {
+/**
+ * installTarget installs the argument, or a fresh pack, into the project, and
+ * returns what it installed.
+ */
+function installTarget(argument: string | undefined): string {
   let target = argument;
   if (target === undefined) {
     const pack = ["pack", "--silent", "--pack-destination", project];
@@ -61,6 +65,7 @@ function installTarget(argument: string | undefined): void {
   // TensorFlow.js is an optional peer that only `./tfjs-use` needs.
   const packages = [target, "@types/json-schema", ...optionalPeers()];
   runTool(project, "npm", ["install", ...flags, ...packages]);
+  return target;
 }
 
 /** assertImportable rejects imports that only resolve inside this repository. */
@@ -131,7 +136,7 @@ function probeFromRegistry(version: string, subpaths: string): string {
 }
 
 function check(argument: string | undefined): void {
-  installTarget(argument);
+  const target = installTarget(argument);
   const installed = join(project, "node_modules", name);
   assertImportable(installed);
   assertNotices(installed);
@@ -139,6 +144,7 @@ function check(argument: string | undefined): void {
     readFileSync(join(installed, "package.json"), "utf8"),
   ) as { version: string; exports: Record<string, unknown> };
   const subpaths = Object.keys(manifest.exports);
+  checkDefaultInstall(target, name, subpaths);
   assertTypes();
 
   const source = join(repository, "scripts/package-probe.mjs");

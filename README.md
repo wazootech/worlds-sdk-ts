@@ -32,6 +32,10 @@ deno add npm:@wazootech/worlds-sdk npm:@wazootech/sparql-engine  # Deno
 Deno waits a day before it installs a new release. To get one sooner, add
 `--minimum-dependency-age=0` to the command.
 
+The offline embedding service in `@wazootech/worlds-sdk/tfjs-use` needs
+TensorFlow.js, which is not installed by default. To use it, also install
+`@tensorflow/tfjs`, `@tensorflow/tfjs-core` and `@tensorflow/tfjs-backend-wasm`.
+
 See [docs/runtime-compatibility.md](docs/runtime-compatibility.md) for what is
 verified on Node.js, Bun, and Deno, and the known limitations.
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.11.14 (2026-12-13)
+
+### Changed
+
+- TensorFlow.js (`@tensorflow/tfjs`, `@tensorflow/tfjs-core`,
+  `@tensorflow/tfjs-backend-wasm`) is now an optional peer dependency. Only
+  `@wazootech/worlds-sdk/tfjs-use` needs it; install it yourself to use that
+  path. Installing the SDK no longer pulls in `core-js`, so `pnpm add` (pnpm 11)
+  no longer fails on its blocked build script.
+
 ## 0.11.13 (2026-12-12)
 
 ### Added

@@ -23,20 +23,24 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import process from "node:process";
+import { checkDefaultInstall } from "./check-default-install.ts";
 import { runTool } from "./run-tool.ts";
 
 const repository = resolve(import.meta.dirname, "..");
-const { name } = JSON.parse(
+const { name, peerDependencies = {} } = JSON.parse(
   readFileSync(join(repository, "package.json"), "utf8"),
-) as { name: string };
+) as { name: string; peerDependencies?: Record<string, string> };
 /** expectedExports is every name each export path must have, by kind. */
 const expectedExports = JSON.parse(
   readFileSync(join(repository, "scripts/package-exports.json"), "utf8"),
 ) as Record<string, { values: string[]; types: string[] }>;
 const project = mkdtempSync(join(tmpdir(), "check-package-"));
 
-/** installTarget installs the argument, or a fresh pack, into the project. */
-function installTarget(argument: string | undefined): void {
+/**
+ * installTarget installs the argument, or a fresh pack, into the project, and
+ * returns what it installed.
+ */
+function installTarget(argument: string | undefined): string {
   let target = argument;
   if (target === undefined) {
     const pack = ["pack", "--silent", "--pack-destination", project];
@@ -51,8 +55,11 @@ function installTarget(argument: string | undefined): void {
   const flags =
     "--legacy-peer-deps=false --prefer-online --no-audit --no-fund".split(" ");
   // The types of `ai` need `@types/json-schema`, which it doesn't install.
-  const packages = [target, "@types/json-schema"];
+  // TensorFlow.js is an optional peer that only `./tfjs-use` needs.
+  const peers = Object.entries(peerDependencies).map(([p, v]) => `${p}@${v}`);
+  const packages = [target, "@types/json-schema", ...peers];
   runTool(project, "npm", ["install", ...flags, ...packages]);
+  return target;
 }
 
 /** assertImportable rejects imports that only resolve inside this repository. */
@@ -123,7 +130,7 @@ function probeFromRegistry(version: string, subpaths: string): string {
 }
 
 function check(argument: string | undefined): void {
-  installTarget(argument);
+  const target = installTarget(argument);
   const installed = join(project, "node_modules", name);
   assertImportable(installed);
   assertNotices(installed);
@@ -131,6 +138,7 @@ function check(argument: string | undefined): void {
     readFileSync(join(installed, "package.json"), "utf8"),
   ) as { version: string; exports: Record<string, unknown> };
   const subpaths = Object.keys(manifest.exports);
+  checkDefaultInstall(target, name, subpaths);
   assertTypes();
 
   const source = join(repository, "scripts/package-probe.mjs");

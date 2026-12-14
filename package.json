@@ -1,6 +1,6 @@
 {
   "name": "@wazootech/worlds-sdk",
-  "version": "0.11.13",
+  "version": "0.11.14",
   "description": "Give an agent a knowledge graph it can search and query with SPARQL: in memory, on a Worlds storage package such as SQLite or Postgres, or on the hosted Worlds API.",
   "keywords": [
     "wazoo",
@@ -109,9 +109,6 @@
   },
   "dependencies": {
     "@rdfjs/types": "^2.0.1",
-    "@tensorflow/tfjs": "^4.22.0",
-    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
-    "@tensorflow/tfjs-core": "^4.22.0",
     "@wazootech/sparql-engine": "^0.5.19",
     "@wazootech/worlds-client": "^0.8.5",
     "ai": "^7.0.0",
@@ -121,12 +118,31 @@
     "re2js": "2.10.0",
     "zod": "^3.25.76 || ^4.1.8"
   },
+  "peerDependencies": {
+    "@tensorflow/tfjs": "^4.22.0",
+    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
+    "@tensorflow/tfjs-core": "^4.22.0"
+  },
+  "peerDependenciesMeta": {
+    "@tensorflow/tfjs": {
+      "optional": true
+    },
+    "@tensorflow/tfjs-backend-wasm": {
+      "optional": true
+    },
+    "@tensorflow/tfjs-core": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@ai-sdk/google": "^4.0.0",
     "@langchain/core": "^1.1.48",
     "@langchain/textsplitters": "^1.0.1",
     "@std/encoding": "npm:@jsr/std__encoding@^1.0.10",
     "@stryker-mutator/core": "10.1.1",
+    "@tensorflow/tfjs": "^4.22.0",
+    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
+    "@tensorflow/tfjs-core": "^4.22.0",
     "@types/bun": "1.4.5",
     "@types/n3": "1.26.6",
     "oxlint": "1.97.0",

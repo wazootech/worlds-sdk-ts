@@ -25,6 +25,26 @@ export interface ExecuteSparqlOptions {
   allowUpdates?: boolean;
 }
 
+const executeSparqlSchema = z.object({
+  query: z
+    .string()
+    .describe(
+      "The SPARQL query string to execute. Read-only queries (SELECT, ASK, CONSTRUCT, DESCRIBE) are allowed by default. Always include a bounded LIMIT.",
+    ),
+  baseIri: z.string().optional().describe("Base IRI for query execution."),
+  timeoutMs: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      `Query timeout in milliseconds. Values above ${MAX_SPARQL_TIMEOUT_MS} are lowered to it.`,
+    ),
+});
+
+/** ExecuteSparqlInput is what the model sends to executeSparql, read from its schema. */
+export type ExecuteSparqlInput = z.infer<typeof executeSparqlSchema>;
+
 /**
  * createExecuteSparqlTool creates an AI SDK tool for executing SPARQL queries
  * against a Worlds SDK client.
@@ -33,37 +53,13 @@ export interface ExecuteSparqlOptions {
  * @param options Configuration options for the tool.
  * @returns An AI SDK tool for executing SPARQL queries.
  */
-export interface ExecuteSparqlInput {
-  query: string;
-  baseIri?: string;
-  timeoutMs?: number;
-}
-
-const ExecuteSparqlInput: z.ZodType<ExecuteSparqlInput, ExecuteSparqlInput> =
-  z.object({
-    query: z
-      .string()
-      .describe(
-        "The SPARQL query string to execute. Read-only queries (SELECT, ASK, CONSTRUCT, DESCRIBE) are allowed by default. Always include a bounded LIMIT.",
-      ),
-    baseIri: z.string().optional().describe("Base IRI for query execution."),
-    timeoutMs: z
-      .number()
-      .int()
-      .positive()
-      .optional()
-      .describe(
-        `Query timeout in milliseconds. Values above ${MAX_SPARQL_TIMEOUT_MS} are lowered to it.`,
-      ),
-  });
-
 export function createExecuteSparqlTool(
   client: { sparql(request: SparqlRequest): Promise<SparqlResponse> },
   options?: ExecuteSparqlOptions,
 ): WorldsTool<ExecuteSparqlInput> {
   return worldsTool({
     description: EXECUTE_SPARQL_TOOL_DESCRIPTION,
-    inputSchema: ExecuteSparqlInput,
+    inputSchema: executeSparqlSchema,
     execute: async (request: ExecuteSparqlInput) => {
       const allowUpdates = options?.allowUpdates ?? false;
       if (!allowUpdates) {

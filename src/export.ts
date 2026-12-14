@@ -6,17 +6,7 @@ import { type WorldsTool, worldsTool } from "./tool-result.ts";
 import { EXPORT_RDF_TOOL_DESCRIPTION } from "./descriptions.ts";
 import { z } from "zod";
 
-/**
- * createExportRdfTool creates an AI SDK tool for exporting RDF data from a Worlds SDK client.
- *
- * @param client The Worlds SDK client instance.
- * @returns An AI SDK tool for exporting RDF data.
- */
-export interface ExportRdfInput {
-  format: { kind: "serialized"; contentType?: string };
-}
-
-const ExportRdfInput: z.ZodType<ExportRdfInput, ExportRdfInput> = z.object({
+const exportRdfSchema = z.object({
   format: z.object({
     kind: z.literal("serialized").describe("Desired output format."),
     contentType: z
@@ -28,12 +18,21 @@ const ExportRdfInput: z.ZodType<ExportRdfInput, ExportRdfInput> = z.object({
   }),
 });
 
+/** ExportRdfInput is what the model sends to exportRdf, read from its schema. */
+export type ExportRdfInput = z.infer<typeof exportRdfSchema>;
+
+/**
+ * createExportRdfTool creates an AI SDK tool for exporting RDF data from a Worlds SDK client.
+ *
+ * @param client The Worlds SDK client instance.
+ * @returns An AI SDK tool for exporting RDF data.
+ */
 export function createExportRdfTool(client: {
   export(request: ExportRequest): Promise<ExportResponse>;
 }): WorldsTool<ExportRdfInput> {
   return worldsTool({
     description: EXPORT_RDF_TOOL_DESCRIPTION,
-    inputSchema: ExportRdfInput,
+    inputSchema: exportRdfSchema,
     execute: async (request: ExportRdfInput) => {
       try {
         const exportRequest: ExportRequest = {

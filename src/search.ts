@@ -59,6 +59,45 @@ export interface SearchWorldOptions {
   rerank?: SearchWorldRerankOptions;
 }
 
+/** SearchToolInput is the zod schema of what the model sends to searchWorld. */
+export const SearchToolInput = z.object({
+  query: z
+    .string()
+    .describe(
+      "Keyword, label, or natural-language query to search within the graph.",
+    ),
+  include: z
+    .object({
+      subjects: z.array(z.string()).optional(),
+      predicates: z.array(z.string()).optional(),
+      graphs: z.array(z.string()).optional(),
+    })
+    .optional()
+    .describe("Positive constraints for matching."),
+  exclude: z
+    .object({
+      subjects: z.array(z.string()).optional(),
+      predicates: z.array(z.string()).optional(),
+      graphs: z.array(z.string()).optional(),
+    })
+    .optional()
+    .describe("Negative constraints to filter out matching triples."),
+  topK: z
+    .number()
+    .int()
+    .positive()
+    .max(MAX_TOP_K)
+    .optional()
+    .describe(`Maximum number of results to return (1 to ${MAX_TOP_K}).`),
+  minScore: z
+    .number()
+    .optional()
+    .describe("Minimum relevance score a result must meet to be included."),
+});
+
+/** SearchToolInput is what the model sends to searchWorld, read from its schema. */
+export type SearchToolInput = z.infer<typeof SearchToolInput>;
+
 /**
  * createSearchWorldTool creates an AI SDK tool for searching a Worlds SDK client.
  *
@@ -66,50 +105,6 @@ export interface SearchWorldOptions {
  * @param options Optional configuration; `options.rerank` enables two-stage retrieval.
  * @returns An AI SDK tool for searching the graph.
  */
-export interface SearchToolInput {
-  query: string;
-  include?: { subjects?: string[]; predicates?: string[]; graphs?: string[] };
-  exclude?: { subjects?: string[]; predicates?: string[]; graphs?: string[] };
-  topK?: number;
-  minScore?: number;
-}
-
-export const SearchToolInput: z.ZodType<SearchToolInput, SearchToolInput> =
-  z.object({
-    query: z
-      .string()
-      .describe(
-        "Keyword, label, or natural-language query to search within the graph.",
-      ),
-    include: z
-      .object({
-        subjects: z.array(z.string()).optional(),
-        predicates: z.array(z.string()).optional(),
-        graphs: z.array(z.string()).optional(),
-      })
-      .optional()
-      .describe("Positive constraints for matching."),
-    exclude: z
-      .object({
-        subjects: z.array(z.string()).optional(),
-        predicates: z.array(z.string()).optional(),
-        graphs: z.array(z.string()).optional(),
-      })
-      .optional()
-      .describe("Negative constraints to filter out matching triples."),
-    topK: z
-      .number()
-      .int()
-      .positive()
-      .max(MAX_TOP_K)
-      .optional()
-      .describe(`Maximum number of results to return (1 to ${MAX_TOP_K}).`),
-    minScore: z
-      .number()
-      .optional()
-      .describe("Minimum relevance score a result must meet to be included."),
-  });
-
 export function createSearchWorldTool(
   client: { search(request: SearchRequest): Promise<SearchResponse> },
   options?: SearchWorldOptions,

@@ -51,28 +51,33 @@ export interface CreateToolsConfig {
   entityResolver?: EntityResolver;
 }
 
-export interface RecallToolsResult {
+/** RecallToolsResult is the read-only tool set. It is a `ToolSet`, so it can be passed to `tools` as is. */
+export type RecallToolsResult = {
   executeSparql: WorldsTool<ExecuteSparqlInput>;
   searchWorld: WorldsTool<SearchToolInput>;
-}
+};
 
-export interface IngestToolsResult {
+/** IngestToolsResult is the tool set for writing facts and reading them back. */
+export type IngestToolsResult = {
   executeSparql: WorldsTool<ExecuteSparqlInput>;
   importRdf: WorldsTool<ImportRdfInput>;
   exportRdf: WorldsTool<ExportRdfInput>;
   resolveEntity?: WorldsTool<ResolveEntityInput>;
-}
+};
 
-export interface AdministrativeToolsResult {
+/** AdministrativeToolsResult is the tool set for import, export and reindexing. */
+export type AdministrativeToolsResult = {
   executeSparql: WorldsTool<ExecuteSparqlInput>;
   importRdf: WorldsTool<ImportRdfInput>;
   exportRdf: WorldsTool<ExportRdfInput>;
   reindexWorld: WorldsTool<ReindexWorldInput>;
   resolveEntity?: WorldsTool<ResolveEntityInput>;
-}
+};
 
-export interface CreateToolsResult
-  extends RecallToolsResult, IngestToolsResult, AdministrativeToolsResult {}
+/** CreateToolsResult is every tool `createTools` returns. */
+export type CreateToolsResult = RecallToolsResult &
+  IngestToolsResult &
+  AdministrativeToolsResult;
 
 function requireClient(config: CreateToolsConfig): WorldsSdkInterface {
   if (!config.client) {

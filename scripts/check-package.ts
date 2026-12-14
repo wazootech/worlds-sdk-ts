@@ -36,13 +36,6 @@ const expectedExports = JSON.parse(
 ) as Record<string, { values: string[]; types: string[] }>;
 const project = mkdtempSync(join(tmpdir(), "check-package-"));
 
-/** optionalPeers lists each peer dependency as `name@range` to install. */
-function optionalPeers(): string[] {
-  return Object.entries(peerDependencies).map(
-    ([peer, range]) => `${peer}@${range}`,
-  );
-}
-
 /**
  * installTarget installs the argument, or a fresh pack, into the project, and
  * returns what it installed.
@@ -63,7 +56,8 @@ function installTarget(argument: string | undefined): string {
     "--legacy-peer-deps=false --prefer-online --no-audit --no-fund".split(" ");
   // The types of `ai` need `@types/json-schema`, which it doesn't install.
   // TensorFlow.js is an optional peer that only `./tfjs-use` needs.
-  const packages = [target, "@types/json-schema", ...optionalPeers()];
+  const peers = Object.entries(peerDependencies).map(([p, v]) => `${p}@${v}`);
+  const packages = [target, "@types/json-schema", ...peers];
   runTool(project, "npm", ["install", ...flags, ...packages]);
   return target;
 }

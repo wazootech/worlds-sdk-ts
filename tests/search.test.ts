@@ -247,3 +247,15 @@ test("searchWorld passes topK/minScore through to the SDK request", async () => 
   );
   assert.deepStrictEqual(requests, [{ query: "q", topK: 10, minScore: 0.5 }]);
 });
+
+test("searchWorld's schema caps topK at 100, as the hosted API does", () => {
+  for (const topK of [1, 100]) {
+    assert.ok(SearchToolInput.safeParse({ query: "q", topK }).success);
+  }
+  for (const topK of [0, -1, 1.5, 101, 1_000_000]) {
+    assert.equal(
+      SearchToolInput.safeParse({ query: "q", topK }).success,
+      false,
+    );
+  }
+});

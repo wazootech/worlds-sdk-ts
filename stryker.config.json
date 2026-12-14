@@ -5,6 +5,7 @@
     "command": "bun test --bail"
   },
   "coverageAnalysis": "off",
+  "tsconfigFile": "skip-tsconfig-rewrite",
   "mutate": ["src/**/*.ts"],
   "concurrency": 2,
   "reporters": ["clear-text", "html"],

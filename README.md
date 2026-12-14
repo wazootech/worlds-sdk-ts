@@ -75,6 +75,14 @@ The full surface is intentionally available as a one-size-fits-all starting
 point. Phase-specific factories prevent recall agents from seeing mutation and
 identity-management capabilities they should not invoke.
 
+Give a recall agent a Wazoo API key scoped to `data:read` as well. The tools
+refuse SPARQL updates unless `allowUpdates` is on, but the key is a second
+layer: if the tools or that check are ever wrong, the server still refuses the
+write.
+
+The tools also bound what the model can ask for: `executeSparql` lowers a
+`timeoutMs` above 5000 ms to 5000 ms, and `searchWorld` refuses a `topK` above 100. Both match the hosted Worlds API.
+
 The identity layer persists canonical entities, aliases, and co-reference links
 through `WorldsEntityStore` when backed by a Worlds SDK client. Canonical IDs
 are generated once by code and never derived from mutable names or ontology

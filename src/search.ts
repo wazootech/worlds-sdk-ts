@@ -12,6 +12,12 @@ import { z } from "zod";
 const DEFAULT_RECALL = 50;
 
 /**
+ * The most results the model may ask for. It matches the hosted Worlds API's
+ * search `limit` (at most 100), so an in-process index gets the same bound.
+ */
+const MAX_TOP_K = 100;
+
+/**
  * SearchWorldRerankOptions configures the optional two-stage retrieval pass:
  * recall generously via the SDK search index, reorder with a cross-encoder,
  * then cut to topN before the tool returns.
@@ -93,8 +99,11 @@ export const SearchToolInput: z.ZodType<SearchToolInput, SearchToolInput> =
       .describe("Negative constraints to filter out matching triples."),
     topK: z
       .number()
+      .int()
+      .positive()
+      .max(MAX_TOP_K)
       .optional()
-      .describe("Maximum number of results to return."),
+      .describe(`Maximum number of results to return (1 to ${MAX_TOP_K}).`),
     minScore: z
       .number()
       .optional()

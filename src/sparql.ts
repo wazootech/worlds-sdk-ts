@@ -8,6 +8,13 @@ import { z } from "zod";
 import { isReadOnlySparql } from "./sparql-guard.ts";
 
 /**
+ * MAX_SPARQL_TIMEOUT_MS is the longest timeout the model may ask for. It matches
+ * the hosted Worlds API's default SPARQL timeout (worlds-api
+ * `src/lib/abuse/limits.ts`), so an in-process engine gets the same bound.
+ */
+const MAX_SPARQL_TIMEOUT_MS = 5000;
+
+/**
  * ExecuteSparqlOptions defines the configuration options for the executeSparql tool.
  */
 export interface ExecuteSparqlOptions {
@@ -40,7 +47,14 @@ const ExecuteSparqlInput: z.ZodType<ExecuteSparqlInput, ExecuteSparqlInput> =
         "The SPARQL query string to execute. Read-only queries (SELECT, ASK, CONSTRUCT, DESCRIBE) are allowed by default. Always include a bounded LIMIT.",
       ),
     baseIri: z.string().optional().describe("Base IRI for query execution."),
-    timeoutMs: z.number().optional().describe("Query timeout in milliseconds."),
+    timeoutMs: z
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe(
+        `Query timeout in milliseconds. Values above ${MAX_SPARQL_TIMEOUT_MS} are lowered to it.`,
+      ),
   });
 
 export function createExecuteSparqlTool(
@@ -63,7 +77,7 @@ export function createExecuteSparqlTool(
       }
 
       try {
-        const response = await client.sparql(request);
+        const response = await client.sparql(clampTimeout(request));
         return {
           success: true,
           data:
@@ -79,4 +93,11 @@ export function createExecuteSparqlTool(
       }
     },
   });
+}
+
+/** clampTimeout lowers a model-supplied timeout to MAX_SPARQL_TIMEOUT_MS. */
+function clampTimeout(request: ExecuteSparqlInput): ExecuteSparqlInput {
+  if (request.timeoutMs === undefined) return request;
+  const timeoutMs = Math.min(request.timeoutMs, MAX_SPARQL_TIMEOUT_MS);
+  return { ...request, timeoutMs };
 }

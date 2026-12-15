@@ -1,6 +1,6 @@
 {
   "name": "@wazootech/worlds-cloudflare",
-  "version": "0.15.19",
+  "version": "0.15.20",
   "description": "Store a Worlds knowledge graph in Cloudflare D1, with keyword search, optional Vectorize search, SPARQL and provenance. Made for Cloudflare Workers.",
   "keywords": [
     "wazoo",

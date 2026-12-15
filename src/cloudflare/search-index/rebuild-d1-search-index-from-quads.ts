@@ -3,13 +3,13 @@ import { effectiveLookupChunkSize } from "@/cloudflare/d1/d1-batch-executor.ts";
 import { createD1CommitDialect } from "@/cloudflare/commit/d1-commit-dialect.ts";
 import { createD1CommitDriver } from "@/cloudflare/commit/d1-commit-driver.ts";
 import { DEFAULT_D1_MATCH_PAGE_SIZE } from "@/cloudflare/quad-store/d1-quad-query-builder.ts";
-import { D1VectorSync } from "./d1-vector-sync.ts";
+import { D1VectorSync } from "@/cloudflare/search-index/d1-vector-sync.ts";
 import {
   isFullRebuild,
   type ProjectSearchChunksOptions,
   toProjectionOptions,
-} from "./project-search-chunks-options.ts";
-import type { VectorSyncReport } from "./vector-sync-report.ts";
+} from "@/cloudflare/search-index/project-search-chunks-options.ts";
+import type { VectorSyncReport } from "@/cloudflare/search-index/vector-sync-report.ts";
 
 /**
  * RebuildD1SearchIndexFromQuadsResult reports how many quads and chunk rows were processed.
@@ -51,7 +51,10 @@ export async function rebuildD1SearchIndexFromQuads(
 ): Promise<RebuildD1SearchIndexFromQuadsResult> {
   const { worldId } = options.searchQueryBuilder;
   const sync = new D1VectorSync(options);
-  if (isFullRebuild(options)) await sync.purgeWorld();
+  // Read the world's vector ids now; reconcile deletes the ones the rebuild
+  // does not write again, after it writes (worlds-cloudflare#168).
+  const full = isFullRebuild(options);
+  if (full) await sync.snapshot();
   const driver = createD1CommitDriver({
     ...options,
     worldId,
@@ -80,6 +83,7 @@ export async function rebuildD1SearchIndexFromQuads(
     },
   );
   await sync.flush();
+  if (full) await sync.reconcile();
   sync.logDrift("reindex");
   return {
     processedQuadCount: driver.processedQuadCount,

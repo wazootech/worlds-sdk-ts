@@ -1,10 +1,10 @@
-import { buildWipeAllGraphDataStatements } from "./quad-store/d1-quad-delete-sql.ts";
-import type { D1ConnectionDriver } from "./d1/d1-connection-driver.ts";
-import type { VectorSearchIndex } from "./search-index/vector-search/mod.ts";
+import { buildWipeAllGraphDataStatements } from "@/cloudflare/quad-store/d1-quad-delete-sql.ts";
+import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
+import type { VectorSearchIndex } from "@/cloudflare/search-index/vector-search/mod.ts";
 import {
   deleteVectorIds,
   listWorldVectorIds,
-} from "./search-index/vector-search/world-vector-ids.ts";
+} from "@/cloudflare/search-index/vector-search/world-vector-ids.ts";
 
 /**
  * PurgeWorldOptions configures purgeWorld.

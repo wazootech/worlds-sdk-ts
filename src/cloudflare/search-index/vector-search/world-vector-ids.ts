@@ -1,6 +1,6 @@
 import { buildSearchResultId } from "@wazootech/worlds-sqlite/sql-core";
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
-import type { VectorSearchIndex } from "./vector-search-index.ts";
+import type { VectorSearchIndex } from "@/cloudflare/search-index/vector-search/vector-search-index.ts";
 
 /** PAGE_SIZE is how many chunk rows one read lists, and how many vector ids one delete sends. */
 export const PAGE_SIZE = 500;

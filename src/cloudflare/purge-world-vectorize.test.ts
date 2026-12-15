@@ -16,7 +16,7 @@ import {
   literal,
   namedNode,
 } from "@/cloudflare/search-index/cloudflare-search-index-hybrid-test-helpers.ts";
-import { purgeWorld } from "./purge-world.ts";
+import { purgeWorld } from "@/cloudflare/purge-world.ts";
 
 const WORLD = "w-vectorize";
 

@@ -3,23 +3,27 @@ import { hashQuads } from "@wazootech/worlds-sdk/quad-store";
 import type { EmbeddedChunk } from "@wazootech/worlds-sdk/search-index/quad-chunker";
 import { buildSearchResultId } from "@wazootech/worlds-sqlite/sql-core";
 import { effectiveLookupChunkSize } from "@/cloudflare/d1/d1-batch-executor.ts";
-import type { VectorSearchEntry } from "./vector-search/mod.ts";
-import { listWorldVectorIds } from "./vector-search/world-vector-ids.ts";
+import type { VectorSearchEntry } from "@/cloudflare/search-index/vector-search/mod.ts";
+import { listWorldVectorIds } from "@/cloudflare/search-index/vector-search/world-vector-ids.ts";
 import {
-  deleteStaleVectors,
+  DeferredDeletes,
+  lookupStaleVectorIds,
+} from "@/cloudflare/search-index/vector-search/deferred-deletes.ts";
+import {
   purgeWorldVectors,
   syncVectors,
-} from "./project-search-chunks-vectors.ts";
+} from "@/cloudflare/search-index/project-search-chunks-vectors.ts";
 import {
   type ProjectSearchChunksOptions,
   vectorSyncEnabled,
-} from "./project-search-chunks-options.ts";
+} from "@/cloudflare/search-index/project-search-chunks-options.ts";
 import {
   emptyVectorSyncReport,
   logVectorSyncDrift,
   mergeVectorSyncReports,
+  recordVectorSyncError,
   type VectorSyncReport,
-} from "./vector-sync-report.ts";
+} from "@/cloudflare/search-index/vector-sync-report.ts";
 
 /**
  * D1VectorSync keeps the outside-D1 vector index (Vectorize) in step with the
@@ -33,6 +37,9 @@ export class D1VectorSync {
   public report: VectorSyncReport;
 
   private pending: EmbeddedChunk[] = [];
+
+  /** deletes holds vector ids to remove once the new vectors are written (worlds-cloudflare#168). */
+  private readonly deletes = new DeferredDeletes();
 
   /** listing is the world's vector ids as read by snapshot, before a wipe deletes the rows they derive from. */
   private listing?: Promise<string[]>;
@@ -73,6 +80,12 @@ export class D1VectorSync {
       });
     }
     this.merge(await syncVectors(this.options, entries));
+    // Delete only after writing, and never an id just written again: deleting
+    // first left semantic search empty until Vectorize caught up (#168).
+    this.deletes.keep(entries.map((entry) => entry.id));
+    if (this.report.enabled) {
+      this.merge(await this.deletes.drain(this.options, "delete-stale"));
+    }
   }
 
   /**
@@ -99,20 +112,47 @@ export class D1VectorSync {
     await listing.catch(() => {});
   }
 
-  /** purgeWorld deletes every vector of this world from the outside-D1 index, by the ids snapshot read, or by now. */
+  /** purgeWorld deletes every vector of this world now, by the ids snapshot read, or by the current rows. */
   public async purgeWorld(): Promise<void> {
     const listing = this.listing;
     this.listing = undefined;
     this.merge(await purgeWorldVectors(this.options, listing));
   }
 
-  /** deleteStale removes the vectors of the chunk rows about to be replaced for these quads. */
+  /**
+   * reconcile runs after the last flush of a wipe or full rebuild: it deletes
+   * the world's earlier vectors, as snapshot read them (or the current rows
+   * without one), except those this sync wrote again. An unchanged world loses
+   * no vectors, so search never goes without them (worlds-cloudflare#168).
+   */
+  public async reconcile(): Promise<void> {
+    if (!this.report.enabled) return;
+    const listing =
+      this.listing ??
+      listWorldVectorIds(this.options.connection, this.options.worldId);
+    this.listing = undefined;
+    try {
+      this.deletes.add(await listing);
+    } catch (error) {
+      this.report.staleDeleteFailures += 1;
+      recordVectorSyncError(this.report, "purge-world", error);
+      return;
+    }
+    this.merge(await this.deletes.drain(this.options, "purge-world"));
+  }
+
+  /** deleteStale queues the vectors of the chunk rows about to be replaced for these quads; the next flush deletes them. */
   public async deleteStale(quadIds: string[]): Promise<void> {
+    if (!this.report.enabled) return;
     const chunkSize = effectiveLookupChunkSize(
       this.options.maxLookupChunkSize,
       Boolean(this.options.worldId),
     );
-    this.merge(await deleteStaleVectors(this.options, quadIds, chunkSize));
+    const report = emptyVectorSyncReport(true);
+    this.deletes.add(
+      await lookupStaleVectorIds(this.options, quadIds, chunkSize, report),
+    );
+    this.merge(report);
   }
 
   /** logDrift logs one structured error when this sync left the index out of step with D1. */

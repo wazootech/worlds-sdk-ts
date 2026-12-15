@@ -1,18 +1,18 @@
 import {
   deleteVectorIds,
   listWorldVectorIds,
-} from "./vector-search/world-vector-ids.ts";
+} from "@/cloudflare/search-index/vector-search/world-vector-ids.ts";
 import { buildSearchResultId } from "@wazootech/worlds-sqlite/sql-core";
-import type { VectorSearchEntry } from "./vector-search/mod.ts";
+import type { VectorSearchEntry } from "@/cloudflare/search-index/vector-search/mod.ts";
 import {
   emptyVectorSyncReport,
   recordVectorSyncError,
   type VectorSyncReport,
-} from "./vector-sync-report.ts";
+} from "@/cloudflare/search-index/vector-sync-report.ts";
 import {
   type ProjectSearchChunksOptions,
   vectorSyncEnabled,
-} from "./project-search-chunks-options.ts";
+} from "@/cloudflare/search-index/project-search-chunks-options.ts";
 
 /**
  * syncVectors upserts embedded vectors into the outside-D1 vector index and

@@ -18,13 +18,13 @@ import { SharedWork } from "@/cloudflare/inference/shared-work.ts";
 import { checkD1Patch } from "@/cloudflare/shacl/check-d1-patch.ts";
 import type { ShaclViolation } from "@wazootech/worlds-sdk/shacl";
 import { isFullRebuild } from "@/cloudflare/search-index/project-search-chunks-options.ts";
-import { createD1CommitDialect } from "./d1-commit-dialect.ts";
-import { createD1CommitDriver } from "./d1-commit-driver.ts";
-import { planD1DerivedChanges } from "./d1-derived-changes.ts";
-import { rememberEmbeddings } from "./remember-embeddings.ts";
-import { retryOnConflict } from "./retry-on-conflict.ts";
-import { withWorldVersion } from "./with-world-version.ts";
-import { readWorldVersion } from "./world-version.ts";
+import { createD1CommitDialect } from "@/cloudflare/commit/d1-commit-dialect.ts";
+import { createD1CommitDriver } from "@/cloudflare/commit/d1-commit-driver.ts";
+import { planD1DerivedChanges } from "@/cloudflare/commit/d1-derived-changes.ts";
+import { rememberEmbeddings } from "@/cloudflare/commit/remember-embeddings.ts";
+import { retryOnConflict } from "@/cloudflare/commit/retry-on-conflict.ts";
+import { withWorldVersion } from "@/cloudflare/commit/with-world-version.ts";
+import { readWorldVersion } from "@/cloudflare/commit/world-version.ts";
 
 /**
  * commitD1Patch runs one D1 commit through the shared SQL commit core
@@ -134,11 +134,12 @@ async function tryCommit(
     rebuildPageSize: DEFAULT_D1_MATCH_PAGE_SIZE,
     afterWrite: async () => {
       commit.finish();
-      if (purge) await sync?.purgeWorld();
       await sync?.flush();
     },
   });
   await sync?.flush();
+  // Delete the vectors the wipe orphaned, except those written again (#168).
+  if (purge) await sync?.reconcile();
   sync?.logDrift(indexing.reindexAfterCommit ? "reindex" : "import");
   return { warnings: checked.warnings, commitId: provenance?.commitId };
 }

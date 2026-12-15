@@ -4,16 +4,16 @@ import { rejected } from "../../../test/thrown.ts";
 import { DataFactory } from "@wazootech/sparql-engine/data-model";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { FakeEmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
-import { CloudflareSearchIndex } from "./mod.ts";
-import { D1SearchIndexProjector } from "./d1-search-index-projector.ts";
-import { D1SearchQueryBuilder } from "./d1-search-query-builder.ts";
+import { CloudflareSearchIndex } from "@/cloudflare/search-index/mod.ts";
+import { D1SearchIndexProjector } from "@/cloudflare/search-index/d1-search-index-projector.ts";
+import { D1SearchQueryBuilder } from "@/cloudflare/search-index/d1-search-query-builder.ts";
 import { D1RdfjsStore } from "@/cloudflare/rdfjs-store/mod.ts";
 import { D1QuadStore } from "@/cloudflare/quad-store/mod.ts";
 import { createTestD1 } from "@/cloudflare/d1-test-substrate.ts";
 import {
   FakeVectorSearchIndex,
   type VectorSearchEntry,
-} from "./vector-search/mod.ts";
+} from "@/cloudflare/search-index/vector-search/mod.ts";
 
 const { namedNode, literal, quad: createQuad } = DataFactory;
 
@@ -25,8 +25,11 @@ class FlakyVectorSearchIndex extends FakeVectorSearchIndex {
     if (this.failUpsert) return Promise.reject(new Error("vectorize 503"));
     return super.upsert(entries);
   }
+  /** deleted is every id a successful delete was asked for. */
+  public readonly deleted: string[] = [];
   public override deleteByIds(ids: string[]): Promise<void> {
     if (this.failDelete) return Promise.reject(new Error("vectorize 503"));
+    this.deleted.push(...ids);
     return super.deleteByIds(ids);
   }
 }
@@ -86,12 +89,19 @@ async function createContext(wireVectors = true) {
         })
       ).rows[0]["n"],
     );
+  /** orphan adds a chunk row with no quad behind it, as a vector a reindex must remove. */
+  const orphan = (text: string) =>
+    substrate.connection.execute({
+      sql: "INSERT INTO chunks (quad_id, subject, predicate, graph, value, fts_value) VALUES (?, ?, ?, ?, ?, ?)",
+      args: ["gone", "urn:gone", "urn:p", "", text, text],
+    });
   return {
     searchIndex,
     vectorSearch,
     embeddingService,
     importText,
     chunkCount,
+    orphan,
     dispose: substrate.dispose,
   };
 }
@@ -196,6 +206,7 @@ test("#40 - a failed stale-vector delete is reported by reindex", async () => {
   const ctx = await createContext();
   try {
     await ctx.importText("urn:c", "gamma");
+    await ctx.orphan("left behind");
     ctx.vectorSearch.failDelete = true;
     let response;
     await captureErrors(async () => {
@@ -204,7 +215,21 @@ test("#40 - a failed stale-vector delete is reported by reindex", async () => {
     assert.ok(response!.vectorSync.staleDeleteFailures > 0);
     const errors: string[] = response!.vectorSync.errors;
     assert.ok(errors.some((error) => error.startsWith("purge-world:")));
-    assert.ok(errors.some((error) => error.startsWith("delete-stale:")));
+  } finally {
+    await ctx.dispose();
+  }
+});
+
+test("#168 - an unchanged reindex deletes no vectors, and one that is no longer backed is deleted", async () => {
+  const ctx = await createContext();
+  try {
+    await ctx.importText("urn:e", "epsilon");
+    await captureErrors(() => ctx.searchIndex.reindex());
+    assert.deepStrictEqual(ctx.vectorSearch.deleted, []);
+
+    await ctx.orphan("left behind");
+    await captureErrors(() => ctx.searchIndex.reindex());
+    assert.strictEqual(ctx.vectorSearch.deleted.length, 1);
   } finally {
     await ctx.dispose();
   }

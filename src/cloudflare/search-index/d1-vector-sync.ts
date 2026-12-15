@@ -4,6 +4,7 @@ import type { EmbeddedChunk } from "@wazootech/worlds-sdk/search-index/quad-chun
 import { buildSearchResultId } from "@wazootech/worlds-sqlite/sql-core";
 import { effectiveLookupChunkSize } from "@/cloudflare/d1/d1-batch-executor.ts";
 import type { VectorSearchEntry } from "./vector-search/mod.ts";
+import { listWorldVectorIds } from "./vector-search/world-vector-ids.ts";
 import {
   deleteStaleVectors,
   purgeWorldVectors,
@@ -32,6 +33,9 @@ export class D1VectorSync {
   public report: VectorSyncReport;
 
   private pending: EmbeddedChunk[] = [];
+
+  /** listing is the world's vector ids as read by snapshot, before a wipe deletes the rows they derive from. */
+  private listing?: Promise<string[]>;
 
   public constructor(private readonly options: ProjectSearchChunksOptions) {
     this.report = emptyVectorSyncReport(vectorSyncEnabled(options));
@@ -81,9 +85,25 @@ export class D1VectorSync {
     await this.deleteStale(hashQuads(quads));
   };
 
-  /** purgeWorld deletes every vector of this world from the outside-D1 index. */
+  /**
+   * snapshot reads the world's vector ids before a write that wipes its chunk rows, so purgeWorld can delete them
+   * afterwards. A failed read is counted when purgeWorld runs.
+   */
+  public async snapshot(): Promise<void> {
+    if (!this.report.enabled) return;
+    const listing = listWorldVectorIds(
+      this.options.connection,
+      this.options.worldId,
+    );
+    this.listing = listing;
+    await listing.catch(() => {});
+  }
+
+  /** purgeWorld deletes every vector of this world from the outside-D1 index, by the ids snapshot read, or by now. */
   public async purgeWorld(): Promise<void> {
-    this.merge(await purgeWorldVectors(this.options));
+    const listing = this.listing;
+    this.listing = undefined;
+    this.merge(await purgeWorldVectors(this.options, listing));
   }
 
   /** deleteStale removes the vectors of the chunk rows about to be replaced for these quads. */

@@ -202,7 +202,9 @@ test("#40 - a failed stale-vector delete is reported by reindex", async () => {
       response = await ctx.searchIndex.reindex();
     });
     assert.ok(response!.vectorSync.staleDeleteFailures > 0);
-    assert.ok(response!.vectorSync.errors[0].startsWith("delete-stale:"));
+    const errors: string[] = response!.vectorSync.errors;
+    assert.ok(errors.some((error) => error.startsWith("purge-world:")));
+    assert.ok(errors.some((error) => error.startsWith("delete-stale:")));
   } finally {
     await ctx.dispose();
   }

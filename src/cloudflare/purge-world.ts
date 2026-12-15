@@ -1,6 +1,10 @@
 import { buildWipeAllGraphDataStatements } from "./quad-store/d1-quad-delete-sql.ts";
 import type { D1ConnectionDriver } from "./d1/d1-connection-driver.ts";
 import type { VectorSearchIndex } from "./search-index/vector-search/mod.ts";
+import {
+  deleteVectorIds,
+  listWorldVectorIds,
+} from "./search-index/vector-search/world-vector-ids.ts";
 
 /**
  * PurgeWorldOptions configures purgeWorld.
@@ -57,6 +61,10 @@ export async function purgeWorld(
   const { rows } = await options.connection.execute<{ name: string }>({
     sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('provenance', 'world_versions')",
   });
+  // Vector ids derive from chunk content, so read them before the wipe deletes it (worlds-cloudflare#165).
+  const ids = options.vectorSearch
+    ? await listWorldVectorIds(options.connection, worldId)
+    : [];
   await options.connection.batch([
     ...buildWipeAllGraphDataStatements(worldId),
     ...rows.map(({ name }) => ({
@@ -68,6 +76,6 @@ export async function purgeWorld(
   if (!options.vectorSearch) {
     return { vectorsPurged: false, vectorsSkipped: true };
   }
-  await options.vectorSearch.deleteAll();
+  await deleteVectorIds(options.vectorSearch, ids);
   return { vectorsPurged: true, vectorsSkipped: false };
 }

@@ -121,6 +121,12 @@ async function tryCommit(
     options,
     version === undefined ? checked.condition : { version },
   );
+  // A wipe deletes the chunk rows whose vector ids are the only record of what to remove from the vector index
+  // (worlds-cloudflare#71 item 3, #165), so read those ids first. A deferred rebuild purges too: it re-upserts them.
+  const purge = indexing.reindexAfterCommit
+    ? isFullRebuild(options)
+    : isReplaceImportCommit(context) && indexing.projectDuringCommit;
+  if (purge) await sync?.snapshot();
   await commitSqlPatch(patch, context, commit.driver, commit.dialect, {
     filter: options,
     searchIndexOnImport: options.searchIndexOnImport,
@@ -128,12 +134,6 @@ async function tryCommit(
     rebuildPageSize: DEFAULT_D1_MATCH_PAGE_SIZE,
     afterWrite: async () => {
       commit.finish();
-      // A wipe deletes the chunk rows whose vector ids were the only record
-      // of what to remove from the vector index (worlds-cloudflare#71 item 3),
-      // so purge. A deferred rebuild purges too: it re-upserts every vector.
-      const purge = indexing.reindexAfterCommit
-        ? isFullRebuild(options)
-        : isReplaceImportCommit(context) && indexing.projectDuringCommit;
       if (purge) await sync?.purgeWorld();
       await sync?.flush();
     },

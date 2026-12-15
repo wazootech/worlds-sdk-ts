@@ -1,3 +1,7 @@
+import {
+  deleteVectorIds,
+  listWorldVectorIds,
+} from "./vector-search/world-vector-ids.ts";
 import { buildSearchResultId } from "@wazootech/worlds-sqlite/sql-core";
 import type { VectorSearchEntry } from "./vector-search/mod.ts";
 import {
@@ -33,20 +37,21 @@ export async function syncVectors(
 }
 
 /**
- * purgeWorldVectors deletes every vector the configured index holds for this
- * client's world (worlds-cloudflare#71 item 3). Used by replace-import wipes
- * and by reindex so vectors for quads that no longer exist stop surfacing in
- * semantic results — vector ids derive from chunk content, which is gone by
- * the time a wipe has run, so ids-targeted deletion is impossible here.
- * A failure leaves stale vectors behind; it is counted, not thrown.
+ * purgeWorldVectors deletes every vector of this client's world (worlds-cloudflare#71 item 3), by id: Vectorize can
+ * only delete by id (worlds-cloudflare#165). Vector ids derive from chunk content, so `listing` must be the world's ids
+ * as read before a wipe; without one, the ids are read now, which is right only while the chunk rows still exist.
+ * Used by replace-import wipes and by reindex. A failure leaves stale vectors behind; it is counted, not thrown.
  */
 export async function purgeWorldVectors(
   options: ProjectSearchChunksOptions,
+  listing?: Promise<string[]>,
 ): Promise<VectorSyncReport> {
   const report = emptyVectorSyncReport(vectorSyncEnabled(options));
   if (!options.vectorSearch || !options.embeddingService) return report;
   try {
-    await options.vectorSearch.deleteAll();
+    const ids = await (listing ??
+      listWorldVectorIds(options.connection, options.worldId));
+    await deleteVectorIds(options.vectorSearch, ids);
   } catch (error) {
     report.staleDeleteFailures += 1;
     recordVectorSyncError(report, "purge-world", error);

@@ -3,9 +3,9 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runTool } from "../run-tool.ts";
 
-/** Files outside src/ that can change what a test run does. */
+/** Files outside src/ that can change what a test run does; the lockfile is the workspace's. */
 const inputs = [
-  "bun.lock",
+  "../../bun.lock",
   "package.json",
   "stryker.config.json",
   "tsconfig.json",

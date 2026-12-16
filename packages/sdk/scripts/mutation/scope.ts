@@ -45,6 +45,8 @@ export function findScope(
     "--unified=0",
     "--no-color",
     "--no-ext-diff",
+    // Paths relative to this package, like the `mutate` patterns.
+    "--relative",
     `${base}...HEAD`,
     "--",
     "src",

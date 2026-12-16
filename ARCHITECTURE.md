@@ -300,4 +300,4 @@ See [AGENTS.md](AGENTS.md) for detailed agent coding rules and conventions.
 
 - [AGENTS.md](AGENTS.md) — Imperative coding rules, naming conventions, CI
   guidance (read this before writing code).
-- [README.md](README.md) — User-facing overview, quickstart, and examples.
+- [README.md](packages/sdk/README.md) — User-facing overview, quickstart, and examples.

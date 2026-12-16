@@ -32,14 +32,14 @@ graph TD
 Read these workspace files at runtime using the Read tool. Paths are relative to
 the workspace root:
 
-| File                           | Purpose                                                           |
-| ------------------------------ | ----------------------------------------------------------------- |
-| `package.json`                 | Package metadata, export map, scripts and dependencies            |
-| `README.md`                    | Project overview, quickstart, adapter ecosystem                   |
-| `AGENTS.md`                    | Coding conventions, glossary, import rules, agent prompt contract |
-| `examples/hello-world/main.ts` | Minimal in-memory client demonstration                            |
-| `src/client/client.ts`         | Core `Client` orchestration layer                                 |
-| `src/client/client.test.ts`    | Client integration test suite                                     |
+| File                                        | Purpose                                                           |
+| ------------------------------------------- | ----------------------------------------------------------------- |
+| `packages/sdk/package.json`                 | Package metadata, export map, scripts and dependencies            |
+| `packages/sdk/README.md`                    | Project overview, quickstart, adapter ecosystem                   |
+| `AGENTS.md`                                 | Coding conventions, glossary, import rules, agent prompt contract |
+| `packages/sdk/examples/hello-world/main.ts` | Minimal in-memory client demonstration                            |
+| `packages/sdk/src/client/client.ts`         | Core `Client` orchestration layer                                 |
+| `packages/sdk/src/client/client.test.ts`    | Client integration test suite                                     |
 
 ## Tests to run
 
@@ -57,7 +57,7 @@ To verify the local installation, run:
 bun run test
 
 # Run only the core client test suite
-bun test src/client/client.test.ts
+cd packages/sdk && bun test src/client/client.test.ts
 ```
 
 ## Ecosystem integration and peripherals

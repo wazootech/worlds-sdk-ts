@@ -28,7 +28,7 @@ they are ready to proceed.
 - Proactively run `bun run download:tfjs-use` to download the offline search
   model files.
 - **Validation**: From the workspace root, check whether
-  `examples/tfjs-universal-sentence-encoder/models/` exists and contains `.bin`
+  `packages/sdk/examples/tfjs-universal-sentence-encoder/models/` exists and contains `.bin`
   files. If missing, diagnose using
   [TROUBLESHOOTING.md](TROUBLESHOOTING.md#tensorflowjs-use-offline-models-missing).
 

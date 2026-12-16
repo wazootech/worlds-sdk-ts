@@ -11,6 +11,12 @@ permissions:
 concurrency:
   group: publish
 
+# PACKAGES lists every published package of the workspace, in publish order:
+# a package comes after the ones it depends on. Changesets' `fixed` group
+# (.changeset/config.json) gives them one shared version.
+env:
+  PACKAGES: packages/sdk
+
 jobs:
   publish:
     runs-on: ubuntu-latest
@@ -19,8 +25,7 @@ jobs:
       # npm signs in with this job's identity (trusted publishing). No token.
       id-token: write
     outputs:
-      name: ${{ steps.pack.outputs.name }}
-      version: ${{ steps.pack.outputs.version }}
+      # Space-separated `dir=name@version` for each package this run published.
       released: ${{ steps.publish.outputs.released }}
     defaults:
       run:
@@ -41,70 +46,75 @@ jobs:
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run ci
       - run: bun run build
-      # Pack once, so the file that is checked is the file that is published. Each
-      # command gets its own line, because a failure inside `echo "$(…)"` is lost.
-      - name: Pack
-        id: pack
+      # Every package that is not private must be in PACKAGES, and all of them
+      # must share one version, or a release would leave one behind.
+      - name: Check the package list
         run: |
-          tarball=$(npm pack --silent --ignore-scripts)
-          test -f "$tarball"
-          name=$(node -p 'require("./package.json").name')
-          version=$(node -p 'require("./package.json").version')
-          {
-            echo "tarball=./$tarball"
-            echo "name=$name"
-            echo "version=$version"
-          } >> "$GITHUB_OUTPUT"
-      - name: Check the package on Node.js, Bun and Deno
-        run: bun run check:package "$TARBALL"
-        env:
-          TARBALL: ${{ steps.pack.outputs.tarball }}
-      # A push to main that does not bump package.json's version is routine
-      # (docs, CI, refactors): skip the publish green with a notice instead of
-      # failing main. Ask the registry rather than trusting the tree, and stop on
-      # any answer other than yes or no.
-      - name: Check whether this version is already on npm
-        id: guard
+          for manifest in packages/*/package.json; do
+            dir=${manifest%/package.json}
+            if [ "$(node -p "require('./$manifest').private === true")" = true ]; then continue; fi
+            case " $PACKAGES " in
+              *" $dir "*) ;;
+              *) echo "::error::$dir is published but missing from PACKAGES in publish.yml."; exit 1 ;;
+            esac
+          done
+          versions=$(for dir in $PACKAGES; do node -p "require('./$dir/package.json').version"; done | sort -u)
+          if [ "$(echo "$versions" | wc -l)" -ne 1 ]; then
+            echo "::error::The packages have different versions: $(echo $versions). Run bun run version-packages."
+            exit 1
+          fi
+      # Pack once, so the file that is checked is the file that is published.
+      - name: Pack and check each package on Node.js, Bun and Deno
         run: |
-          status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$NAME/$VERSION")
-          case "$status" in
-            200)
-              echo "::notice::$NAME@$VERSION is already on npm; nothing to publish. Bump the version in package.json to release."
-              echo "published=true" >> "$GITHUB_OUTPUT"
-              ;;
-            404)
-              echo "published=false" >> "$GITHUB_OUTPUT"
-              ;;
-            *)
-              echo "::error::npm answered $status for $NAME@$VERSION, so it is unclear whether it is published."
-              exit 1
-              ;;
-          esac
-        env:
-          NAME: ${{ steps.pack.outputs.name }}
-          VERSION: ${{ steps.pack.outputs.version }}
-      # A prerelease (0.12.0-rc.0) goes to the `next` tag, so a plain install never
-      # gets it. A stable version names no tag: npm then uses `latest`, and refuses
-      # if that would move it to an older version.
-      - name: Publish package
+          for dir in $PACKAGES; do
+            tarball=$(cd "$dir" && npm pack --silent --ignore-scripts)
+            test -f "$dir/$tarball"
+            (cd "$dir" && bun run check:package "$tarball")
+            echo "$dir/$tarball" > "$dir/.tarball"
+          done
+      # A push to main that does not bump the version is routine (docs, CI,
+      # refactors): skip the publish green with a notice instead of failing main.
+      # Ask the registry rather than trusting the tree, and stop on any answer
+      # other than yes or no. A prerelease (0.12.0-rc.0) goes to the `next` tag, so
+      # a plain install never gets it. A stable version names no tag: npm then
+      # uses `latest`, and refuses if that would move it to an older version.
+      - name: Publish each package that is not on npm yet
         id: publish
-        if: steps.guard.outputs.published == 'false'
         run: |
-          case "$VERSION" in
-            *-*) npm publish "$TARBALL" --access public --tag next ;;
-            *) npm publish "$TARBALL" --access public ;;
-          esac
-          echo "released=true" >> "$GITHUB_OUTPUT"
-        env:
-          TARBALL: ${{ steps.pack.outputs.tarball }}
-          VERSION: ${{ steps.pack.outputs.version }}
+          released=""
+          for dir in $PACKAGES; do
+            tarball=$(cat "$dir/.tarball")
+            name=$(node -p "require('./$dir/package.json').name")
+            version=$(node -p "require('./$dir/package.json').version")
+            status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$name/$version")
+            case "$status" in
+              200)
+                echo "::notice::$name@$version is already on npm; nothing to publish. Run bun run version-packages to release."
+                continue
+                ;;
+              404) ;;
+              *)
+                echo "::error::npm answered $status for $name@$version, so it is unclear whether it is published."
+                exit 1
+                ;;
+            esac
+            case "$version" in
+              *-*) npm publish "$tarball" --access public --tag next ;;
+              *) npm publish "$tarball" --access public ;;
+            esac
+            released="$released $dir=$name@$version"
+          done
+          echo "released=${released# }" >> "$GITHUB_OUTPUT"
 
   # A separate job, so "Re-run failed jobs" repeats this check. In the job above,
   # a re-run would find the version on npm and skip to green.
   check-published:
     needs: publish
-    if: needs.publish.outputs.released == 'true'
+    if: needs.publish.outputs.released != ''
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -118,15 +128,21 @@ jobs:
           deno-version: v2.x
       - run: bun install --frozen-lockfile --ignore-scripts
       # A new version can take a few minutes to reach every registry cache.
-      - name: Install the published version from npm and use it
+      - name: Install each published version from npm and use it
         run: |
-          for attempt in 1 2 3 4 5 6 7 8 9 10; do
-            if bun run check:package "$NAME@$VERSION"; then exit 0; fi
-            echo "Attempt $attempt failed; trying again in 30 seconds."
-            sleep 30
+          for entry in $RELEASED; do
+            dir=${entry%%=*}
+            spec=${entry#*=}
+            ok=false
+            for attempt in 1 2 3 4 5 6 7 8 9 10; do
+              if (cd "$dir" && bun run check:package "$spec"); then ok=true; break; fi
+              echo "Attempt $attempt failed; trying again in 30 seconds."
+              sleep 30
+            done
+            if [ "$ok" != true ]; then
+              echo "::error::$spec was published, but it does not install and run from npm."
+              exit 1
+            fi
           done
-          echo "::error::$NAME@$VERSION was published, but it does not install and run from npm."
-          exit 1
         env:
-          NAME: ${{ needs.publish.outputs.name }}
-          VERSION: ${{ needs.publish.outputs.version }}
+          RELEASED: ${{ needs.publish.outputs.released }}

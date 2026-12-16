@@ -27,7 +27,7 @@ Is Bun installed on your machine?
 ```
 Are you running Semantic Search and getting file loading errors?
   ├── [Yes] ──> Did you run the TFJS-USE download task?
-  │               ├── [No]  ──> Run: bun run download:tfjs-use
+  │               ├── [No]  ──> Run in packages/sdk: bun run download:tfjs-use
   │               └── [Yes] ──> From the workspace root, check if 'packages/sdk/examples/tfjs-universal-sentence-encoder/models/' contains .bin and .json files.
   └── [No]  ──> Continue setup.
 ```
@@ -44,9 +44,9 @@ Are you running Semantic Search and getting file loading errors?
 
 ```
 Running the AI SDK example and getting API key errors?
-  ├── [Yes] ──> Do you have a '.env' file in the root with your API key?
-  │               ├── [No]  ──> Create '.env' containing the required provider key (e.g., GEMINI_API_KEY=your_key)
-  │               └── [Yes] ──> Bun loads it from the folder you run in. Run 'bun run example:ai-sdk-hello-world' from the root,
+  ├── [Yes] ──> Do you have a '.env' file in packages/sdk with your API key?
+  │               ├── [No]  ──> Create 'packages/sdk/.env' containing the required provider key (e.g., GEMINI_API_KEY=your_key)
+  │               └── [Yes] ──> Bun loads it from the folder you run in. Run 'bun run example:ai-sdk-hello-world' from packages/sdk,
   │                             and verify that your key has permissions for the configured model.
   └── [No]  ──> Continue setup.
 ```

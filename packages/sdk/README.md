@@ -201,6 +201,8 @@ const client = new WorldsSdk({
 
 ## Examples
 
+Run these in `packages/sdk`, with any `.env` file there.
+
 | Example                          | Description                                                         | Command                                           |
 | -------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------- |
 | Hello world                      | In-memory graph with search                                         | `bun run example:hello-world`                     |

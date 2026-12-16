@@ -53,7 +53,7 @@ bun install
 To verify the local installation, run:
 
 ```bash
-# Run all tests
+# Run all tests (from the repository root or packages/sdk)
 bun run test
 
 # Run only the core client test suite

@@ -23,8 +23,9 @@ they are ready to proceed.
 ### Environment readiness check
 
 - Proactively check their Bun version by running `bun --version` (CI uses 1.4.5).
-- Proactively run `bun install` on their system to setup
-  dependencies.
+- Proactively run `bun install` from the repository root to set up
+  dependencies. Run every other `bun run` command below in `packages/sdk`, where
+  the SDK's scripts are.
 - Proactively run `bun run download:tfjs-use` to download the offline search
   model files.
 - **Validation**: From the workspace root, check whether
@@ -34,8 +35,8 @@ they are ready to proceed.
 
 ### In-memory hello world execution
 
-- Inspect the workspace `package.json` scripts at runtime (read `package.json` from the
-  workspace root with the Read tool).
+- Inspect the SDK's scripts at runtime (read `packages/sdk/package.json` with
+  the Read tool).
 - Proactively run the basic in-memory hello-world task on their system.
 - Print the output and walk them through the printed results (Turtle data
   ingestion, in-memory keyword search, and SPARQL SELECT).

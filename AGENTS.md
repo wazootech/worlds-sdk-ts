@@ -294,13 +294,13 @@ green-passing integration pipeline runs:
 - **Mandatory execution flags:**
   - **Environment variables:** Any execution task requiring remote endpoints or
     API tokens rely on Bun loading `.env` from the working directory
-    automatically; run the example with `bun run example:<name>`.
+    automatically; run the example with `bun run example:<name>` in `packages/sdk`.
 
 - **Local embedding model caching:** The TFJS Universal Sentence Encoder example
   at `examples/tfjs-universal-sentence-encoder/` vendors USE lite loading and
   tokenization (not `@tensorflow-models/universal-sentence-encoder`) so TF.js
   4.x peers stay aligned. To run the example offline, warm up the model cache
-  with `bun run download:tfjs-use`.
+  with `bun run download:tfjs-use` in `packages/sdk`.
 
 - **Test-driven execution boundaries:** Always run local tests with
   `bun run ci` or `bun test` to verify that all code compiles,

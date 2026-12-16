@@ -2,13 +2,13 @@ import { expect, test } from "bun:test";
 import { DataFactory } from "n3";
 import { MemoryStore } from "@wazootech/sparql-engine";
 import {
-  collectQuadsFromStream,
   checkHistoryRequest,
   createRdfjsStoreCommitHandler,
   HistoryUnavailableError,
   InMemoryProvenanceStore,
   replayHistory,
 } from "@/client/quad-store/mod.ts";
+import { collectQuadsFromStream } from "@/client/quad-store/rdf-media-transcoder.ts";
 import type { HistoryStart } from "@/client/quad-store/mod.ts";
 import {
   runHistoryConformanceSuite,

@@ -12,9 +12,9 @@ import type {
   QuadStoreInterface,
   TransactionContext,
 } from "@/client/quad-store/mod.ts";
+import { collectQuadsFromStream } from "@/client/quad-store/rdf-media-transcoder.ts";
 import {
   checkHistoryRequest,
-  collectQuadsFromStream,
   createRdfjsStoreCommitHandler,
   exportFromRdfjsStore,
   hashQuad,

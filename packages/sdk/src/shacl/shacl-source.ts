@@ -1,7 +1,7 @@
 import type * as rdfjs from "@rdfjs/types";
 import { DataFactory } from "@wazootech/sparql-engine/data-model";
-import { collectQuadsFromStream } from "@/client/quad-store/mod.ts";
 import type { RdfjsStoreLike } from "@/client/quad-store/mod.ts";
+import { collectQuadsFromStream } from "@/client/quad-store/rdf-media-transcoder.ts";
 import { SHAPES_GRAPH } from "./vocabulary.ts";
 
 const { namedNode } = DataFactory;

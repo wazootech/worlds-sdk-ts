@@ -8,13 +8,6 @@ import type {
 } from "./quad-store-interface.ts";
 import { RdfMediaTranscoder } from "./rdf-media-transcoder.ts";
 
-export {
-  collectQuadsFromStream,
-  FORMATS,
-  getFormat,
-  type RdfFormat,
-} from "./rdf-media-transcoder.ts";
-
 /**
  * parseQuads parses serialized RDF into a quad stream for the given content type.
  */

@@ -15,7 +15,7 @@
       "dependencies": {
         "@rdfjs/types": "^2.0.1",
         "@wazootech/sparql-engine": "^0.5.19",
-        "@wazootech/worlds-client": "^0.8.5",
+        "@wazootech/worlds-client": "^0.8.7",
         "ai": "^7.0.0",
         "fast-check": "4.11.0",
         "n3": "^2.0.3",
@@ -414,7 +414,7 @@
 
     "@wazootech/sparql-engine": ["@wazootech/sparql-engine@0.5.19", "", { "dependencies": { "@rdfjs/types": "^2.0.1" } }, "sha512-qieGqgZguvxNCU2OtrRJpPJPBBhN7p2898wzay6VllaLhsMQwB2uAZ27sY99R0ZwKPDScsrIIzbmxKmJJSzm1g=="],
 
-    "@wazootech/worlds-client": ["@wazootech/worlds-client@0.8.5", "", {}, "sha512-vNcuaAERhMhYc/ZFOldbhE9PuIK1kTws6xProKwFfsFgZej9sYVOvpVblIb9Vp82wgWdeo99dHQDZaJDbdXBuA=="],
+    "@wazootech/worlds-client": ["@wazootech/worlds-client@0.8.7", "", {}, "sha512-Jnjndz/taVh7pcAoT55gcNKe7WMjd9E1mhhVWjF1VoCJFtJhzYJrBOMkRWie12qeozfoJY/DgavS28oMSKkRKQ=="],
 
     "@wazootech/worlds-sdk": ["@wazootech/worlds-sdk@workspace:packages/sdk"],
 

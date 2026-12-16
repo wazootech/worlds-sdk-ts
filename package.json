@@ -61,6 +61,7 @@
     "bench:sparql-perf-large-libsql:full-scan": "BENCH_HEXASTORE_PERF_FULL_SCAN=1 bun benchmarks/sparql-perf-large-libsql.bench.ts",
     "bench:sparql-perf-large-libsql:reuse": "BENCH_REUSE_DB=1 bun benchmarks/sparql-perf-large-libsql.bench.ts",
     "check": "bun check --no-script",
+    "example:hybrid-search": "bun examples/hybrid-search/main.ts",
     "example:libsql-hello-world": "bun examples/libsql-hello-world/main.ts",
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",

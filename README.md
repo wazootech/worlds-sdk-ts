@@ -69,6 +69,24 @@ const [search, sparql] = await Promise.all([
 ]);
 ```
 
+### Hybrid search
+
+Run [the hybrid search example](examples/hybrid-search/main.ts) from the
+repository root after installing dependencies.
+
+```sh
+bun run example:hybrid-search
+```
+
+The example uses an in-memory database and two-dimensional toy embeddings.
+A search for `bike` finds `mountain bike` by keyword and `road bicycle` by
+vector similarity. A SPARQL query then finds the road bicycle's rider.
+No API key or model download is needed.
+
+Bun runs the example from source. To run it with Deno, build the package
+first with `bun run build`, then run
+`deno run --allow-all examples/hybrid-search/main.ts`.
+
 ### SPARQL only: the RDF/JS store + `WazooSparqlEngine` over LibSQL
 
 When you only need SPARQL over an RDF/JS store backed by LibSQL (no chunk

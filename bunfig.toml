@@ -1,4 +1,7 @@
 [install]
+# One flat node_modules at the root, as before the workspace: the type build
+# (tsdown) names types from packages that only dependencies install.
+linker = "hoisted"
 # One-day supply-chain delay. Our own packages are excluded, so a release that was
 # just published resolves.
 minimumReleaseAge = 86400

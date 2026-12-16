@@ -59,6 +59,8 @@
     }
   },
   "scripts": {
+    "example:hello-world": "bun examples/hello-world/main.ts",
+    "example:hybrid-search": "bun examples/hybrid-search/main.ts",
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",
     "lint": "oxlint --deny-warnings",

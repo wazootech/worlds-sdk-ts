@@ -27,8 +27,8 @@ Is Bun installed on your machine?
 ```
 Are you running Semantic Search and getting file loading errors?
   ├── [Yes] ──> Did you run the TFJS-USE download task?
-  │               ├── [No]  ──> Run: bun run download:tfjs-use
-  │               └── [Yes] ──> From the workspace root, check if 'examples/tfjs-universal-sentence-encoder/models/' contains .bin and .json files.
+  │               ├── [No]  ──> Run in packages/sdk: bun run download:tfjs-use
+  │               └── [Yes] ──> From the workspace root, check if 'packages/sdk/examples/tfjs-universal-sentence-encoder/models/' contains .bin and .json files.
   └── [No]  ──> Continue setup.
 ```
 
@@ -44,9 +44,9 @@ Are you running Semantic Search and getting file loading errors?
 
 ```
 Running the AI SDK example and getting API key errors?
-  ├── [Yes] ──> Do you have a '.env' file in the root with your API key?
-  │               ├── [No]  ──> Create '.env' containing the required provider key (e.g., GEMINI_API_KEY=your_key)
-  │               └── [Yes] ──> Bun loads it from the folder you run in. Run 'bun run example:ai-sdk-hello-world' from the root,
+  ├── [Yes] ──> Do you have a '.env' file in packages/sdk with your API key?
+  │               ├── [No]  ──> Create 'packages/sdk/.env' containing the required provider key (e.g., GEMINI_API_KEY=your_key)
+  │               └── [Yes] ──> Bun loads it from the folder you run in. Run 'bun run example:ai-sdk-hello-world' from packages/sdk,
   │                             and verify that your key has permissions for the configured model.
   └── [No]  ──> Continue setup.
 ```
@@ -76,7 +76,7 @@ Are your changes rejected by the CI formatting pipeline?
 
 ```
 Are you getting import resolution errors from the tests or from 'bun run build'?
-  ├── [Yes] ──> Search modified files under 'src/' in the workspace for imports starting with '@wazootech/worlds-sdk'
+  ├── [Yes] ──> Search modified files under 'packages/sdk/src/' in the workspace for imports starting with '@wazootech/worlds-sdk'
   │               ├── [Found] ──> Replace them with relative imports or '@/' (e.g. '@/client/quad-store/mod.ts').
   │               └── [None]  ──> Read the package name in the build error, and see 'deps' in tsdown.config.ts.
   └── [No]  ──> Continue setup.
@@ -88,7 +88,7 @@ Are you getting import resolution errors from the tests or from 'bun run build'?
   deps.onlyImport" or "is located in node_modules but is not included in
   deps.onlyBundle".
 - `bun run check:package` says the exports differ from
-  `scripts/package-exports.json`: update that file if you changed them on purpose.
+  `packages/sdk/scripts/package-exports.json`: update that file if you changed them on purpose.
 
 ## Installing the client package in full-stack projects or console prior art
 

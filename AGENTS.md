@@ -6,10 +6,24 @@ all AI Agents writing code in this repository.
 > For stable architecture documentation (package topology, runtime model, and
 > non-goals), see [ARCHITECTURE.md](ARCHITECTURE.md).
 
+## Repository layout
+
+This repository is a Bun workspace that is becoming the Worlds core monorepo
+(#391). Each published package lives under `packages/`, and all of them
+release together at one version (a Changesets `fixed` group, see
+[`.changeset/README.md`](.changeset/README.md)):
+
+- `packages/sdk`: `@wazootech/worlds-sdk`. Paths such as `src/`, `scripts/`,
+  `examples/`, `tsconfig.json` and `package.json` in the sections below are
+  relative to this folder.
+
+The root `package.json` is private. Its scripts run formatting and linting for
+the whole repository, and `check`, `test`, `build` and `check:package` in
+every package.
+
 ## Workspace boundary
 
-This repository is the lean `@wazootech/worlds-sdk` package, not the Wazoo multi-repo
-workspace. Sibling Wazoo repositories MUST live under `<workspace>/repos/` (the
+This repository is not the Wazoo multi-repo workspace. Sibling Wazoo repositories MUST live under `<workspace>/repos/` (the
 `wazootech/workspace` harness checkout; run `wspace check` from the
 workspace root).
 
@@ -54,7 +68,7 @@ intentional local-dev and test topology in this package. Durable backends
 ([`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql)) wire hexastore
 `*RdfjsStore` implementations and read durable indexes directly with no
 per-query in-memory mirror. Historical **libsql-n3** (hydrate durable quads into
-an N3 store, then query) was removed; see [CHANGELOG.md](CHANGELOG.md) and
+an N3 store, then query) was removed; see [CHANGELOG.md](packages/sdk/CHANGELOG.md) and
 [discussion #45](https://github.com/wazootech/worlds-sdk-ts/discussions/45) for
 crossover methodology only.
 
@@ -280,13 +294,13 @@ green-passing integration pipeline runs:
 - **Mandatory execution flags:**
   - **Environment variables:** Any execution task requiring remote endpoints or
     API tokens rely on Bun loading `.env` from the working directory
-    automatically; run the example with `bun run example:<name>`.
+    automatically; run the example with `bun run example:<name>` in `packages/sdk`.
 
 - **Local embedding model caching:** The TFJS Universal Sentence Encoder example
   at `examples/tfjs-universal-sentence-encoder/` vendors USE lite loading and
   tokenization (not `@tensorflow-models/universal-sentence-encoder`) so TF.js
   4.x peers stay aligned. To run the example offline, warm up the model cache
-  with `bun run download:tfjs-use`.
+  with `bun run download:tfjs-use` in `packages/sdk`.
 
 - **Test-driven execution boundaries:** Always run local tests with
   `bun run ci` or `bun test` to verify that all code compiles,
@@ -299,13 +313,14 @@ green-passing integration pipeline runs:
   There is no CI benchmark regression gate in this repo.
 
 - **GitHub Actions CI:** Pull requests and pushes to `main` run
-  [`.github/workflows/ci.yml`](.github/workflows/ci.yml): `bun run ci` (fmt, lint,
-  check, test), and `bun run check:package` on Linux and Windows. That check packs
+  [`.github/workflows/ci.yml`](.github/workflows/ci.yml): `bun run ci` from the
+  root (fmt, lint, check, test), and `bun run check:package` on Linux and Windows. That check packs
   `dist/`, installs the file in an empty project, and uses it on Node.js, Bun and
   Deno. Run `bun run build` first.
-- **npm publish:** Merging a new `version` in `package.json` to `main` publishes it
-  ([`publish.yml`](.github/workflows/publish.yml)); see
-  [Releases](README.md#releases). Never run `npm publish` by hand. After a publish,
+- **npm publish:** Merging a new `version` to `main` publishes every package in
+  `PACKAGES` of [`publish.yml`](.github/workflows/publish.yml). Bump versions only
+  with `bun run version-packages` (Changesets), so they stay equal; see
+  [Releases](packages/sdk/README.md#releases). Never run `npm publish` by hand. After a publish,
   `consumer-smoke.yml` installs the new version with Bun and Yarn.
 
 ## Store naming conventions
@@ -437,8 +452,8 @@ Family-wide rules live in the
 [wazootech workspace constitution](https://github.com/wazootech/workspace/blob/main/AGENTS.md#code-health-standards);
 this repo's specifics:
 
-- Before pushing, run `bun run ci` (fmt, lint, check, test).
-- `bun run mutation --mutate src/path/to/file.ts` checks the tests for one file:
+- Before pushing, run `bun run ci` from the repository root (fmt, lint, check, test).
+- `bun run mutation --mutate src/path/to/file.ts`, run in `packages/sdk`, checks the tests for one file:
   Stryker changes the code in small ways and lists every change that no test
   notices. Run it locally on the files you wrote tests for. A full run takes too
   long for CI, so on pull requests `mutation-pr.yml` (a pilot,
@@ -448,7 +463,7 @@ this repo's specifics:
   don't write a test just to raise the score.
 - `bun run lint` (Oxlint) keeps `typescript/no-explicit-any` on; use real types or `unknown`.
 - `@ts-ignore` is not used; prefer `@ts-expect-error` with a reason.
-- Actions are pinned to commit SHAs, and CI floats Bun on `1.x` so regressions surface early (`.github/workflows/ci.yml`; `package.json`
+- Actions are pinned to commit SHAs, and CI floats Bun on `1.x` so regressions surface early (`.github/workflows/ci.yml`; the root `package.json`
   `packageManager` records the minimum, 1.4.5).
 - `secret-scan.yml` (gitleaks) runs on every PR; `code-health.yml` fails any
   source file over 120 lines of code (300 for tests; blank, comment, and import

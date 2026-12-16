@@ -25,7 +25,7 @@ jobs:
         run: bun run ci
 
   # The npm package itself: build it, pack it, install the tarball in an empty
-  # project, and use it on Node.js, Bun and Deno (scripts/check-package.ts).
+  # project, and use it on Node.js, Bun and Deno (packages/sdk/scripts/check-package.ts).
   # This is the only job that tests what consumers install.
   package:
     name: package (${{ matrix.os }}, node ${{ matrix.node }})

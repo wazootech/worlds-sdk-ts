@@ -36,4 +36,4 @@ jobs:
         if: matrix.tool == 'yarn'
         run: corepack enable
       - name: Run consumer smoke
-        run: node scripts/consumer-smoke.mjs ${{ matrix.tool }}
+        run: node packages/sdk/scripts/consumer-smoke.mjs ${{ matrix.tool }}

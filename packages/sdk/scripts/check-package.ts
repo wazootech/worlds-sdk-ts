@@ -21,8 +21,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 import {
   checkDefaultInstall,
   needsNoPeer,
@@ -99,7 +100,9 @@ function assertTypes(): void {
   writeFileSync(join(project, "types.ts"), lines.join("\n"));
   const flags =
     "--ignoreConfig --noEmit --strict --module nodenext --target es2022 --lib es2022,dom,dom.iterable --types node --skipLibCheck false";
-  const compiler = join(repository, "node_modules/typescript/bin/tsc");
+  // Resolved, because the workspace installs TypeScript at its root.
+  const typescript = import.meta.resolve("typescript/package.json");
+  const compiler = join(dirname(fileURLToPath(typescript)), "bin/tsc");
   runTool(project, "node", [compiler, ...flags.split(" "), "types.ts"]);
   runTool(project, "deno", ["check", "types.ts"]);
 }

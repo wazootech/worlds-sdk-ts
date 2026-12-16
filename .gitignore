@@ -26,3 +26,5 @@ dist/
 # Mutation tests.
 .stryker-tmp/
 reports/
+# Publish workflow: which tarball each package packed.
+.tarball

@@ -6,7 +6,7 @@
       "name": "@wazootech/tools",
       "dependencies": {
         "@wazootech/sparql-engine": "^0.5.19",
-        "@wazootech/worlds-sdk": "^0.11.13",
+        "@wazootech/worlds-sdk": "^0.11.14",
         "ai": "^7.0.93",
         "zod": "^4.5.4",
       },

@@ -71,9 +71,9 @@
     "@langchain/core": "^1.0.0",
     "@langchain/textsplitters": "^1.0.1",
     "@rdfjs/types": "^2.0.1",
-    "@wazootech/reasoner": "^0.4.5",
-    "@wazootech/sparql-engine": "^0.5.18",
-    "@wazootech/worlds-sdk": "^0.11.13",
+    "@wazootech/reasoner": "^0.4.7",
+    "@wazootech/sparql-engine": "^0.5.19",
+    "@wazootech/worlds-sdk": "^0.11.14",
     "@wazootech/worlds-sqlite": "^0.8.7",
     "re2js": "2.10.0"
   },

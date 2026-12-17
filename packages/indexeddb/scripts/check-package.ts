@@ -20,8 +20,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
+import { installTarget } from "../../../scripts/install-target.ts";
 import { runTool } from "./run-tool.ts";
 
 const repository = resolve(import.meta.dirname, "..");
@@ -35,22 +37,6 @@ const expectedExports = JSON.parse(
   readFileSync(join(repository, "scripts/package-exports.json"), "utf8"),
 ) as Record<string, { values: string[]; types: string[] }>;
 const project = mkdtempSync(join(tmpdir(), "check-package-"));
-
-/** installTarget installs the argument, or a fresh pack, into the project. */
-function installTarget(argument: string | undefined): void {
-  let target = argument;
-  if (target === undefined) {
-    const pack = ["pack", "--silent", "--pack-destination", project];
-    target = join(project, runTool(repository, "npm", pack));
-  } else if (!target.startsWith(`${name}@`)) {
-    target = resolve(target);
-  }
-  const empty = '{"private":true,"type":"module"}';
-  writeFileSync(join(project, "package.json"), empty);
-  const flags =
-    "--legacy-peer-deps=false --prefer-online --no-audit --no-fund".split(" ");
-  runTool(project, "npm", ["install", ...flags, target, fakeIndexeddb]);
-}
 
 /** assertImportable rejects imports that only resolve inside this repository. */
 function assertImportable(installed: string): void {
@@ -77,8 +63,10 @@ function assertTypes(): void {
   );
   writeFileSync(join(project, "types.ts"), lines.join("\n"));
   const flags =
-    "--noEmit --strict --module nodenext --target es2022 --lib es2022,dom,dom.iterable --skipLibCheck false";
-  const compiler = join(repository, "node_modules/typescript/bin/tsc");
+    "--ignoreConfig --noEmit --strict --module nodenext --target es2022 --lib es2022,dom,dom.iterable --skipLibCheck false";
+  // The workspace installs TypeScript at its root, so resolve it from here.
+  const typescript = import.meta.resolve("typescript/package.json");
+  const compiler = join(dirname(fileURLToPath(typescript)), "bin/tsc");
   runTool(project, "node", [compiler, ...flags.split(" "), "types.ts"]);
   runTool(project, "deno", ["check", "types.ts"]);
 }
@@ -116,7 +104,14 @@ function probeFromRegistry(version: string, subpaths: string): string {
 }
 
 function check(argument: string | undefined): void {
-  installTarget(argument);
+  installTarget({
+    repository,
+    project,
+    name,
+    argument,
+    extras: [fakeIndexeddb],
+    runTool,
+  });
   const installed = join(project, "node_modules", name);
   assertImportable(installed);
   const manifest = JSON.parse(

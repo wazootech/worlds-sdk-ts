@@ -1,0 +1,45 @@
+{
+  ".": {
+    "values": [
+      "LibsqlConnectionDriver",
+      "LibsqlQuadStore",
+      "LibsqlRdfjsStore",
+      "LibsqlSchemaBuilder",
+      "LibsqlSearchIndex",
+      "LibsqlSearchQueryBuilder",
+      "createLibsqlWorldsSdk",
+      "initializeLibsqlSchema",
+      "rebuildLibsqlSearchIndexFromQuads"
+    ],
+    "types": ["LibsqlQuadStoreOptions", "LibsqlWorldsSdkOptions"]
+  },
+  "./quad-store": {
+    "values": ["LibsqlQuadStore"],
+    "types": ["LibsqlQuadStoreOptions"]
+  },
+  "./search-index": {
+    "values": [
+      "LibsqlSearchIndex",
+      "LibsqlSearchIndexProjector",
+      "buildChunkFtsValue",
+      "createLibsqlSearchIndexRebuilder",
+      "rebuildLibsqlSearchIndexFromQuads",
+      "sanitizeFtsQuery"
+    ],
+    "types": [
+      "LibsqlSearchIndexOptions",
+      "LibsqlSearchIndexProjectorOptions",
+      "ProjectSearchChunksOptions",
+      "ReadProjectSearchChunksOptions",
+      "RebuildLibsqlSearchIndexFromQuadsResult"
+    ]
+  },
+  "./rdfjs-store": {
+    "values": ["LibsqlRdfjsStore"],
+    "types": []
+  },
+  "./schema": {
+    "values": ["LibsqlSchemaBuilder"],
+    "types": []
+  }
+}

@@ -48,8 +48,10 @@ const project = mkdtempSync(join(tmpdir(), "check-package-"));
 function installTarget(argument: string | undefined): string {
   let target = argument;
   if (target === undefined) {
-    const pack = ["pack", "--silent", "--pack-destination", project];
-    target = join(project, runTool(repository, "npm", pack));
+    // Pack the way publish.yml does: `bun pm pack` replaces a `workspace:*`
+    // dependency with the version it points to, and `npm pack` would not.
+    const pack = "pm pack --quiet --ignore-scripts --destination".split(" ");
+    target = runTool(repository, "bun", [...pack, project]);
   } else if (!target.startsWith(`${name}@`)) {
     target = resolve(target);
   }

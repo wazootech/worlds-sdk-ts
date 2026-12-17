@@ -24,19 +24,33 @@ jobs:
           { n++ }
           END { print n + 0 }
           AWK
-          # Allowlist: may only shrink. Each entry needs a reason.
-          #  - packages/sdk/src/testing/parity-fixtures.ts: hand-authored N-Quads corpus data (fixture data; path just is not under a fixtures/ dir).
-          allow='^packages/sdk/src/testing/parity-fixtures\.ts$'
+          # Files over the limit, each with its line count as a ceiling. This list
+          # only shrinks. parity-fixtures.ts is hand-written N-Quads fixture data
+          # outside a fixtures/ folder. The libsql files predate the limit (split
+          # pending, wazootech/workspace#50) and moved in with the package (#391).
+          cat > "$RUNNER_TEMP/allow" <<'ALLOW'
+          packages/sdk/src/testing/parity-fixtures.ts 263
+          packages/libsql/benchmarks/shared/perf-db-cache.ts 175
+          packages/libsql/benchmarks/shared/sparql-perf-shared.ts 190
+          packages/libsql/src/libsql/commit-patch-to-libsql.test.ts 304
+          packages/libsql/src/libsql/quad-store/libsql-quad-query-builder.ts 137
+          packages/libsql/src/libsql/rdfjs-store/libsql-rdfjs-store.test.ts 394
+          packages/libsql/src/libsql/search-index/libsql-search-index.test.ts 351
+          packages/libsql/src/libsql/search-index/libsql-search-query-builder.ts 135
+          ALLOW
           fail=0
           while read -r f; do
             n=$(awk -f "$RUNNER_TEMP/count.awk" "$f")
-            case "$f" in *.test.*|*.spec.*|*/tests/*|tests/*) max=300;; *) max=120;; esac
-            if [ "$n" -gt "$max" ]; then
-              if echo "$f" | grep -qE "$allow"; then echo "allowlisted: $f ($n)"; continue; fi
-              echo "::error file=$f::$n lines of code (limit $max)"
-              echo "- \`$f\`: $n (limit $max)" >> "$GITHUB_STEP_SUMMARY"
-              fail=1
+            case "$f" in *.test.*|*.spec.*|*_test.*|*/tests/*|tests/*|*/test/*|test/*) max=300 ;; *) max=120 ;; esac
+            if [ "$n" -le "$max" ]; then continue; fi
+            cap=$(awk -v f="$f" '$1 == f { print $2 }' "$RUNNER_TEMP/allow")
+            if [ -n "$cap" ] && [ "$n" -le "$cap" ]; then
+              echo "allowlisted: $f ($n lines, ceiling $cap)"
+              continue
             fi
+            echo "::error file=$f::$n lines of code (limit $max${cap:+, ceiling $cap})"
+            echo "- \`$f\`: $n (limit $max)" >> "$GITHUB_STEP_SUMMARY"
+            fail=1
           done < <(git ls-files '*.ts' '*.tsx' '*.js' '*.mjs'             | grep -vE '(^|/)(node_modules|dist|generated|fixtures|\.next)/|\.d\.ts$|\.gen\.|openapi|snapshot|schema')
           exit "$fail"
       - name: TODO/FIXME without an issue link (warn-only)

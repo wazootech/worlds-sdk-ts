@@ -4,12 +4,13 @@ Give an agent a knowledge graph it can search and query with SPARQL. This
 repository holds the Worlds core packages, which release together at one
 version.
 
-| Package                 | Folder                         | npm                                                                            |
-| ----------------------- | ------------------------------ | ------------------------------------------------------------------------------ |
-| `@wazootech/worlds-sdk` | [`packages/sdk`](packages/sdk) | [`@wazootech/worlds-sdk`](https://www.npmjs.com/package/@wazootech/worlds-sdk) |
+| Package                    | Folder                               | npm                                                                                  |
+| -------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------ |
+| `@wazootech/worlds-sdk`    | [`packages/sdk`](packages/sdk)       | [`@wazootech/worlds-sdk`](https://www.npmjs.com/package/@wazootech/worlds-sdk)       |
+| `@wazootech/worlds-libsql` | [`packages/libsql`](packages/libsql) | [`@wazootech/worlds-libsql`](https://www.npmjs.com/package/@wazootech/worlds-libsql) |
 
-Start with the [SDK's README](packages/sdk/README.md). The storage packages
-move in next (#391).
+Start with the [SDK's README](packages/sdk/README.md). The other storage
+packages move in next (#391).
 
 ## Develop
 

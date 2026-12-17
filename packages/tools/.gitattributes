@@ -1,0 +1,8 @@
+# Enforce LF line endings for all text files, on every platform.
+# The formatter (bun fmt) emits and expects LF; working
+# trees must never silently flip committed files to CRLF on Windows checkouts.
+* text=auto eol=lf
+
+# Windows batch scripts keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf

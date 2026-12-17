@@ -1,0 +1,18 @@
+{
+  "Search: FTS5 Keyword-Only Search (Vectorless Mode)": 394,
+  "Search: Hybrid RRF Fusion Search (Vector + FTS5)": 316,
+  "Search: Graceful Degradation (Fallback to FTS5 on Error)": 418,
+  "Idempotency: Novel Insert (New Quads Ingested)": 168,
+  "Idempotency: Redundant Insert (Duplicate Quads Suppressed)": 429,
+  "Maintenance: Full Index Rebuild (1,000 Quads)": 10,
+  "SPARQL Hexastore Perf: 100000 quads | selective | sqliteStore": 18081,
+  "SPARQL Hexastore Perf: 250000 quads | selective | sqliteStore": 22002,
+  "SPARQL Hexastore Perf: 1000 quads | selective | sqliteStore": 18314,
+  "SPARQL Hexastore Perf: 5000 quads | selective | sqliteStore": 22561,
+  "SPARQL Hexastore Perf: 10000 quads | selective | sqliteStore": 22311,
+  "SPARQL Hexastore Perf: 25000 quads | selective | sqliteStore": 22605,
+  "SPARQL Hexastore Perf: 50000 quads | selective | sqliteStore": 22221,
+  "Sync: Consolidated Batch Commit (10 Quads)": 2393,
+  "Sync: Consolidated Batch Commit (100 Quads)": 259,
+  "Sync: Consolidated Batch Commit (1,000 Quads)": 25
+}

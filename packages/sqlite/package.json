@@ -1,0 +1,95 @@
+{
+  "name": "@wazootech/worlds-sqlite",
+  "version": "0.8.7",
+  "description": "Store a Worlds knowledge graph in one SQLite file, with keyword search, optional vector search and SPARQL. Works with node:sqlite and bun:sqlite.",
+  "keywords": [
+    "wazoo",
+    "worlds",
+    "knowledge-graph",
+    "agent-memory",
+    "rdf",
+    "sparql",
+    "sqlite"
+  ],
+  "homepage": "https://github.com/wazootech/worlds-sqlite#readme",
+  "bugs": "https://github.com/wazootech/worlds-sqlite/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wazootech/worlds-sqlite.git"
+  },
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./sql-core": {
+      "types": "./dist/sql-core.d.ts",
+      "default": "./dist/sql-core.js"
+    },
+    "./quad-store": {
+      "types": "./dist/quad-store.d.ts",
+      "default": "./dist/quad-store.js"
+    },
+    "./search-index": {
+      "types": "./dist/search-index.d.ts",
+      "default": "./dist/search-index.js"
+    },
+    "./rdfjs-store": {
+      "types": "./dist/rdfjs-store.d.ts",
+      "default": "./dist/rdfjs-store.js"
+    },
+    "./schema": {
+      "types": "./dist/schema.d.ts",
+      "default": "./dist/schema.js"
+    }
+  },
+  "scripts": {
+    "fmt": "bun fmt --no-script",
+    "fmt:check": "bun fmt --no-script --check",
+    "lint": "oxlint --deny-warnings",
+    "check": "bun check --no-script",
+    "test": "bun test --timeout 120000",
+    "examples:check": "bun test --timeout 120000 ./tools/run-examples.ts",
+    "sql-core:purity": "bun tools/sql-core-purity.ts",
+    "bench": "bun benchmarks/hybrid-search.bench.ts && bun benchmarks/idempotency-guard.bench.ts && bun benchmarks/index-maintenance.bench.ts && bun benchmarks/sparql-perf-sqlite.bench.ts && bun benchmarks/sparql-perf-large-sqlite.bench.ts && bun benchmarks/synchronization.bench.ts",
+    "bench:record": "bun benchmarks/bench-record.ts",
+    "bench:check": "bun benchmarks/bench-check.ts",
+    "build": "tsdown",
+    "check:package": "bun scripts/check-package.ts",
+    "mutation": "stryker run",
+    "ci": "bun run fmt:check && bun run lint && bun run check && bun run test && bun run examples:check && bun run sql-core:purity"
+  },
+  "dependencies": {
+    "@langchain/core": "^1.0.0",
+    "@langchain/textsplitters": "^1.0.1",
+    "@rdfjs/types": "^2.0.1",
+    "@wazootech/sparql-engine": "^0.5.15",
+    "@wazootech/worlds-sdk": "^0.11.9",
+    "sqlite-vec": "^0.1.9"
+  },
+  "devDependencies": {
+    "@std/assert": "npm:@jsr/std__assert@^1.0.19",
+    "@std/path": "npm:@jsr/std__path@^1.1.6",
+    "@stryker-mutator/core": "10.1.1",
+    "@types/n3": "1.26.1",
+    "@types/node": "^26.2.0",
+    "mitata": "1.0.34",
+    "n3": "^2.2.11",
+    "oxlint": "1.95.0",
+    "tsdown": "0.23.7",
+    "typescript": "^5.9.2"
+  }
+}

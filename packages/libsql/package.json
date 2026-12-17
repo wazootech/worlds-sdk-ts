@@ -74,7 +74,7 @@
     "@langchain/textsplitters": "^1.0.1",
     "@libsql/client": "^0.17.4",
     "@rdfjs/types": "^2.0.1",
-    "@wazootech/sparql-engine": "^0.5.15",
+    "@wazootech/sparql-engine": "^0.5.19",
     "@wazootech/worlds-sdk": "workspace:*",
     "@wazootech/worlds-sqlite": "^0.8.7"
   },

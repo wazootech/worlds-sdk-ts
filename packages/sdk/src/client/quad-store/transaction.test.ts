@@ -3,7 +3,8 @@ import type * as rdfjs from "@rdfjs/types";
 import { MemoryStore } from "@wazootech/sparql-engine";
 import { DataFactory } from "@wazootech/sparql-engine/data-model";
 import type { Patch } from "./patch.ts";
-import { createRdfjsStoreCommitHandler, Transaction } from "./transaction.ts";
+import { createRdfjsStoreCommitHandler } from "./rdfjs-store-commit-handler.ts";
+import { type ImportEvents, Transaction } from "./transaction.ts";
 
 const { blankNode, literal, namedNode, quad } = DataFactory;
 const alice = namedNode("urn:alice");
@@ -94,10 +95,7 @@ test("Transaction keeps the order of bulk and stream operations", async () => {
     },
   });
   /** commitAfter runs a bulk edit, then a stream edit, and commits both. */
-  const commitAfter = async (
-    bulk: Edit,
-    stream: () => ReturnType<Transaction["import"]>,
-  ) => {
+  const commitAfter = async (bulk: Edit, stream: () => ImportEvents) => {
     bulk(transaction);
     await new Promise((resolve) => stream().once("end", resolve));
     await transaction.commit();
@@ -119,6 +117,17 @@ test("Transaction keeps the order of bulk and stream operations", async () => {
     const removed = await commitAfter(addAll, removal);
     expect(removed).toStrictEqual({ insertions: [], deletions: [fact] });
   }
+});
+
+test("Transaction exposes stream errors on the original completion handle", () => {
+  const source = new MemoryStore().match();
+  const completion = new Transaction({}).import(source);
+  const failure = new Error("stream failed");
+  const errors: unknown[] = [];
+  completion.once("error", (error: unknown) => errors.push(error));
+  source.emit("error", failure);
+  expect(errors).toStrictEqual([failure]);
+  expect(completion).toBe(source);
 });
 
 test("Transaction commits nothing after a rollback", async () => {

@@ -40,7 +40,6 @@ export default defineConfig({
       "ai",
       "fast-check",
       "n3",
-      "node:events",
       "node:fs",
       "node:path",
       "node:url",

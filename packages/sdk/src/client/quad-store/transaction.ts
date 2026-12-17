@@ -1,9 +1,12 @@
 import type * as rdfjs from "@rdfjs/types";
 import { DataFactory } from "@wazootech/sparql-engine/data-model";
-import { EventEmitter } from "node:events";
-import type { TransactionContext } from "@/client/quad-store/mod.ts";
+import type { TransactionContext } from "./transaction-context.ts";
 import type { CommitResult } from "./commit-result.ts";
 import { buildNetPatch, type QuadChange } from "./net-patch.ts";
+import type { Patch } from "./patch.ts";
+
+/** ImportEvents is the RDF/JS import completion handle shared by stream mutations. */
+export type ImportEvents = ReturnType<rdfjs.Store["import"]>;
 
 const { namedNode } = DataFactory;
 
@@ -21,13 +24,13 @@ export type MatchFunction = (
 export interface TransactionOptions {
   /** commit persists the net patch: the last operation on each quad. */
   commit?: (
-    patch: import("./patch.ts").Patch,
+    patch: Patch,
     context?: TransactionContext,
   ) => Promise<void | CommitResult>;
 
   /** fallbackCommit runs when commit is omitted. */
   fallbackCommit?: (
-    patch: import("./patch.ts").Patch,
+    patch: Patch,
     context?: TransactionContext,
   ) => Promise<void | CommitResult>;
 }
@@ -79,12 +82,12 @@ export class Transaction {
   }
 
   /** import consumes an RDF/JS stream, buffering all quads for later commit. */
-  public import(stream: rdfjs.Stream<rdfjs.Quad>): EventEmitter {
+  public import(stream: rdfjs.Stream<rdfjs.Quad>): ImportEvents {
     return bridgeStream(stream, (quad) => this.add(quad));
   }
 
   /** remove consumes a stream and buffers all quads from it for deletion on commit. */
-  public remove(stream: rdfjs.Stream<rdfjs.Quad>): EventEmitter {
+  public remove(stream: rdfjs.Stream<rdfjs.Quad>): ImportEvents {
     return bridgeStream(stream, (quad) => this.delete(quad));
   }
 
@@ -95,7 +98,7 @@ export class Transaction {
     predicate?: rdfjs.Term | null,
     object?: rdfjs.Term | null,
     graph?: rdfjs.Term | null,
-  ): EventEmitter {
+  ): ImportEvents {
     const stream = match(subject, predicate, object, graph);
     return bridgeStream(stream, (quad) => this.delete(quad));
   }
@@ -104,7 +107,7 @@ export class Transaction {
   public deleteGraph(
     match: MatchFunction,
     graph: rdfjs.Term | string,
-  ): EventEmitter {
+  ): ImportEvents {
     const graphTerm = typeof graph === "string" ? namedNode(graph) : graph;
     return this.removeMatches(match, null, null, null, graphTerm);
   }
@@ -153,22 +156,8 @@ export class Transaction {
 function bridgeStream(
   stream: rdfjs.Stream<rdfjs.Quad>,
   receive: (quad: rdfjs.Quad) => unknown,
-): EventEmitter {
-  const emitter = new EventEmitter();
-
-  stream.on("data", (quad: rdfjs.Quad) => {
-    receive(quad);
-  });
-
-  stream.on("end", () => {
-    emitter.emit("end");
-  });
-
-  stream.on("error", (error: Error) => {
-    emitter.emit("error", error);
-  });
-
-  return emitter;
+): ImportEvents {
+  // The input already emits end and error. Buffering each quad is synchronous.
+  stream.on("data", receive);
+  return stream;
 }
-
-export { createRdfjsStoreCommitHandler } from "./rdfjs-store-commit-handler.ts";

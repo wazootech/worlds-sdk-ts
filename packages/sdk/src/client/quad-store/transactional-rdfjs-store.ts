@@ -1,6 +1,9 @@
 import type * as rdfjs from "@rdfjs/types";
-import type { EventEmitter } from "node:events";
-import type { MatchFunction, Transaction } from "./transaction.ts";
+import type {
+  ImportEvents,
+  MatchFunction,
+  Transaction,
+} from "./transaction.ts";
 
 /**
  * TransactionalRdfjsStoreOptions defines the dependencies for the store wrapper.
@@ -77,11 +80,11 @@ export class TransactionalRdfjsStore implements rdfjs.Store {
     return this;
   }
 
-  public import(stream: rdfjs.Stream<rdfjs.Quad>): EventEmitter {
+  public import(stream: rdfjs.Stream<rdfjs.Quad>): ImportEvents {
     return this.options.transaction.import(stream);
   }
 
-  public remove(stream: rdfjs.Stream<rdfjs.Quad>): EventEmitter {
+  public remove(stream: rdfjs.Stream<rdfjs.Quad>): ImportEvents {
     return this.options.transaction.remove(stream);
   }
 
@@ -90,7 +93,7 @@ export class TransactionalRdfjsStore implements rdfjs.Store {
     predicate?: rdfjs.Term | null,
     object?: rdfjs.Term | null,
     graph?: rdfjs.Term | null,
-  ): EventEmitter {
+  ): ImportEvents {
     return this.options.transaction.removeMatches(
       this.options.readStore.match.bind(
         this.options.readStore,
@@ -102,7 +105,7 @@ export class TransactionalRdfjsStore implements rdfjs.Store {
     );
   }
 
-  public deleteGraph(graph: rdfjs.Term | string): EventEmitter {
+  public deleteGraph(graph: rdfjs.Term | string): ImportEvents {
     return this.options.transaction.deleteGraph(
       this.options.readStore.match.bind(
         this.options.readStore,

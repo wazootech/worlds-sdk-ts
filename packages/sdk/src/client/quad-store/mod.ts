@@ -11,7 +11,13 @@ export * from "./term.ts";
 export * from "./quad.ts";
 export * from "./rdf-formats.ts";
 export * from "./import-export-via-transaction.ts";
-export * from "./transaction.ts";
+export {
+  Transaction,
+  type ImportEvents,
+  type MatchFunction,
+  type TransactionOptions,
+} from "./transaction.ts";
+export { createRdfjsStoreCommitHandler } from "./rdfjs-store-commit-handler.ts";
 export * from "./commit-result.ts";
 export * from "./sparql-transaction.ts";
 export * from "./transactional-rdfjs-store.ts";

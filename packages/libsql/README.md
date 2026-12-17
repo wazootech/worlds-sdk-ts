@@ -71,8 +71,8 @@ const [search, sparql] = await Promise.all([
 
 ### Hybrid search
 
-Run [the hybrid search example](examples/hybrid-search/main.ts) from the
-repository root after installing dependencies.
+Run [the hybrid search example](examples/hybrid-search/main.ts) from this
+folder, after `bun install` and `bun run build` at the repository root.
 
 ```sh
 bun run example:hybrid-search
@@ -83,9 +83,8 @@ A search for `bike` finds `mountain bike` by keyword and `road bicycle` by
 vector similarity. A SPARQL query then finds the road bicycle's rider.
 No API key or model download is needed.
 
-Bun runs the example from source. To run it with Deno, build the package
-first with `bun run build`, then run
-`deno run --allow-all examples/hybrid-search/main.ts`.
+To run it with Deno instead, run
+`deno run --allow-all examples/hybrid-search/main.ts` from this folder.
 
 ### SPARQL only: the RDF/JS store + `WazooSparqlEngine` over LibSQL
 
@@ -154,29 +153,18 @@ dialect (native `vector32` columns, in-SQL RRF fusion over
 `vector_top_k('idx_chunks_vector', ...)`, and the column-per-position quads
 table) stays local to this repo.
 
-`bun install` sets up, `bun run ci` runs every check on the source, and
-`bun run build && bun run check:package` builds the npm package, installs it in an
-empty project, and uses it on Node.js, Bun and Deno, which must all be on your
-PATH. CI runs that on Linux and Windows.
+At the repository root, `bun install` sets up and `bun run ci` runs every check
+on the source. `bun run build && bun run check:package` builds the npm packages,
+installs each in an empty project, and uses it on Node.js, Bun and Deno, which
+must all be on your PATH. CI runs that on Linux and Windows.
 
 ## Releases
 
-Every push to `main` runs the [Publish workflow](.github/workflows/publish.yml),
-which publishes only when `package.json`'s `version` is not yet on npm:
-
-- **Release PR** (bumps `version`): merging it publishes the new version of
-  `@wazootech/worlds-libsql`.
-- **Routine PR** (no bump): the Publish job skips green with a notice. That is
-  expected, not a failure.
-
-To release, bump `version` in `package.json` (a patch, unless the change breaks
-callers) in the PR that should ship. A version with a suffix, such as
-`0.8.0-rc.0`, goes to the `next` tag instead of `latest`.
-
-npm accepts the publish because this repository's `publish.yml` is the package's
-trusted publisher, so there is no npm token to store or rotate. After publishing,
-a second job installs the new version from npm and checks it. If only that job
-fails, re-run it on its own.
+This package releases with the rest of the Worlds core at one shared version;
+see [Releases](../sdk/README.md#releases). Until the first such release it is
+private here, so the root [Publish workflow](../../.github/workflows/publish.yml)
+skips it, and npm keeps the versions published from the old
+`wazootech/worlds-libsql` repository (#391).
 
 ## License
 

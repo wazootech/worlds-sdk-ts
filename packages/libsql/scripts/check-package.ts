@@ -23,6 +23,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
+import { installTarget } from "./install-target.ts";
 import { runTool } from "./run-tool.ts";
 
 const repository = resolve(import.meta.dirname, "..");
@@ -34,24 +35,6 @@ const expectedExports = JSON.parse(
   readFileSync(join(repository, "scripts/package-exports.json"), "utf8"),
 ) as Record<string, { values: string[]; types: string[] }>;
 const project = mkdtempSync(join(tmpdir(), "check-package-"));
-
-/** installTarget installs the argument, or a fresh pack, into the project. */
-function installTarget(argument: string | undefined): void {
-  let target = argument;
-  if (target === undefined) {
-    // Pack the way publish.yml does: `bun pm pack` replaces a `workspace:*`
-    // dependency with the version it points to, and `npm pack` would not.
-    const pack = "pm pack --quiet --ignore-scripts --destination".split(" ");
-    target = runTool(repository, "bun", [...pack, project]);
-  } else if (!target.startsWith(`${name}@`)) {
-    target = resolve(target);
-  }
-  const empty = '{"private":true,"type":"module"}';
-  writeFileSync(join(project, "package.json"), empty);
-  const flags =
-    "--legacy-peer-deps=false --prefer-online --no-audit --no-fund".split(" ");
-  runTool(project, "npm", ["install", ...flags, target]);
-}
 
 /** assertImportable rejects imports that only resolve inside this repository. */
 function assertImportable(installed: string): void {
@@ -134,7 +117,7 @@ function probeFromRegistry(version: string, subpaths: string): string {
 }
 
 function check(argument: string | undefined): void {
-  installTarget(argument);
+  installTarget({ repository, project, name, argument });
   const installed = join(project, "node_modules", name);
   assertImportable(installed);
   assertDriverFree(installed);

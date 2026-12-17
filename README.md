@@ -58,6 +58,31 @@ import { PostgresSearchIndex } from "@wazootech/worlds-postgres/search-index";
 import { PostgresRdfjsStore } from "@wazootech/worlds-postgres/rdfjs-store";
 ```
 
+## Local examples
+
+Run these examples from the repository root after `bun install`. Both use
+PGlite in memory, so you need no PostgreSQL server or API key.
+
+- [Hello world](examples/hello-world/main.ts) writes two names to the quad
+  store and reads them in alphabetical order with SPARQL.
+- [Hybrid search](examples/hybrid-search/main.ts) searches for `bike` using
+  PostgreSQL full-text search and pgvector. The example gives `road bicycle`
+  the closest vector, but the keyword match puts `mountain bike` first.
+  A SPARQL query then identifies the rider of the road bicycle.
+
+```sh
+bun run example:hello-world
+bun run example:hybrid-search
+```
+
+To run the examples with Deno, build the package first.
+
+```sh
+bun run build
+deno run --allow-all examples/hello-world/main.ts
+deno run --allow-all examples/hybrid-search/main.ts
+```
+
 ## Hybrid search
 
 `PostgresSearchIndex.search` has two modes:

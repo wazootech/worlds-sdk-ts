@@ -10,8 +10,9 @@
     "skipLibCheck": true,
     "types": ["node"],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@wazootech/worlds-postgres": ["./src/mod.ts"]
     }
   },
-  "include": ["src", "scripts", "tsdown.config.ts"]
+  "include": ["src", "examples", "scripts", "tsdown.config.ts"]
 }

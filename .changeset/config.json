@@ -3,7 +3,12 @@
   "changelog": "@changesets/cli/changelog",
   "commit": false,
   "fixed": [
-    ["@wazootech/worlds-sdk", "@wazootech/worlds-libsql", "@wazootech/tools"]
+    [
+      "@wazootech/worlds-sdk",
+      "@wazootech/worlds-libsql",
+      "@wazootech/tools",
+      "@wazootech/worlds-indexeddb"
+    ]
   ],
   "linked": [],
   "access": "public",

@@ -10,6 +10,12 @@ export * from "./quad-row-reader.ts";
 export * from "./term.ts";
 export * from "./quad.ts";
 export * from "./rdf-formats.ts";
+export {
+  collectQuadsFromStream,
+  FORMATS,
+  getFormat,
+  type RdfFormat,
+} from "./rdf-media-transcoder.ts";
 export * from "./import-export-via-transaction.ts";
 export * from "./transaction.ts";
 export * from "./commit-result.ts";

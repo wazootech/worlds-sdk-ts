@@ -3,13 +3,15 @@ import { DataFactory, Store } from "n3";
 import type * as rdfjs from "@rdfjs/types";
 import { parseTurtleQuads, serializeTurtle } from "@wazootech/sparql-engine";
 import {
-  collectQuadsFromStream,
   exportQuadsResponse,
-  FORMATS,
-  getFormat,
   materializeImportQuads,
   parseQuads,
 } from "./rdf-formats.ts";
+import {
+  collectQuadsFromStream,
+  FORMATS,
+  getFormat,
+} from "./rdf-media-transcoder.ts";
 import { serializeQuadToCanonicalNQuads } from "./canonical-nquads.ts";
 
 const { namedNode, literal, quad, defaultGraph } = DataFactory;

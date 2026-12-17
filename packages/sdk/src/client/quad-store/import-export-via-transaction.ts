@@ -4,18 +4,13 @@ import type {
   ExportRequest,
   ExportResponse,
   ImportRequest,
-} from "@/client/quad-store/quad-store-interface.ts";
-import {
-  collectQuadsFromStream,
-  exportQuadsResponse,
-  materializeImportQuads,
-} from "@/client/quad-store/rdf-formats.ts";
-
+} from "./quad-store-interface.ts";
+import { RdfMediaTranscoder } from "./rdf-media-transcoder.ts";
 import type { Transaction } from "./transaction.ts";
 import type { CommitResult } from "./commit-result.ts";
 
 /**
- * ImportViaBufferedRdfjsStoreOptions configures durable import over a Transaction.
+ * ImportViaTransactionOptions configures durable import over a Transaction.
  */
 export interface ImportViaTransactionOptions {
   /** createTransaction yields a scoped mutation interceptor (Transaction). */
@@ -31,7 +26,7 @@ export async function importViaTransaction(
   options: ImportViaTransactionOptions,
 ): Promise<CommitResult> {
   const mode = request.mode ?? "merge";
-  const quads = await materializeImportQuads(request.source);
+  const quads = RdfMediaTranscoder.parse(request.source);
 
   const tx = options.createTransaction();
   try {
@@ -61,6 +56,5 @@ export async function exportFromRdfjsStore(
   request: ExportRequest,
 ): Promise<ExportResponse> {
   const stream = rdfjsStore.match(null, null, null, null);
-  const quads = await collectQuadsFromStream(stream);
-  return await exportQuadsResponse(quads, request);
+  return RdfMediaTranscoder.serializeStream(stream, request);
 }

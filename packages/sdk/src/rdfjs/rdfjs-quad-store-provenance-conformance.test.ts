@@ -2,11 +2,11 @@ import { expect, test } from "bun:test";
 import { DataFactory } from "n3";
 import { MemoryStore } from "@wazootech/sparql-engine";
 import {
-  collectQuadsFromStream,
   createRdfjsStoreCommitHandler,
   hashQuad,
   InMemoryProvenanceStore,
 } from "@/client/quad-store/mod.ts";
+import { collectQuadsFromStream } from "@/client/quad-store/rdf-media-transcoder.ts";
 import { runProvenanceConformanceSuite } from "@/testing/mod.ts";
 import type {
   ProvenanceConformanceSubject,

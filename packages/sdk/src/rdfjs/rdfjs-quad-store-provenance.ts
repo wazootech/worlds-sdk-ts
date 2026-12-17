@@ -4,7 +4,8 @@ import type {
   ProvenanceStore,
   TransactionContext,
 } from "@/client/quad-store/mod.ts";
-import { collectQuadsFromStream, hashQuad } from "@/client/quad-store/mod.ts";
+import { collectQuadsFromStream } from "@/client/quad-store/rdf-media-transcoder.ts";
+import { hashQuad } from "@/client/quad-store/mod.ts";
 import type { RdfjsStoreLike } from "@/client/quad-store/rdfjs-store-like.ts";
 
 /**

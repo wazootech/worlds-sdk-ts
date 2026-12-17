@@ -64,10 +64,13 @@ jobs:
             exit 1
           fi
       # Pack once, so the file that is checked is the file that is published.
+      # `bun pm pack` replaces a `workspace:` dependency with the version it
+      # points to; `npm pack` would publish `workspace:*` as is, which no
+      # consumer can install.
       - name: Pack and check each package on Node.js, Bun and Deno
         run: |
           for dir in $PACKAGES; do
-            tarball=$(cd "$dir" && npm pack --silent --ignore-scripts)
+            tarball=$(cd "$dir" && bun pm pack --quiet --ignore-scripts)
             test -f "$dir/$tarball"
             (cd "$dir" && bun run check:package "$tarball")
             echo "$dir/$tarball" > "$dir/.tarball"

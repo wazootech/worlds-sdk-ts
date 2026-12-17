@@ -32,6 +32,23 @@ jobs:
             exit 1
           fi
 
+  # The same checks with each first-party package from outside this workspace
+  # (sparql-engine, reasoner, worlds-client, worlds-sqlite) at the lowest
+  # version our ranges allow, so a range can't claim a version nobody tested.
+  # The ci job above tests the newest ones, from the lockfile.
+  floors:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.x"
+      - name: Pin each outside dependency to its floor
+        run: bun scripts/dependency-floors.ts --write
+      # Not frozen: the pins change what the lockfile resolves.
+      - run: bun install --ignore-scripts
+      - run: bun run build && bun run check && bun run test
+
   # The npm package itself: build it, pack it, install the tarball in an empty
   # project, and use it on Node.js, Bun and Deno (packages/sdk/scripts/check-package.ts).
   # This is the only job that tests what consumers install.

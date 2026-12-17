@@ -1,0 +1,10 @@
+node_modules
+*.db
+.env
+*.log
+dist/
+# npm pack output.
+*.tgz
+# Mutation tests.
+.stryker-tmp/
+reports/

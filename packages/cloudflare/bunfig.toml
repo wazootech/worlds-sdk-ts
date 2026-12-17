@@ -1,0 +1,11 @@
+[install]
+# One-day supply-chain delay. Our own packages are excluded, so a release that was
+# just published resolves.
+minimumReleaseAge = 86400
+minimumReleaseAgeExcludes = [
+  "@wazootech/reasoner",
+  "@wazootech/sparql-engine",
+  "@wazootech/worlds-client",
+  "@wazootech/worlds-sdk",
+  "@wazootech/worlds-sqlite",
+]

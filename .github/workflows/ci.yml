@@ -23,6 +23,14 @@ jobs:
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Run CI checks
         run: bun run ci
+      # Carried over from worlds-cloudflare's own CI: its source must not use the
+      # legacy platform identity names.
+      - name: Reject legacy platform identity names in packages/cloudflare
+        run: |
+          if grep -R -n -E '\buid\b|world_uid|worldUid|_uid\b' packages/cloudflare/src/; then
+            echo "Legacy platform identity found."
+            exit 1
+          fi
 
   # The npm package itself: build it, pack it, install the tarball in an empty
   # project, and use it on Node.js, Bun and Deno (packages/sdk/scripts/check-package.ts).

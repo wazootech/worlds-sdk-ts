@@ -477,22 +477,11 @@ account. CI runs both on Linux, and the package check on Windows too.
 
 ## Releases
 
-Every push to `main` runs the [Publish workflow](.github/workflows/publish.yml),
-which publishes only when `package.json`'s `version` is not yet on npm:
-
-- **Release PR** (bumps `version`): merging it publishes the new version of
-  `@wazootech/worlds-cloudflare`.
-- **Routine PR** (no bump): the Publish job skips green with a notice. That is
-  expected, not a failure.
-
-To release, bump `version` in `package.json` (a patch, unless the change breaks
-callers) in the PR that should ship. A version with a suffix, such as
-`0.16.0-rc.0`, goes to the `next` tag instead of `latest`.
-
-npm accepts the publish because this repository's `publish.yml` is the package's
-trusted publisher, so there is no npm token to store or rotate. After publishing,
-a second job installs the new version from npm and checks it. If only that job
-fails, re-run it on its own.
+This package releases with the rest of the Worlds core at one shared version;
+see [Releases](../sdk/README.md#releases). Until the first such release it is
+private here, so the root [Publish workflow](../../.github/workflows/publish.yml)
+skips it, and npm keeps the versions published from the old
+`wazootech/worlds-cloudflare` repository (#391).
 
 ## License
 

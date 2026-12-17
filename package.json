@@ -18,7 +18,7 @@
     "check:package": "bun run --filter './packages/*' check:package",
     "changeset": "changeset",
     "version-packages": "changeset version && bun install && bun fmt --no-script",
-    "ci": "bun run fmt:check && bun run lint && bun run check && bun run test"
+    "ci": "bun run fmt:check && bun run lint && bun run build && bun run check && bun run test"
   },
   "devDependencies": {
     "@changesets/cli": "3.2.0",

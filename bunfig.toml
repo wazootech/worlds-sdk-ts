@@ -8,6 +8,7 @@ minimumReleaseAge = 86400
 minimumReleaseAgeExcludes = [
   "@wazootech/sparql-engine",
   "@wazootech/worlds-client",
+  "@wazootech/worlds-sqlite",
 ]
 
 [install.scopes]

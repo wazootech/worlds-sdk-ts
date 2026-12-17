@@ -16,6 +16,13 @@ release together at one version (a Changesets `fixed` group, see
 - `packages/sdk`: `@wazootech/worlds-sdk`. Paths such as `src/`, `scripts/`,
   `examples/`, `tsconfig.json` and `package.json` in the sections below are
   relative to this folder.
+- `packages/libsql`: `@wazootech/worlds-libsql`, moved in from
+  `wazootech/worlds-libsql` with its history. It has its own
+  [`AGENTS.md`](packages/libsql/AGENTS.md).
+
+A package that moved in is `"private": true` until the first release from
+this repository, which gives every package the same version. Until then it
+publishes nothing, and `publish.yml` skips it.
 
 The root `package.json` is private. Its scripts run formatting and linting for
 the whole repository, and `check`, `test`, `build` and `check:package` in
@@ -317,7 +324,7 @@ green-passing integration pipeline runs:
 
 - **GitHub Actions CI:** Pull requests and pushes to `main` run
   [`.github/workflows/ci.yml`](.github/workflows/ci.yml): `bun run ci` from the
-  root (fmt, lint, check, test), and `bun run check:package` on Linux and Windows. That check packs
+  root (fmt, lint, build, check, test), and `bun run check:package` on Linux and Windows. That check packs
   `dist/`, installs the file in an empty project, and uses it on Node.js, Bun and
   Deno. Run `bun run build` first.
 - **npm publish:** Merging a new `version` to `main` publishes every package in

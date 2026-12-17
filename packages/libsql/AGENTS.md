@@ -2,26 +2,23 @@
 
 ## Setup
 
-Bun runs everything: install, tests, format, lint and type check. After
-cloning, run:
-
-```sh
-bun install
-```
-
-CI runs `bun install --frozen-lockfile --ignore-scripts` instead. Then validate
-with `bun run ci` (format check, Oxlint, type check, tests).
+This package lives in the Worlds core workspace (`wazootech/worlds-sdk-ts`).
+Run `bun install` and `bun run ci` from the repository root: format, lint,
+build, type check and tests for every package. In this folder, `bun run test`
+and `bun run check` cover just this package; run `bun run build` at the root
+first, because this package imports the SDK's built files.
 
 ## Conventions
 
-- This repo is the standalone `@wazootech/worlds-libsql` package. Keep imports local to
-  this repo and use `@/libsql/...` for in-repo absolute imports.
+- This folder is the `@wazootech/worlds-libsql` package. Keep imports local to
+  this folder and use `@/libsql/...` for in-repo absolute imports.
 - Public exports live in `exports` in `package.json`, with a matching `entry` in
   `tsdown.config.ts`; keep `src/mod.ts` as the root barrel.
   `scripts/package-exports.json` lists every exported name: update it when you add
   or remove one on purpose.
 - Follow the existing JSDoc and naming style in the source files.
-- Run `bun run fmt` before committing, then `bun run ci` before merging.
+- Run `bun run fmt` before committing, then `bun run ci` before merging, both
+  from the repository root.
   `bun fmt` and `bun check` run a same-named `package.json` script if one
   exists, so the scripts call `bun fmt --no-script` and `bun check --no-script`.
 - After writing tests, run `bun run mutation --mutate src/libsql/libsql-quad-row.ts`

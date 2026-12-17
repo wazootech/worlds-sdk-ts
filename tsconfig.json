@@ -9,7 +9,10 @@
     "noEmit": true,
     "skipLibCheck": true,
     "types": ["node"],
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"],
+      "@wazootech/worlds-cloudflare": ["./src/mod.ts"]
+    }
   },
-  "include": ["src", "scripts", "test", "tsdown.config.ts"]
+  "include": ["src", "examples", "scripts", "test", "tsdown.config.ts"]
 }

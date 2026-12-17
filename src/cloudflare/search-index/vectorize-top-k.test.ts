@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  createExactFilterWorld,
-  fact,
-  LimitedVectorize,
-} from "./exact-filter-test-helpers.ts";
+import { createExactFilterWorld, fact } from "./exact-filter-test-helpers.ts";
+import { LimitedVectorize } from "./limited-vectorize.ts";
 
 const facts = Array.from({ length: 60 }, (_, index) =>
   fact(index / 10, `urn:s${index}`),

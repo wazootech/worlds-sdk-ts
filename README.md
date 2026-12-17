@@ -447,6 +447,26 @@ merge unrelated blank nodes in stored data.
 | `./rdfjs-store`  | `D1RdfjsStore` (RDF/JS Store over D1), `D1QuadStream`                     |
 | `./schema`       | `D1SchemaBuilder` (idempotent D1 DDL: quads, chunks, FTS5 + triggers)     |
 
+## Local examples
+
+After `bun install`, run either example from the repository root. Both use
+Miniflare for a temporary D1 database and need no Cloudflare account.
+
+- [Hello world](examples/hello-world/main.ts) writes two names to D1 and
+  reads them in alphabetical order with SPARQL. Run `bun run example:hello-world`.
+- [Hybrid search](examples/hybrid-search/main.ts) imports three triples and
+  searches for `bike`. D1 finds `mountain bike` by keyword. An in-memory
+  Vectorize stand-in uses toy embeddings to find `road bicycle` too. SPARQL
+  then identifies the rider. Run `bun run example:hybrid-search`.
+
+To run the examples with Deno, build the package first.
+
+```sh
+bun run build
+deno run --allow-all examples/hello-world/main.ts
+deno run --allow-all examples/hybrid-search/main.ts
+```
+
 ## Development
 
 `bun install` sets up, `bun run ci` runs every check on the source, and

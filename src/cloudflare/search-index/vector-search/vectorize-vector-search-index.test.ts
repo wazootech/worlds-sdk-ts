@@ -3,7 +3,7 @@ import test from "node:test";
 import { rejected, thrown } from "../../../../test/thrown.ts";
 import { VectorizeVectorSearchIndex } from "./vectorize-vector-search-index.ts";
 import type { VectorizeIndexLike } from "./vector-search-index.ts";
-import { LimitedVectorize } from "../exact-filter-test-helpers.ts";
+import { LimitedVectorize } from "../limited-vectorize.ts";
 import { createCloudflareWorldsSdk } from "../../create-cloudflare-sdk.ts";
 
 /**

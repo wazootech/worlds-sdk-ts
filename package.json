@@ -61,6 +61,8 @@
     "check:package": "bun scripts/check-package.ts",
     "mutation": "stryker run",
     "ci": "bun run fmt:check && bun run lint && bun run check && bun run test",
+    "example:hello-world": "bun examples/hello-world/main.ts",
+    "example:hybrid-search": "bun examples/hybrid-search/main.ts",
     "fmt": "bun fmt --no-script",
     "fmt:check": "bun fmt --no-script --check",
     "lint": "oxlint --deny-warnings",

@@ -4,9 +4,9 @@ import type { SearchRequest } from "@wazootech/worlds-sdk/search-index";
 import {
   createExactFilterWorld,
   fact,
-  LimitedVectorize,
   scoreAt,
 } from "./exact-filter-test-helpers.ts";
+import { LimitedVectorize } from "./limited-vectorize.ts";
 import type { VectorizeIndexLike } from "./vector-search/mod.ts";
 
 const times = <T>(count: number, make: (index: number) => T) =>

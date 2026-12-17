@@ -449,7 +449,8 @@ merge unrelated blank nodes in stored data.
 
 ## Local examples
 
-After `bun install`, run either example from the repository root. Both use
+After `bun install` and `bun run build` at the repository root, run either
+example from this folder. Both use
 Miniflare for a temporary D1 database and need no Cloudflare account.
 
 - [Hello world](examples/hello-world/main.ts) writes two names to D1 and
@@ -459,19 +460,18 @@ Miniflare for a temporary D1 database and need no Cloudflare account.
   Vectorize stand-in uses toy embeddings to find `road bicycle` too. SPARQL
   then identifies the rider. Run `bun run example:hybrid-search`.
 
-To run the examples with Deno, build the package first.
+To run the examples with Deno, from this folder:
 
 ```sh
-bun run build
 deno run --allow-all examples/hello-world/main.ts
 deno run --allow-all examples/hybrid-search/main.ts
 ```
 
 ## Development
 
-`bun install` sets up, `bun run ci` runs every check on the source, and
-`bun run build && bun run check:package` builds the npm package, installs it in an
-empty project, and uses it on Node.js, Bun and Deno, which must all be on your
+At the repository root, `bun install` sets up and `bun run ci` runs every check
+on the source. `bun run build && bun run check:package` builds the npm packages,
+installs each in an empty project, and uses it on Node.js, Bun and Deno, which must all be on your
 PATH, and in a Worker. Everything runs on your machine, without a Cloudflare
 account. CI runs both on Linux, and the package check on Windows too.
 

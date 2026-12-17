@@ -1,4 +1,0 @@
-# Enforce LF line endings for all text files, on every platform.
-# The Bun toolchain (bun fmt / oxlint / bun check) emits and expects LF; working
-# trees must never silently flip committed files to CRLF on Windows checkouts.
-* text=auto eol=lf

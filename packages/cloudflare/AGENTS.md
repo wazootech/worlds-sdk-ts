@@ -6,9 +6,10 @@ Family-wide rules live in the
 [wazootech workspace constitution](https://github.com/wazootech/workspace/blob/main/AGENTS.md#code-health-standards);
 this repo's specifics:
 
-- Before pushing, run `bun run ci` (format check, lint, type check, tests). The
+- Before pushing, run `bun run ci` at the Worlds core repository root (format
+  check, lint, build, type check, tests). The
   toolchain is Bun: `bun fmt --no-script`, Oxlint
-  (`oxlint --deny-warnings`, `.oxlintrc.json`), `bun check --no-script`
+  (`oxlint --deny-warnings`, the root `.oxlintrc.json`), `bun check --no-script`
   (`tsc`), `bun test`. Code and tests are Node-compatible (`node:test`,
   `node:assert/strict`, `node:*` APIs); the suite also passed on Deno before the
   cutover (#104), but nothing in CI runs it there now.
@@ -19,15 +20,15 @@ this repo's specifics:
   change that no test noticed ("Survived"). Read that list: each one is a gap in the
   tests, or a change that makes no difference. Don't write a test just to raise the
   score, and don't run it in CI.
-- Install with `bun install --frozen-lockfile --ignore-scripts`.
+- Install with `bun install --frozen-lockfile --ignore-scripts` at the root.
 - Type checking is strict; do not weaken it.
 - The single `typescript/no-explicit-any` override for
-  `src/cloudflare/rdfjs-store/d1-quad-stream.ts` in `.oxlintrc.json` covers a
+  `src/cloudflare/rdfjs-store/d1-quad-stream.ts` in the root `.oxlintrc.json` covers a
   commented EventEmitter listener type; keep its explanatory comment and add no
   new `any` without one.
 - Tests run on miniflare (D1 and Vectorize emulation); never point them or
   `scripts/verify-vectorize.ts` at a real Cloudflare account from CI.
-- Actions in `.github/workflows/` are pinned to full commit SHAs. Bun is the
+- Actions in the root `.github/workflows/` are pinned to full commit SHAs. Bun is the
   one toolchain that floats (`bun-version: "1.x"`, owner decision in
   wazootech/workspace#50); installs are frozen (`bun install --frozen-lockfile`).
 - `secret-scan.yml` runs gitleaks on every PR and push to `main`; report

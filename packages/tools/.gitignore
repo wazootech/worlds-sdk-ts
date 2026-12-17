@@ -1,0 +1,17 @@
+.DS_Store
+Thumbs.db
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.env
+.env.local
+dist/
+coverage/
+.deno/
+# npm pack output.
+*.tgz
+node_modules/
+# Mutation tests.
+.stryker-tmp/
+reports/

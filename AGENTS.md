@@ -19,6 +19,8 @@ release together at one version (a Changesets `fixed` group, see
 - `packages/libsql`: `@wazootech/worlds-libsql`, moved in from
   `wazootech/worlds-libsql` with its history. It has its own
   [`AGENTS.md`](packages/libsql/AGENTS.md).
+- `packages/tools`: `@wazootech/tools`, moved in from `wazootech/wazoo-tools`
+  with its history. It has its own [`AGENTS.md`](packages/tools/AGENTS.md).
 
 A package that moved in is `"private": true` until the first release from
 this repository, which gives every package the same version. Until then it

@@ -1,0 +1,77 @@
+{
+  "name": "@wazootech/tools",
+  "version": "0.2.5",
+  "private": true,
+  "description": "Give a Vercel AI SDK agent tools to search, query, import and export a Worlds knowledge graph, and to keep one ID per person or thing.",
+  "keywords": [
+    "wazoo",
+    "worlds",
+    "knowledge-graph",
+    "agent-memory",
+    "ai-sdk",
+    "ai-tools",
+    "rdf",
+    "sparql"
+  ],
+  "homepage": "https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/tools#readme",
+  "bugs": "https://github.com/wazootech/worlds-sdk-ts/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wazootech/worlds-sdk-ts.git",
+    "directory": "packages/tools"
+  },
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./sparql": {
+      "types": "./dist/sparql.d.ts",
+      "default": "./dist/sparql.js"
+    },
+    "./search": {
+      "types": "./dist/search.d.ts",
+      "default": "./dist/search.js"
+    },
+    "./import": {
+      "types": "./dist/import.d.ts",
+      "default": "./dist/import.js"
+    },
+    "./export": {
+      "types": "./dist/export.d.ts",
+      "default": "./dist/export.js"
+    }
+  },
+  "scripts": {
+    "check": "bun check --no-script",
+    "test": "bun test",
+    "build": "tsdown",
+    "check:package": "bun scripts/check-package.ts",
+    "mutation": "stryker run"
+  },
+  "dependencies": {
+    "@wazootech/sparql-engine": "^0.5.19",
+    "@wazootech/worlds-sdk": "workspace:*",
+    "ai": "^7.0.93",
+    "zod": "^4.5.4"
+  },
+  "devDependencies": {
+    "@ai-sdk/provider": "^4.0.10",
+    "@stryker-mutator/core": "10.1.1",
+    "@types/node": "^26.0.0",
+    "tsdown": "0.23.9",
+    "typescript": "^7.0.0"
+  }
+}

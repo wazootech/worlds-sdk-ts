@@ -23,7 +23,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
-import { installTarget } from "./install-target.ts";
+import { installTarget } from "../../../scripts/install-target.ts";
 import { runTool } from "./run-tool.ts";
 
 const repository = resolve(import.meta.dirname, "..");
@@ -117,7 +117,7 @@ function probeFromRegistry(version: string, subpaths: string): string {
 }
 
 function check(argument: string | undefined): void {
-  installTarget({ repository, project, name, argument });
+  installTarget({ repository, project, name, argument, runTool });
   const installed = join(project, "node_modules", name);
   assertImportable(installed);
   assertDriverFree(installed);

@@ -17,8 +17,9 @@
   publishes it to npm (see [Releases](README.md#releases)). Never run
   `npm publish` by hand.
 - Follow the existing JSDoc and naming style in the source files.
-- Tooling is Bun: `bun install`, then `bun run ci` (format, lint, type check,
-  tests). Format with `bun fmt --no-script`.
+- Tooling is Bun, run from the Worlds core repository root: `bun install`, then
+  `bun run ci` (format, lint, build, type check, tests). Format with
+  `bun fmt --no-script`.
 - After writing tests, run
   `bun run mutation --mutate src/postgres/sql/pglite-adapter.ts` on the source files
   they cover, one by one or with commas. Add `:10-40` to a path to check only those

@@ -60,7 +60,8 @@ import { PostgresRdfjsStore } from "@wazootech/worlds-postgres/rdfjs-store";
 
 ## Local examples
 
-Run these examples from the repository root after `bun install`. Both use
+Run these examples from this folder, after `bun install` and `bun run build` at
+the repository root. Both use
 PGlite in memory, so you need no PostgreSQL server or API key.
 
 - [Hello world](examples/hello-world/main.ts) writes two names to the quad
@@ -163,9 +164,9 @@ commit, embedding failure throws, default `"incremental"`); see
 
 ## Development
 
-`bun install` sets up, `bun run ci` runs every check on the source, and
-`bun run build && bun run check:package` builds the npm package, installs it in an
-empty project, and uses it on Node.js, Bun and Deno, which must all be on your
+At the repository root, `bun install` sets up and `bun run ci` runs every check
+on the source. `bun run build && bun run check:package` builds the npm packages,
+installs each in an empty project, and uses it on Node.js, Bun and Deno, which must all be on your
 PATH. CI runs that on Linux and Windows.
 
 ## Releases

@@ -276,6 +276,9 @@ documentation files:
   - ✅ **Prefer:** `### AI SDK agent`
 - **Suppression of horizontal rules:** Avoid utilizing `---` divider lines to
   segment documents. Let empty lines establish boundaries cleanly.
+- **Bare URLs:** GitHub links bare `http://`, `https://` and `www.` URLs and
+  leaves trailing punctuation such as `.` and `,` out of the link. Use angle
+  brackets to separate a URL from adjacent text, as in `<https://example.com>中文`.
 - **No pinned versions in docs:** Link and refer to `@wazootech/worlds-sdk` without
   `@x.y.z` suffixes in README, examples, benchmarks, and AGENTS. The version lives
   only in `package.json`; consumers pin with their own lockfile.

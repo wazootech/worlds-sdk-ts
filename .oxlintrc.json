@@ -12,6 +12,13 @@
   "ignorePatterns": ["node_modules", "packages/*/benchmarks/.cache"],
   "overrides": [
     {
+      // D1QuadStream mirrors Node's EventEmitter listener typing, as idb-stream.ts does.
+      "files": [
+        "packages/cloudflare/src/cloudflare/rdfjs-store/d1-quad-stream.ts"
+      ],
+      "rules": { "typescript/no-explicit-any": "off" }
+    },
+    {
       // PgQuadStream mirrors Node's EventEmitter listener typing, as idb-stream.ts does.
       "files": ["packages/postgres/src/postgres/rdfjs-store/pg-quad-stream.ts"],
       "rules": { "typescript/no-explicit-any": "off" }

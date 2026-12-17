@@ -1,0 +1,94 @@
+import type { D1Statement } from "@/cloudflare/d1/d1-connection-driver.ts";
+import type { Leaving } from "./commit-records-sql.ts";
+import {
+  asserted,
+  type CommitScope,
+  fromLists,
+  fromStored,
+  groupLists,
+  insertRecords,
+  latestRecord,
+} from "./commit-sql-parts.ts";
+
+/**
+ * buildUndoRecords makes the records true again after a commit that was too
+ * large for one batch failed partway. It has to run before the commit's cleanup,
+ * which deletes every added quad, even one that was stored before. `recorded`
+ * says that all the commit's records were written; before that, it deleted nothing.
+ */
+export function buildUndoRecords(
+  leaving: Leaving,
+  addedIds: readonly string[],
+  recorded: boolean,
+  scope: CommitScope,
+): D1Statement[] {
+  const added = groupLists(addedIds).map(fromLists);
+  return [
+    ...(leaving === "world" ? [leaving] : groupLists(leaving)).map((lists) =>
+      takeBackRemoves(lists, scope),
+    ),
+    ...added.map((ids) => {
+      const insert = insertRecords("remove", "item.value, NULL", scope);
+      const lost = wasStored(recorded, scope);
+      return {
+        sql: `${insert.sql} ${ids.sql} WHERE ${lost.sql}`,
+        args: [...insert.args, ...ids.args, ...lost.args],
+      };
+    }),
+    ...added.map((ids) => ({
+      sql: `DELETE FROM provenance WHERE type = 'write' AND recorded_at = ? AND quad_id IN (SELECT item.value FROM ${ids.sql})${
+        scope.worldId ? " AND world_id = ?" : ""
+      }`,
+      args: [
+        scope.recordedAt,
+        ...ids.args,
+        ...(scope.worldId ? [scope.worldId] : []),
+      ],
+    })),
+  ];
+}
+
+/** takeBackRemoves deletes the commit's remove records of quads that are still stored. */
+function takeBackRemoves(
+  lists: readonly string[] | "world",
+  scope: CommitScope,
+): D1Statement {
+  const stored = fromStored(lists, scope);
+  const own = latestRecord(
+    {
+      sql: "CASE WHEN r.type = 'remove' AND r.recorded_at = ? THEN r.record_id END",
+      args: [scope.recordedAt],
+    },
+    "q.quad_id",
+    scope,
+  );
+  return {
+    sql: `DELETE FROM provenance WHERE record_id IN (SELECT ${own.sql} FROM ${stored.sql})`,
+    args: [...own.args, ...stored.args],
+  };
+}
+
+/**
+ * wasStored is true for an added quad `item` that another commit wrote, so that
+ * the cleanup loses it. A quad from before the world had provenance has no
+ * record: it was stored if this commit didn't record a write, or if it still is.
+ */
+function wasStored(recorded: boolean, scope: CommitScope) {
+  const written = latestRecord(
+    {
+      sql: "r.type = 'write' AND r.recorded_at <> ?",
+      args: [scope.recordedAt],
+    },
+    "item.value",
+    scope,
+  );
+  const held = asserted(scope);
+  return {
+    sql: `COALESCE(${written.sql}, ${
+      recorded
+        ? "TRUE"
+        : `EXISTS (SELECT 1 FROM quads q WHERE q.quad_id = item.value${held.sql})`
+    })`,
+    args: [...written.args, ...(recorded ? [] : held.args)],
+  };
+}

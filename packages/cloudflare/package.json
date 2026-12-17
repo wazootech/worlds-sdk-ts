@@ -1,0 +1,87 @@
+{
+  "name": "@wazootech/worlds-cloudflare",
+  "version": "0.15.21",
+  "private": true,
+  "description": "Store a Worlds knowledge graph in Cloudflare D1, with keyword search, optional Vectorize search, SPARQL and provenance. Made for Cloudflare Workers.",
+  "keywords": [
+    "wazoo",
+    "worlds",
+    "knowledge-graph",
+    "agent-memory",
+    "rdf",
+    "sparql",
+    "cloudflare",
+    "cloudflare-workers",
+    "d1",
+    "vectorize"
+  ],
+  "homepage": "https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/cloudflare#readme",
+  "bugs": "https://github.com/wazootech/worlds-sdk-ts/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wazootech/worlds-sdk-ts.git",
+    "directory": "packages/cloudflare"
+  },
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./quad-store": {
+      "types": "./dist/quad-store.d.ts",
+      "default": "./dist/quad-store.js"
+    },
+    "./search-index": {
+      "types": "./dist/search-index.d.ts",
+      "default": "./dist/search-index.js"
+    },
+    "./rdfjs-store": {
+      "types": "./dist/rdfjs-store.d.ts",
+      "default": "./dist/rdfjs-store.js"
+    },
+    "./schema": {
+      "types": "./dist/schema.d.ts",
+      "default": "./dist/schema.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "check": "bun check --no-script",
+    "check:package": "bun scripts/check-package.ts",
+    "mutation": "stryker run",
+    "example:hello-world": "bun examples/hello-world/main.ts",
+    "example:hybrid-search": "bun examples/hybrid-search/main.ts",
+    "test": "bun test --timeout 120000",
+    "vectorize:verify": "bun scripts/verify-vectorize.ts"
+  },
+  "dependencies": {
+    "@langchain/core": "^1.0.0",
+    "@langchain/textsplitters": "^1.0.1",
+    "@rdfjs/types": "^2.0.1",
+    "@wazootech/reasoner": "^0.4.7",
+    "@wazootech/sparql-engine": "^0.5.19",
+    "@wazootech/worlds-sdk": "workspace:*",
+    "@wazootech/worlds-sqlite": "^0.8.7",
+    "re2js": "2.10.0"
+  },
+  "devDependencies": {
+    "@stryker-mutator/core": "10.1.1",
+    "@types/node": "26.6.11",
+    "esbuild": "0.28.2",
+    "miniflare": "^4.20260730.0",
+    "tsdown": "0.23.9",
+    "typescript": "^7.0.0"
+  }
+}

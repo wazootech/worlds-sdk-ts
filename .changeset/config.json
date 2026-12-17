@@ -8,7 +8,8 @@
       "@wazootech/worlds-libsql",
       "@wazootech/tools",
       "@wazootech/worlds-indexeddb",
-      "@wazootech/worlds-postgres"
+      "@wazootech/worlds-postgres",
+      "@wazootech/worlds-cloudflare"
     ]
   ],
   "linked": [],

@@ -1,0 +1,110 @@
+{
+  ".": {
+    "values": [
+      "CloudflareSearchIndex",
+      "ConcurrentWriteError",
+      "D1ConnectionDriver",
+      "D1ProvenanceStore",
+      "D1QuadStore",
+      "D1QuadStream",
+      "D1RdfjsStore",
+      "D1SchemaBuilder",
+      "D1SearchIndexProjector",
+      "D1SearchQueryBuilder",
+      "D1VectorSync",
+      "DEFAULT_D1_MAX_BATCH_WEIGHT",
+      "DEFAULT_D1_MAX_WRITE_BATCH_SIZE",
+      "InferenceSizeGuardError",
+      "RRF_REFERENCE_CONSTANT",
+      "assertD1SchemaCompatible",
+      "backfillInference",
+      "buildChunkFtsValue",
+      "buildSearchResultId",
+      "checkD1SchemaCompatibility",
+      "createCloudflareWorldsSdk",
+      "createD1SearchIndexRebuilder",
+      "d1StatementWeight",
+      "emptyVectorSyncReport",
+      "logVectorSyncDrift",
+      "mergeVectorSyncReports",
+      "purgeWorld",
+      "rebuildD1SearchIndexFromQuads",
+      "recordVectorSyncError",
+      "sanitizeFtsQuery",
+      "validateWorldId",
+      "vectorSyncSucceeded"
+    ],
+    "types": [
+      "BackfillInferenceOptions",
+      "BackfillInferenceReport",
+      "BuildSearchResultIdOptions",
+      "CloudflareReindexResponse",
+      "CloudflareSearchIndexOptions",
+      "CloudflareWorldsSdkOptions",
+      "D1DatabaseLike",
+      "D1PreparedStatementLike",
+      "D1ProvenanceStoreOptions",
+      "D1QuadStoreOptions",
+      "D1RdfjsStoreOptions",
+      "D1Result",
+      "D1SchemaCompatibilityIssue",
+      "D1SchemaCompatibilityReport",
+      "D1SearchIndexProjectorOptions",
+      "D1SearchQueryBuilderOptions",
+      "D1Statement",
+      "D1Transaction",
+      "InferenceLimits",
+      "InferenceOptions",
+      "ProjectSearchChunksOptions",
+      "ProvenanceOptions",
+      "PurgeWorldOptions",
+      "PurgeWorldResult",
+      "ReadProjectSearchChunksOptions",
+      "RebuildD1SearchIndexFromQuadsResult",
+      "ShaclOptions",
+      "VectorSyncReport"
+    ]
+  },
+  "./quad-store": {
+    "values": ["D1QuadStore"],
+    "types": ["D1QuadStoreOptions"]
+  },
+  "./search-index": {
+    "values": [
+      "CloudflareSearchIndex",
+      "D1SearchIndexProjector",
+      "D1SearchQueryBuilder",
+      "D1VectorSync",
+      "RRF_REFERENCE_CONSTANT",
+      "buildChunkFtsValue",
+      "buildSearchResultId",
+      "createD1SearchIndexRebuilder",
+      "emptyVectorSyncReport",
+      "logVectorSyncDrift",
+      "mergeVectorSyncReports",
+      "rebuildD1SearchIndexFromQuads",
+      "recordVectorSyncError",
+      "sanitizeFtsQuery",
+      "vectorSyncSucceeded"
+    ],
+    "types": [
+      "BuildSearchResultIdOptions",
+      "CloudflareReindexResponse",
+      "CloudflareSearchIndexOptions",
+      "D1SearchIndexProjectorOptions",
+      "D1SearchQueryBuilderOptions",
+      "ProjectSearchChunksOptions",
+      "ReadProjectSearchChunksOptions",
+      "RebuildD1SearchIndexFromQuadsResult",
+      "VectorSyncReport"
+    ]
+  },
+  "./rdfjs-store": {
+    "values": ["D1QuadStream", "D1RdfjsStore"],
+    "types": ["D1RdfjsStoreOptions", "D1Transaction"]
+  },
+  "./schema": {
+    "values": ["D1SchemaBuilder"],
+    "types": ["D1SchemaBuilderOptions"]
+  }
+}

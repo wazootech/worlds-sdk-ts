@@ -125,13 +125,19 @@ export class Transaction {
   public async commitWithResult(
     context?: TransactionContext,
   ): Promise<CommitResult> {
+    const handler = this.options.commit ?? this.options.fallbackCommit;
+    if (!handler) {
+      throw new Error(
+        "Transaction requires a commit or fallbackCommit handler",
+      );
+    }
+
     if (this.changes.length === 0) {
       return {};
     }
 
     const patch = buildNetPatch(this.changes);
-    const handler = this.options.commit ?? this.options.fallbackCommit;
-    const result = await handler?.(patch, context);
+    const result = await handler(patch, context);
 
     this.clearBuffer();
     return result ?? {};

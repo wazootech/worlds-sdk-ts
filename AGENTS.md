@@ -335,7 +335,8 @@ green-passing integration pipeline runs:
   root (fmt, lint, floors, build, check, test). `bun run floors` fails if two
   packages ask for different ranges of one outside first-party dependency, such
   as `@wazootech/sparql-engine`; the `floors` job then runs the same checks with
-  each of those at the lowest version its range allows, and `bun run check:package` on Linux and Windows. That check packs
+  each of those at the lowest version its range allows. The `package` job runs
+  `bun run check:package` on Linux and Windows. That check packs
   `dist/`, installs the file in an empty project, and uses it on Node.js, Bun and
   Deno. Run `bun run build` first.
 - **npm publish:** Merging a new `version` to `main` publishes every package in

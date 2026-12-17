@@ -57,8 +57,11 @@ test("Transaction - commitWithResult returns what the handler reports", async ()
 
   const silent = new Transaction({ fallbackCommit: () => Promise.resolve() });
   expect(await silent.add(red).commitWithResult()).toStrictEqual({});
-  expect(await new Transaction({}).add(red).commitWithResult()).toStrictEqual(
-    {},
+});
+
+test("commitWithResult requires a handler even for an empty transaction", async () => {
+  await expect(new Transaction({}).commitWithResult()).rejects.toThrow(
+    /commit.*fallbackCommit/i,
   );
 });
 

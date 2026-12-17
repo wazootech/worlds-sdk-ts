@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { DataFactory } from "n3";
 import type * as rdfjs from "@rdfjs/types";
 import type { TransactionContext } from "@/client/quad-store/transaction-context.ts";
-import { Transaction } from "./transaction.ts";
+import { Transaction, type TransactionOptions } from "./transaction.ts";
 import { importViaTransaction } from "./import-export-via-transaction.ts";
 
 const { namedNode, literal, quad } = DataFactory;
@@ -82,4 +82,24 @@ test("importViaTransaction - passes replace mode to commit context", async () =>
   );
 
   expect(recording.lastCommitContext()?.importMode).toStrictEqual("replace");
+});
+
+test("commit rejects without a handler and keeps buffered changes for retry", async () => {
+  const options: TransactionOptions = {};
+  const transaction = new Transaction(options);
+  transaction.addQuad(fixtureQuad1);
+  transaction.delete(fixtureQuad2);
+
+  await expect(transaction.commit()).rejects.toThrow(/commit.*fallbackCommit/i);
+
+  const inserted: rdfjs.Quad[] = [];
+  const deleted: rdfjs.Quad[] = [];
+  options.fallbackCommit = (patch) => {
+    inserted.push(...patch.insertions);
+    deleted.push(...patch.deletions);
+    return Promise.resolve();
+  };
+  await transaction.commit();
+  expect(inserted).toEqual([fixtureQuad1]);
+  expect(deleted).toEqual([fixtureQuad2]);
 });

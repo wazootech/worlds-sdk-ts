@@ -23,6 +23,8 @@ release together at one version (a Changesets `fixed` group, see
   with its history. It has its own [`AGENTS.md`](packages/tools/AGENTS.md).
 - `packages/indexeddb`: `@wazootech/worlds-indexeddb`, moved in from `wazootech/worlds-indexeddb`
   with its history.
+- `packages/postgres`: `@wazootech/worlds-postgres`, moved in from `wazootech/worlds-postgres`
+  with its history. It has its own [`AGENTS.md`](packages/postgres/AGENTS.md).
 
 A package that moved in is `"private": true` until the first release from
 this repository, which gives every package the same version. Until then it

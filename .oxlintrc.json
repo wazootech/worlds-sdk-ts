@@ -12,6 +12,11 @@
   "ignorePatterns": ["node_modules", "packages/*/benchmarks/.cache"],
   "overrides": [
     {
+      // PgQuadStream mirrors Node's EventEmitter listener typing, as idb-stream.ts does.
+      "files": ["packages/postgres/src/postgres/rdfjs-store/pg-quad-stream.ts"],
+      "rules": { "typescript/no-explicit-any": "off" }
+    },
+    {
       // IdbQuadStream mirrors Node's EventEmitter: its listener type is
       // any-parameterized so the typed overloads stay compatible with the
       // implementation, and emit() iterates a copy of the listener list so a

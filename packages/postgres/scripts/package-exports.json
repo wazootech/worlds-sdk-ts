@@ -1,0 +1,43 @@
+{
+  ".": {
+    "values": [
+      "PGliteSql",
+      "PostgresQuadStore",
+      "PostgresRdfjsStore",
+      "PostgresSearchIndex",
+      "buildPostgresSchemaSql",
+      "createPGliteSql",
+      "createPostgresWorldsSdk",
+      "quoteFtsLanguage"
+    ],
+    "types": [
+      "PostgresQuadStoreOptions",
+      "PostgresRdfjsStoreOptions",
+      "PostgresSchemaOptions",
+      "PostgresSearchIndexOptions",
+      "PostgresSql",
+      "PostgresTransaction",
+      "PostgresWorldsSdkOptions"
+    ]
+  },
+  "./quad-store": {
+    "values": ["PostgresQuadStore"],
+    "types": ["PostgresQuadStoreOptions"]
+  },
+  "./search-index": {
+    "values": ["PostgresSearchIndex"],
+    "types": ["PostgresSearchIndexOptions"]
+  },
+  "./rdfjs-store": {
+    "values": ["PostgresRdfjsStore"],
+    "types": ["PostgresRdfjsStoreOptions", "PostgresTransaction"]
+  },
+  "./sdk": {
+    "values": ["createPostgresWorldsSdk"],
+    "types": ["PostgresWorldsSdkOptions"]
+  },
+  "./schema": {
+    "values": ["buildPostgresSchemaSql", "quoteFtsLanguage"],
+    "types": ["PostgresSchemaOptions"]
+  }
+}

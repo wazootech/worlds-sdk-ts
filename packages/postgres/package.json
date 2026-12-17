@@ -1,0 +1,92 @@
+{
+  "name": "@wazootech/worlds-postgres",
+  "version": "0.4.6",
+  "description": "Store a Worlds knowledge graph in Postgres, with keyword search, optional pgvector search and SPARQL. Works with postgres.js, and with PGlite for tests.",
+  "keywords": [
+    "wazoo",
+    "worlds",
+    "knowledge-graph",
+    "agent-memory",
+    "rdf",
+    "sparql",
+    "postgres",
+    "pgvector",
+    "pglite"
+  ],
+  "homepage": "https://github.com/wazootech/worlds-postgres#readme",
+  "bugs": "https://github.com/wazootech/worlds-postgres/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wazootech/worlds-postgres.git"
+  },
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./quad-store": {
+      "types": "./dist/quad-store.d.ts",
+      "default": "./dist/quad-store.js"
+    },
+    "./search-index": {
+      "types": "./dist/search-index.d.ts",
+      "default": "./dist/search-index.js"
+    },
+    "./rdfjs-store": {
+      "types": "./dist/rdfjs-store.d.ts",
+      "default": "./dist/rdfjs-store.js"
+    },
+    "./sdk": {
+      "types": "./dist/sdk.d.ts",
+      "default": "./dist/sdk.js"
+    },
+    "./schema": {
+      "types": "./dist/schema.d.ts",
+      "default": "./dist/schema.js"
+    }
+  },
+  "scripts": {
+    "example:hello-world": "bun examples/hello-world/main.ts",
+    "example:hybrid-search": "bun examples/hybrid-search/main.ts",
+    "fmt": "bun fmt --no-script",
+    "fmt:check": "bun fmt --no-script --check",
+    "lint": "oxlint --deny-warnings",
+    "check": "bun check --no-script",
+    "test": "bun test --timeout 120000",
+    "build": "tsdown",
+    "check:package": "bun scripts/check-package.ts",
+    "mutation": "stryker run",
+    "ci": "bun run fmt:check && bun run lint && bun run check && bun run test"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.0",
+    "@electric-sql/pglite-pgvector": "^0.1.0",
+    "@rdfjs/types": "^2.0.1",
+    "@types/emscripten": "^1.41.6",
+    "@wazootech/sparql-engine": "^0.5.19",
+    "@wazootech/worlds-sdk": "^0.11.14",
+    "@wazootech/worlds-sqlite": "^0.8.7"
+  },
+  "devDependencies": {
+    "@langchain/core": "^1.2.9",
+    "@langchain/textsplitters": "^1.0.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@types/node": "^26.0.0",
+    "oxlint": "1.97.0",
+    "tsdown": "0.23.10",
+    "typescript": "^7.0.0"
+  }
+}

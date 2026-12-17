@@ -1,0 +1,10 @@
+node_modules/
+vendor/
+*.log
+.DS_Store
+dist/
+# npm pack output.
+*.tgz
+# Mutation tests.
+.stryker-tmp/
+reports/

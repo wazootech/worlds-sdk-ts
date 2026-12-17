@@ -9,6 +9,7 @@ import type {
   AnySyncSqliteHandle,
   SyncSqliteHandleFactory,
 } from "./any-sync-sqlite-handle.ts";
+import { createNodeSqliteHandle } from "./node-sqlite-handle.ts";
 import { SqliteConnectionDriver } from "./sqlite-connection-driver.ts";
 import { initializeSqliteSchema } from "./initialize-sqlite-schema.ts";
 import { SqliteSchemaBuilder } from "./schema/sqlite-schema-builder.ts";
@@ -107,12 +108,8 @@ export async function createSqliteWorldsSdk(
   const vectorDimensions = options.vectorDimensions ?? 1536;
   const db =
     options.db ??
-    (options.createHandle
-      ? options.createHandle(options.path)
-      : (await import("./node-sqlite-handle.ts")).createNodeSqliteHandle(
-          options.path,
-          { allowExtension: true },
-        ));
+    options.createHandle?.(options.path) ??
+    createNodeSqliteHandle(options.path);
 
   let vectorSupported = false;
   if (options.loadVectorExtension !== false) {

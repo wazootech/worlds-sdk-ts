@@ -42,7 +42,6 @@
  *   database consistent across process crashes.
  */
 import type * as rdfjs from "@rdfjs/types";
-import { createRequire } from "node:module";
 import { DataFactory } from "@wazootech/sparql-engine";
 import type {
   AnySyncSqliteHandle,
@@ -50,7 +49,7 @@ import type {
 } from "@/sqlite/any-sync-sqlite-handle.ts";
 import { rollbackAfter } from "@/sqlite/rollback-after.ts";
 import { termKey } from "@/sqlite/term/term-key.ts";
-import { requireBase } from "@/sqlite/rdfjs-store/require-base.ts";
+import { createNodeSqliteHandle } from "@/sqlite/node-sqlite-handle.ts";
 import { MemoryStream } from "@/sqlite/rdfjs-store/memory-stream.ts";
 import {
   quadFromPayloadJson,
@@ -66,29 +65,6 @@ import {
   quadKeyString,
   type SqliteQuadPattern,
 } from "@/sqlite/quad-store/sqlite-quad-query-builder.ts";
-
-/**
- * openNodeSqliteHandle opens the default node:sqlite DatabaseSync for a path.
- *
- * This is the package's single default node:sqlite construction site.
- * createSqliteWorldsSdk and SqliteStore both route through this function so
- * the default handle is constructed identically everywhere. node:sqlite is
- * resolved lazily (never at module load), so this module stays loadable on
- * runtimes without it (Bun).
- *
- * On runtimes without node:sqlite the error surfaces only when no `db` /
- * `createHandle` was provided.
- */
-function openNodeSqliteHandle(path: string): AnySyncSqliteHandle {
-  const { DatabaseSync } = createRequire(requireBase(import.meta.url))(
-    "node:sqlite",
-  ) as typeof import("node:sqlite");
-  // Default construction mirrors createNodeSqliteHandle(options) with
-  // allowExtension: false so this fallback is byte-identical to the SDK path.
-  return new DatabaseSync(path, {
-    allowExtension: false,
-  });
-}
 
 /**
  * SqliteTransaction is the atomic patch contract a SPARQL update uses to
@@ -215,7 +191,7 @@ export class SqliteStore implements rdfjs.Store<rdfjs.Quad> {
     this.db =
       options.db ??
       options.createHandle?.(options.path) ??
-      openNodeSqliteHandle(options.path);
+      createNodeSqliteHandle(options.path);
     // busy_timeout goes first: switching to WAL takes an exclusive lock, and
     // without a timeout already set, a second process opening the same new
     // database fails at once with "database is locked" instead of waiting.

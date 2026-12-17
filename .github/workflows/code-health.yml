@@ -28,7 +28,7 @@ jobs:
           src/sqlite/commit-core/sql-commit.fake.ts 171
           src/sqlite/quad-store/sqlite-quad-query-builder.ts 164
           src/sqlite/rdfjs-store/memory-stream.ts 200
-          src/sqlite/rdfjs-store/sqlite-store.ts 239
+          src/sqlite/rdfjs-store/sqlite-store.ts 224
           src/sqlite/runtime-portability/sqlite-runtime-portability-suite.ts 266
           src/sqlite/search-index/sqlite-search-index.test.ts 373
           src/sqlite/search-index/sqlite-search-index.ts 130

@@ -100,7 +100,9 @@ The sqlite layer is typed against a minimal structural handle seam
 `loadExtension`) satisfied by both `node:sqlite`'s `DatabaseSync` and
 `bun:sqlite`'s `Database`. `createSqliteWorldsSdk({ db })` and
 `SqliteStore({ db })` accept either; `createHandle` injects the default
-construction for path-only usage (node:sqlite remains the default).
+construction for path-only usage. Both default handles permit loading extensions
+when SQLite supports it. The SDK attempts to load `sqlite-vec` automatically.
+A standalone `SqliteStore` leaves loading it to the caller.
 `node:sqlite` is resolved lazily (never at module load), so Bun consumers
 passing a `bun:sqlite` handle never load it — useful for Bun-only deployments
 where `node:sqlite` is unavailable (e.g. Bun 1.3.x).

@@ -18,14 +18,17 @@
   `dependencies` holds what the built files import, plus `@langchain/core`, which
   `@langchain/textsplitters` needs but doesn't install itself.
 - After a change to exports, dependencies or the build, run
-  `bun run build && bun run check:package`. Merging a new `version` to `main`
-  publishes it to npm (see [Releases](README.md#releases)). Never run
-  `npm publish` by hand.
+  `bun run build` at the repository root, then `bun run check:package` here.
+  This package releases with the Worlds core (see [Releases](README.md#releases)).
+  Never run `npm publish` by hand.
 - Follow the existing JSDoc and naming style in the source files (symbol-name
   first sentence; file names match the dominant exported symbol).
-- Set up with `bun install` (Bun 1.4.5 or newer). Run `bun run fmt` before
-  committing, then `bun run ci` before merging. Benchmarks that could shift with
-  query changes: check the CI bench gate (see `benchmarks/README.md`).
+- This package lives in the Worlds core workspace (`wazootech/worlds-sdk-ts`).
+  Run `bun install` (Bun 1.4.5 or newer), `bun run fmt` before committing and
+  `bun run ci` before merging, all from the repository root. Run `bun run build`
+  at the root before `bun run test` or `bun run check` here, because this package
+  imports the SDK's built files. Benchmarks that could shift with query changes:
+  check the CI bench gate (see `benchmarks/README.md`).
 - After writing tests, run `bun run mutation --mutate src/sql-core/fts-value.ts` on
   the source files they cover, one by one or with commas. Add `:10-40` to a path to
   check only those lines. Stryker changes the code in small ways and lists each

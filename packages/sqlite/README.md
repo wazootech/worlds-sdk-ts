@@ -135,29 +135,19 @@ and `@std/assert` and `node:test` in tests only).
 
 ## Development
 
-`bun install` sets up, `bun run ci` runs every check on the source, and
-`bun run build && bun run check:package` builds the npm package, installs it in an
-empty project, and uses it on Node.js, Bun and Deno, which must all be on your
-PATH. CI runs that on Linux and Windows.
+This package lives in the Worlds core workspace. From the repository root,
+`bun install` sets up and `bun run ci` runs every check on the source. After
+`bun run build` at the root, `bun run check:package` in this folder builds the npm
+package, installs it in an empty project, and uses it on Node.js, Bun and Deno,
+which must all be on your PATH. CI runs that on Linux and Windows.
 
 ## Releases
 
-Every push to `main` runs the [Publish workflow](.github/workflows/publish.yml),
-which publishes only when `package.json`'s `version` is not yet on npm:
-
-- **Release PR** (bumps `version`): merging it publishes the new version of
-  `@wazootech/worlds-sqlite`.
-- **Routine PR** (no bump): the Publish job skips green with a notice. That is
-  expected, not a failure.
-
-To release, bump `version` in `package.json` (a patch, unless the change breaks
-callers) in the PR that should ship. A version with a suffix, such as
-`0.9.0-rc.0`, goes to the `next` tag instead of `latest`.
-
-npm accepts the publish because this repository's `publish.yml` is the package's
-trusted publisher, so there is no npm token to store or rotate. After publishing,
-a second job installs the new version from npm and checks it. If only that job
-fails, re-run it on its own.
+This package releases with the rest of the Worlds core at one shared version;
+see [Releases](../sdk/README.md#releases). Until the first such release it is
+private here, so the root [Publish workflow](../../.github/workflows/publish.yml)
+skips it, and npm keeps the versions published from the old
+`wazootech/worlds-sqlite` repository (#391).
 
 ## License
 

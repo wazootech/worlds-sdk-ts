@@ -73,7 +73,7 @@
     "@wazootech/reasoner": "^0.4.7",
     "@wazootech/sparql-engine": "^0.5.19",
     "@wazootech/worlds-sdk": "workspace:*",
-    "@wazootech/worlds-sqlite": "^0.8.7",
+    "@wazootech/worlds-sqlite": "workspace:*",
     "re2js": "2.10.0"
   },
   "devDependencies": {

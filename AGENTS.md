@@ -27,6 +27,8 @@ release together at one version (a Changesets `fixed` group, see
   with its history. It has its own [`AGENTS.md`](packages/postgres/AGENTS.md).
 - `packages/cloudflare`: `@wazootech/worlds-cloudflare`, moved in from `wazootech/worlds-cloudflare`
   with its history. It has its own [`AGENTS.md`](packages/cloudflare/AGENTS.md).
+- `packages/sqlite`: `@wazootech/worlds-sqlite`, moved in from `wazootech/worlds-sqlite`
+  with its history. It has its own [`AGENTS.md`](packages/sqlite/AGENTS.md).
 
 A package that moved in is `"private": true` until the first release from
 this repository, which gives every package the same version. Until then it

@@ -1,6 +1,7 @@
 {
   "name": "@wazootech/worlds-sqlite",
   "version": "0.8.7",
+  "private": true,
   "description": "Store a Worlds knowledge graph in one SQLite file, with keyword search, optional vector search and SPARQL. Works with node:sqlite and bun:sqlite.",
   "keywords": [
     "wazoo",
@@ -11,15 +12,15 @@
     "sparql",
     "sqlite"
   ],
-  "homepage": "https://github.com/wazootech/worlds-sqlite#readme",
-  "bugs": "https://github.com/wazootech/worlds-sqlite/issues",
+  "homepage": "https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite#readme",
+  "bugs": "https://github.com/wazootech/worlds-sdk-ts/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/wazootech/worlds-sqlite.git"
+    "url": "git+https://github.com/wazootech/worlds-sdk-ts.git",
+    "directory": "packages/sqlite"
   },
   "license": "MIT",
   "type": "module",
-  "packageManager": "bun@1.4.5",
   "engines": {
     "node": ">=22.13"
   },
@@ -57,9 +58,6 @@
     }
   },
   "scripts": {
-    "fmt": "bun fmt --no-script",
-    "fmt:check": "bun fmt --no-script --check",
-    "lint": "oxlint --deny-warnings",
     "check": "bun check --no-script",
     "test": "bun test --timeout 120000",
     "examples:check": "bun test --timeout 120000 ./tools/run-examples.ts",
@@ -69,15 +67,14 @@
     "bench:check": "bun benchmarks/bench-check.ts",
     "build": "tsdown",
     "check:package": "bun scripts/check-package.ts",
-    "mutation": "stryker run",
-    "ci": "bun run fmt:check && bun run lint && bun run check && bun run test && bun run examples:check && bun run sql-core:purity"
+    "mutation": "stryker run"
   },
   "dependencies": {
     "@langchain/core": "^1.0.0",
     "@langchain/textsplitters": "^1.0.1",
     "@rdfjs/types": "^2.0.1",
-    "@wazootech/sparql-engine": "^0.5.15",
-    "@wazootech/worlds-sdk": "^0.11.9",
+    "@wazootech/sparql-engine": "^0.5.19",
+    "@wazootech/worlds-sdk": "workspace:*",
     "sqlite-vec": "^0.1.9"
   },
   "devDependencies": {
@@ -88,8 +85,7 @@
     "@types/node": "^26.2.0",
     "mitata": "1.0.34",
     "n3": "^2.2.11",
-    "oxlint": "1.95.0",
     "tsdown": "0.23.7",
-    "typescript": "^5.9.2"
+    "typescript": "^7.0.0"
   }
 }

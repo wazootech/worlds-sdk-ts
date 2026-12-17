@@ -1,0 +1,81 @@
+{
+  "name": "@wazootech/worlds-indexeddb",
+  "version": "0.3.7",
+  "description": "Store a Worlds knowledge graph in the browser with IndexedDB, with keyword search, optional vector search and SPARQL.",
+  "keywords": [
+    "wazoo",
+    "worlds",
+    "knowledge-graph",
+    "agent-memory",
+    "rdf",
+    "sparql",
+    "indexeddb",
+    "browser"
+  ],
+  "homepage": "https://github.com/wazootech/worlds-indexeddb#readme",
+  "bugs": "https://github.com/wazootech/worlds-indexeddb/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wazootech/worlds-indexeddb.git"
+  },
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "engines": {
+    "node": ">=22"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./rdfjs-store": {
+      "types": "./dist/rdfjs-store.d.ts",
+      "default": "./dist/rdfjs-store.js"
+    },
+    "./search-index": {
+      "types": "./dist/search-index.d.ts",
+      "default": "./dist/search-index.js"
+    },
+    "./sdk": {
+      "types": "./dist/sdk.d.ts",
+      "default": "./dist/sdk.js"
+    }
+  },
+  "scripts": {
+    "example:hello-world": "bun ./examples/hello-world/main.ts",
+    "example:hybrid-search": "bun ./examples/hybrid-search/main.ts",
+    "fmt": "bun fmt --no-script",
+    "fmt:check": "bun fmt --no-script --check",
+    "lint": "oxlint --deny-warnings",
+    "check": "bun check --no-script",
+    "test": "bun test",
+    "build": "tsdown",
+    "check:package": "bun scripts/check-package.ts",
+    "mutation": "stryker run",
+    "ci": "bun run fmt:check && bun run lint && bun run check && bun run test"
+  },
+  "dependencies": {
+    "@rdfjs/types": "^2.0.1",
+    "@wazootech/sparql-engine": "^0.5.19",
+    "@wazootech/worlds-sdk": "^0.11.14"
+  },
+  "devDependencies": {
+    "@langchain/textsplitters": "^1.0.1",
+    "@stryker-mutator/core": "10.1.1",
+    "@tensorflow/tfjs": "^4.22.0",
+    "@tensorflow/tfjs-backend-wasm": "^4.22.0",
+    "@types/node": "26.6.12",
+    "fake-indexeddb": "^6.0.0",
+    "oxlint": "1.97.0",
+    "tsdown": "0.23.10",
+    "typescript": "^7.0.0"
+  }
+}

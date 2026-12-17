@@ -1,0 +1,52 @@
+name: code-health
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: File length (enforced; 120 src / 300 test, blank/comment/import lines excluded)
+        run: |
+          cat > "$RUNNER_TEMP/count.awk" <<'AWK'
+          inimp { if ($0 ~ /from[ \t]*["'][^"']+["'];?[ \t]*$/ || $0 ~ /^[ \t]*\}/) inimp = 0; next }
+          /^[ \t]*(import[ \t]|export[ \t]+(type[ \t]+)?(\{|\*))/ {
+          if ($0 !~ /from[ \t]*["'][^"']+["'];?[ \t]*$/ && $0 !~ /^[ \t]*import[ \t]*["']/ && $0 !~ /\}/) inimp = 1
+          next
+          }
+          /^[ \t]*($|\/\/|\/\*|\*)/ { next }
+          { n++ }
+          END { print n + 0 }
+          AWK
+          # Files that were over the limit when it was enforced, each with its line count
+          # as a ceiling (split pending, wazootech/workspace#50). This list only shrinks.
+          cat > "$RUNNER_TEMP/allow" <<'ALLOW'
+          src/indexeddb/rdfjs-store/idb-stream.ts 242
+          src/indexeddb/rdfjs-store/indexeddb-store.ts 332
+          src/indexeddb/search-index/idb-chunk-store.ts 181
+          src/indexeddb/search-index/js-search-engine.ts 214
+          ALLOW
+          fail=0
+          while read -r f; do
+            n=$(awk -f "$RUNNER_TEMP/count.awk" "$f")
+            case "$f" in *.test.*|*.spec.*|*_test.*|*/tests/*|tests/*|*/test/*|test/*) max=300 ;; *) max=120 ;; esac
+            if [ "$n" -le "$max" ]; then continue; fi
+            cap=$(awk -v f="$f" '$1 == f { print $2 }' "$RUNNER_TEMP/allow")
+            if [ -n "$cap" ] && [ "$n" -le "$cap" ]; then
+              echo "allowlisted: $f ($n lines, ceiling $cap)"
+              continue
+            fi
+            echo "::error file=$f::$n lines of code (limit $max${cap:+, ceiling $cap})"
+            echo "- \`$f\`: $n (limit $max)" >> "$GITHUB_STEP_SUMMARY"
+            fail=1
+          done < <(git ls-files '*.ts' '*.tsx' '*.js' '*.mjs' | grep -vE '(^|/)(node_modules|dist|generated|fixtures|\.next)/|\.d\.ts$|\.gen\.|openapi|snapshot|schema')
+          exit "$fail"
+      - name: TODO/FIXME without an issue link (warn-only)
+        run: |
+          git grep -nE '\b(TODO|FIXME)\b' -- '*.ts' '*.tsx' '*.js' '*.mjs' ':!*generated*' \
+            | grep -vE '#[0-9]+|/issues/[0-9]+' \
+            | while IFS=: read -r f l _; do echo "::warning file=$f,line=$l::TODO/FIXME without an issue link"; done || true

@@ -28,7 +28,7 @@ jobs:
           src/postgres/rdfjs-store/pg-quad-stream.ts 203
           src/postgres/rdfjs-store/postgres-rdfjs-store.ts 293
           src/postgres/search-index/postgres-search-index.test.ts 499
-          src/postgres/search-index/postgres-search-index.ts 134
+          src/postgres/search-index/postgres-search-index.ts 124
           ALLOW
           fail=0
           while read -r f; do

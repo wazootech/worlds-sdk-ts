@@ -3,6 +3,7 @@ import type {
   SearchResponse,
   SearchResult,
 } from "@wazootech/worlds-sdk/search-index";
+import { escapeLike } from "@/postgres/sql/escape-like.ts";
 import { buildSearchResultId } from "@wazootech/worlds-sdk/search-index";
 import { fromQuadRow } from "@/postgres/rdfjs-store/quad-record.ts";
 import type { PostgresSql } from "@/postgres/sql/postgres-sql.ts";
@@ -17,14 +18,6 @@ const RDF_LANGSTRING = "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString";
  * U+0000), which SQL can't compare as text; they are matched after decoding.
  */
 const ESCAPED_OBJECT = `payload->'o'->>'x' IS NOT NULL`;
-
-/** escapeLike escapes LIKE wildcards so the query is matched literally. */
-function escapeLike(value: string): string {
-  return value
-    .replaceAll("\\", "\\\\")
-    .replaceAll("%", "\\%")
-    .replaceAll("_", "\\_");
-}
 
 /**
  * keywordScanSearch is the parity keyword path: a SQL scan over the live

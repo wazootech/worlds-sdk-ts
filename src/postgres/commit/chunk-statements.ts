@@ -1,14 +1,7 @@
 import type { EmbeddedChunk } from "@wazootech/worlds-sdk/search-index/quad-chunker";
+import { escapeLike } from "@/postgres/sql/escape-like.ts";
 import { replaceNul } from "@/postgres/term/nul-escape.ts";
 import type { PostgresStatement } from "./postgres-commit-driver.ts";
-
-/** escapeLike escapes LIKE wildcards so a quad id prefix match stays exact. */
-function escapeLike(value: string): string {
-  return value
-    .replaceAll("\\", "\\\\")
-    .replaceAll("%", "\\%")
-    .replaceAll("_", "\\_");
-}
 
 /**
  * buildDeleteChunksStatement removes every chunk row of the quads with these

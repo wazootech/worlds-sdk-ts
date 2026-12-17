@@ -16,6 +16,7 @@ import {
   IDENTITY_TEXT_SPLITTER,
   MAX_VECTOR_DIMENSION,
 } from "@/postgres/commit/search-projection.ts";
+import { embedQuery } from "./embed-query.ts";
 import { keywordScanSearch } from "./keyword-scan.ts";
 import { buildHybridQuery } from "./hybrid-query-sql.ts";
 import { quoteFtsLanguage } from "@/postgres/schema/postgres-schema-builder.ts";
@@ -139,7 +140,7 @@ export class PostgresSearchIndex implements SearchIndexInterface {
    */
   async search(request: SearchRequest): Promise<SearchResponse> {
     if (this.embeddingService) {
-      return await this.hybridSearch(request);
+      return await this.hybridSearch(request, this.embeddingService);
     }
     return await keywordScanSearch(this.sql, this.tableName, request);
   }
@@ -151,28 +152,15 @@ export class PostgresSearchIndex implements SearchIndexInterface {
    * failure degrades to the keyword branch alone; an empty query runs the
    * vector branch alone. Requires the chunks table (see ensureSchema).
    */
-  private async hybridSearch(request: SearchRequest): Promise<SearchResponse> {
-    let vectorJson: string | undefined;
-    if (this.embeddingService) {
-      try {
-        const [vector] = await this.embeddingService.embed([request.query]);
-        if (vector.length !== this.vectorDimensions) {
-          throw new Error(
-            `query embedding length ${vector.length} does not match ` +
-              `vectorDimensions ${this.vectorDimensions}`,
-          );
-        }
-        vectorJson = JSON.stringify(Array.from(vector));
-      } catch (error) {
-        // Gracefully degrade to keyword-only search if the embedding
-        // service fails, mirroring @wazootech/worlds-libsql.
-        console.warn(
-          `[Search Warning] Embedding service failure. Degrading to ` +
-            `keyword-only search fallback. Reason: ${(error as Error).message}`,
-        );
-      }
-    }
-
+  private async hybridSearch(
+    request: SearchRequest,
+    embeddingService: EmbeddingService,
+  ): Promise<SearchResponse> {
+    const vectorJson = await embedQuery(
+      request.query,
+      embeddingService,
+      this.vectorDimensions,
+    );
     const { sql, params } = buildHybridQuery(request, {
       chunksTableName: this.chunksTableName,
       ftsLanguage: this.ftsLanguage,

@@ -10,6 +10,7 @@ version.
 | `@wazootech/worlds-libsql`    | [`packages/libsql`](packages/libsql)       | [`@wazootech/worlds-libsql`](https://www.npmjs.com/package/@wazootech/worlds-libsql)       |
 | `@wazootech/tools`            | [`packages/tools`](packages/tools)         | [`@wazootech/tools`](https://www.npmjs.com/package/@wazootech/tools)                       |
 | `@wazootech/worlds-indexeddb` | [`packages/indexeddb`](packages/indexeddb) | [`@wazootech/worlds-indexeddb`](https://www.npmjs.com/package/@wazootech/worlds-indexeddb) |
+| `@wazootech/worlds-postgres`  | [`packages/postgres`](packages/postgres)   | [`@wazootech/worlds-postgres`](https://www.npmjs.com/package/@wazootech/worlds-postgres)   |
 
 Start with the [SDK's README](packages/sdk/README.md). The other storage
 packages move in next (#391).

@@ -19,9 +19,11 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import process from "node:process";
+import { fileURLToPath } from "node:url";
 import { type Manifest, probeFromRegistry } from "./probe-from-registry.ts";
+import { installTarget } from "../../../scripts/install-target.ts";
 import { runTool } from "./run-tool.ts";
 
 const repository = resolve(import.meta.dirname, "..");
@@ -33,24 +35,6 @@ const expectedExports = JSON.parse(
   readFileSync(join(repository, "scripts/package-exports.json"), "utf8"),
 ) as Record<string, { values: string[]; types: string[] }>;
 const project = mkdtempSync(join(tmpdir(), "check-package-"));
-
-/** installTarget installs the argument, or a fresh pack, into the project. */
-function installTarget(argument: string | undefined): void {
-  let target = argument;
-  if (target === undefined) {
-    const pack = ["pack", "--silent", "--pack-destination", project];
-    target = join(project, runTool(repository, "npm", pack));
-  } else if (!target.startsWith(`${name}@`)) {
-    target = resolve(target);
-  }
-  const empty = '{"private":true,"type":"module"}';
-  writeFileSync(join(project, "package.json"), empty);
-  const flags =
-    "--legacy-peer-deps=false --prefer-online --no-audit --no-fund".split(" ");
-  // The types of `ai` need `@types/json-schema`, which it doesn't install.
-  const packages = [target, "@types/json-schema"];
-  runTool(project, "npm", ["install", ...flags, ...packages]);
-}
 
 /** assertImportable rejects imports that only resolve inside this repository. */
 function assertImportable(installed: string): void {
@@ -83,7 +67,9 @@ function assertTypes(): void {
   copyFileSync(consumer, join(project, "consumer.ts"));
   const flags =
     "--ignoreConfig --noEmit --strict --module nodenext --target es2022 --lib es2022,dom,dom.iterable --skipLibCheck false";
-  const compiler = join(repository, "node_modules/typescript/bin/tsc");
+  // The workspace installs TypeScript at its root, so resolve it from here.
+  const typescript = import.meta.resolve("typescript/package.json");
+  const compiler = join(dirname(fileURLToPath(typescript)), "bin/tsc");
   runTool(project, "node", [
     compiler,
     ...flags.split(" "),
@@ -111,7 +97,9 @@ function assertValues(loaded: ProbeResult["exports"]): void {
 }
 
 function check(argument: string | undefined): void {
-  installTarget(argument);
+  // The types of `ai` need `@types/json-schema`, which it doesn't install.
+  const extras = ["@types/json-schema"];
+  installTarget({ repository, project, name, argument, extras, runTool });
   const installed = join(project, "node_modules", name);
   assertImportable(installed);
   const manifest = JSON.parse(

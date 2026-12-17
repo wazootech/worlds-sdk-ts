@@ -8,6 +8,7 @@ version.
 | -------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------ |
 | `@wazootech/worlds-sdk`    | [`packages/sdk`](packages/sdk)       | [`@wazootech/worlds-sdk`](https://www.npmjs.com/package/@wazootech/worlds-sdk)       |
 | `@wazootech/worlds-libsql` | [`packages/libsql`](packages/libsql) | [`@wazootech/worlds-libsql`](https://www.npmjs.com/package/@wazootech/worlds-libsql) |
+| `@wazootech/tools`         | [`packages/tools`](packages/tools)   | [`@wazootech/tools`](https://www.npmjs.com/package/@wazootech/tools)                 |
 
 Start with the [SDK's README](packages/sdk/README.md). The other storage
 packages move in next (#391).

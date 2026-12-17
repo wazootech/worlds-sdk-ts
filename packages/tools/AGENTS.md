@@ -1,14 +1,15 @@
 # @wazootech/tools Agent Guide
 
-This repository contains Vercel AI SDK integration tools for Wazoo and Worlds
-platforms.
+This package holds Vercel AI SDK integration tools for Wazoo and Worlds. It
+lives in the Worlds core workspace (`wazootech/worlds-sdk-ts`), so install,
+format, lint and `bun run ci` run from the repository root.
 
 ## Commands
 
-- `bun install --frozen-lockfile --ignore-scripts` - Install dependencies.
+- `bun install` (at the root) - Install dependencies.
 - `bun run check` - Type check (`bun check`).
 - `bun test` - Run unit tests (`node:test`; the same files also run on Deno).
-- `bun run ci` - Format check, Oxlint, type check, tests.
+- `bun run ci` (at the root) - Format check, Oxlint, build, type check, tests.
 - `bun run build` - Build the published package into `dist/`.
 - `bun run check:package` - Pack `dist/`, install that file in an empty project,
   and use it on Node.js, Bun and Deno.
@@ -19,7 +20,7 @@ Family-wide rules live in the
 [wazootech workspace constitution](https://github.com/wazootech/workspace/blob/main/AGENTS.md#code-health-standards);
 this repo's specifics:
 
-- Before pushing, run `bun run ci` (fmt, lint, check, test); CI runs
+- Before pushing, run `bun run ci` at the root (fmt, lint, build, check, test); CI runs
   it on every pull request and push to `main`.
 - After writing tests, run `bun run mutation --mutate src/entity-matching.ts` on the
   source files they cover, one by one or with commas. Add `:10-40` to a path to

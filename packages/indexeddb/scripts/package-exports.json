@@ -1,0 +1,65 @@
+{
+  ".": {
+    "values": [
+      "IdbChunkStore",
+      "IndexeddbSearchIndex",
+      "IndexeddbStore",
+      "RRF_K",
+      "buildChunkFtsValue",
+      "buildChunkRecords",
+      "buildSearchResultId",
+      "cosineSimilarity",
+      "createIndexeddbWorldsSdk",
+      "createProjectingCommit",
+      "fuseWithRrf",
+      "projectChunks",
+      "refreshChunksForQuads",
+      "searchKeyword",
+      "searchVector",
+      "tokenize"
+    ],
+    "types": [
+      "IdbChunkStoreOptions",
+      "IndexeddbSearchIndexOptions",
+      "IndexeddbStoreOptions",
+      "IndexeddbTransaction",
+      "IndexeddbWorldsSdkOptions",
+      "ProjectingCommitOptions",
+      "ProjectorOptions",
+      "SearchChunkRecord"
+    ]
+  },
+  "./rdfjs-store": {
+    "values": ["IndexeddbStore"],
+    "types": ["IndexeddbStoreOptions", "IndexeddbTransaction"]
+  },
+  "./search-index": {
+    "values": [
+      "IdbChunkStore",
+      "IndexeddbSearchIndex",
+      "RRF_K",
+      "buildChunkFtsValue",
+      "buildChunkRecords",
+      "buildSearchResultId",
+      "cosineSimilarity",
+      "createProjectingCommit",
+      "fuseWithRrf",
+      "projectChunks",
+      "refreshChunksForQuads",
+      "searchKeyword",
+      "searchVector",
+      "tokenize"
+    ],
+    "types": [
+      "IdbChunkStoreOptions",
+      "IndexeddbSearchIndexOptions",
+      "ProjectingCommitOptions",
+      "ProjectorOptions",
+      "SearchChunkRecord"
+    ]
+  },
+  "./sdk": {
+    "values": ["createIndexeddbWorldsSdk"],
+    "types": ["IndexeddbWorldsSdkOptions"]
+  }
+}

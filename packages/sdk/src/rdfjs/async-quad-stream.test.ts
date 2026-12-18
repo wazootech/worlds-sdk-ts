@@ -1,0 +1,149 @@
+import { expect, test } from "bun:test";
+import type * as rdfjs from "@rdfjs/types";
+import { DataFactory } from "n3";
+import { AsyncQuadStream, type QuadSource } from "./async-quad-stream.ts";
+
+const { namedNode, quad } = DataFactory;
+const quads = ["a", "b", "c", "d"].map((name) =>
+  quad(namedNode(`urn:${name}`), namedNode("urn:p"), namedNode("urn:o")),
+);
+
+/** Probe counts how a source was used. */
+interface Probe {
+  opened: number;
+  pulled: number;
+  finished: boolean;
+}
+
+async function* slowly(items: rdfjs.Quad[]): AsyncGenerator<rdfjs.Quad> {
+  for (const item of items) {
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    yield item;
+  }
+}
+
+const sources: Record<
+  string,
+  (items: rdfjs.Quad[]) => AsyncIterable<rdfjs.Quad> | Iterable<rdfjs.Quad>
+> = {
+  sync: (items) => items,
+  async: slowly,
+};
+
+function probed(open: () => AsyncIterable<rdfjs.Quad> | Iterable<rdfjs.Quad>) {
+  const probe: Probe = { opened: 0, pulled: 0, finished: false };
+  const source: QuadSource = () => {
+    probe.opened++;
+    return (async function* () {
+      for await (const item of open()) {
+        probe.pulled++;
+        yield item;
+      }
+      probe.finished = true;
+    })();
+  };
+  return { probe, stream: new AsyncQuadStream(source) };
+}
+
+const names = (items: rdfjs.Quad[]) => items.map((item) => item.subject.value);
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+function collect(stream: AsyncQuadStream): Promise<rdfjs.Quad[]> {
+  return new Promise((resolve, reject) => {
+    const out: rdfjs.Quad[] = [];
+    stream.on("data", (item) => out.push(item));
+    stream.on("end", () => resolve(out));
+    stream.on("error", reject);
+  });
+}
+
+for (const [kind, of] of Object.entries(sources)) {
+  test(`flow mode emits every quad, then end (${kind})`, async () => {
+    const { stream } = probed(() => of(quads));
+    expect(names(await collect(stream))).toEqual(names(quads));
+  });
+
+  test(`pull mode reads every quad, then ends (${kind})`, async () => {
+    const { stream } = probed(() => of(quads));
+    const out: rdfjs.Quad[] = [];
+    await new Promise<void>((resolve) => {
+      stream.on("readable", () => {
+        let item: rdfjs.Quad | null;
+        while ((item = stream.read()) !== null) out.push(item);
+      });
+      stream.on("end", resolve);
+    });
+    expect(names(out)).toEqual(names(quads));
+  });
+
+  test(`only an end listener reads the source to its end (${kind})`, async () => {
+    const { probe, stream } = probed(() => of(quads));
+    await new Promise<void>((resolve) => stream.on("end", resolve));
+    expect(probe.finished).toBe(true);
+  });
+
+  for (const error of [undefined, new Error("stop")]) {
+    test(`destroy in a listener asks for no more quads (${kind}, ${error})`, async () => {
+      const { probe, stream } = probed(() => of(quads));
+      const seen: unknown[] = [];
+      const events: string[] = [];
+      stream.on("error", (failure) => seen.push(failure));
+      stream.on("end", () => events.push("end"));
+      stream.on("data", () => {
+        events.push("data");
+        stream.destroy(error);
+      });
+      await settle();
+      expect(events).toEqual(["data"]);
+      expect(probe.pulled).toBe(1);
+      expect(seen).toEqual(error ? [error] : []);
+      expect(stream.read()).toBeNull();
+    });
+  }
+}
+
+test("a source is not opened before a listener attaches, nor after destroy", async () => {
+  const { probe, stream } = probed(() => quads);
+  await settle();
+  expect(probe.opened).toBe(0);
+  stream.on("data", () => {});
+  stream.destroy();
+  await settle();
+  expect(probe.opened).toBe(0);
+});
+
+test("a source failure emits error and no end", async () => {
+  const stream = new AsyncQuadStream(async function* () {
+    yield quads[0]!;
+    throw new Error("read failed");
+  });
+  const events: string[] = [];
+  await new Promise<void>((resolve) => {
+    stream.on("data", () => events.push("data"));
+    stream.on("end", () => events.push("end"));
+    stream.on("error", (error) => {
+      events.push(error.message);
+      resolve();
+    });
+  });
+  await settle();
+  expect(events).toEqual(["data", "read failed"]);
+});
+
+test("a data listener added in pull mode gets the buffered quads", async () => {
+  const stream = new AsyncQuadStream(() => quads);
+  expect(stream.read()).toBeNull();
+  await settle();
+  expect(stream.read()?.subject.value).toBe("urn:a");
+  expect(names(await collect(stream))).toEqual(names(quads.slice(1)));
+});
+
+test("a once listener that removes itself does not skip its neighbour", async () => {
+  const stream = new AsyncQuadStream(() => quads);
+  const calls: string[] = [];
+  stream.once("data", () => calls.push("once"));
+  stream.on("data", () => calls.push("on"));
+  await new Promise<void>((resolve) => stream.on("end", resolve));
+  expect(calls).toEqual(["once", "on", "on", "on", "on"]);
+  expect(stream.listenerCount("data")).toBe(1);
+});

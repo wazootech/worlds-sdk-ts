@@ -1,7 +1,6 @@
 {
   ".": {
     "values": [
-      "MemoryStream",
       "SqliteConnectionDriver",
       "SqliteQuadStore",
       "SqliteSchemaBuilder",
@@ -130,7 +129,7 @@
     ]
   },
   "./rdfjs-store": {
-    "values": ["MemoryStream", "SqliteStore"],
+    "values": ["SqliteStore"],
     "types": ["SqliteStoreOptions", "SqliteTransaction"]
   },
   "./schema": {

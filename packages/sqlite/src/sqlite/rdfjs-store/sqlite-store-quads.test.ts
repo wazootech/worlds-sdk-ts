@@ -46,19 +46,18 @@ test("SqliteStore - counts a graph larger than a page with one aggregate", () =>
   }
 });
 
-test("SqliteStore - match pulls ordered SQLite pages on demand", () => {
+test("SqliteStore - match reads ordered SQLite pages once consumed", async () => {
   const { store, statements } = seedStore();
   try {
     const stream = store.match(null, null, null, graph);
     assertEquals(statements, []);
-    assertEquals(stream.read()?.subject.value, "urn:a");
-    assertEquals(statements.length, 1);
-    assertEquals(stream.read()?.subject.value, "urn:b");
-    assertEquals(statements.length, 1);
-    assertEquals(
-      [...stream].map((q) => q.subject.value),
-      ["urn:c", "urn:d", "urn:e"],
-    );
+    const subjects = await new Promise<string[]>((resolve, reject) => {
+      const out: string[] = [];
+      stream.on("data", (q) => out.push(q.subject.value));
+      stream.on("end", () => resolve(out));
+      stream.on("error", reject);
+    });
+    assertEquals(subjects, ["urn:a", "urn:b", "urn:c", "urn:d", "urn:e"]);
     assertEquals(statements.length, 3);
   } finally {
     store.close();

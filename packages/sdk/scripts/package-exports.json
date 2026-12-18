@@ -313,8 +313,14 @@
     ]
   },
   "./rdfjs": {
-    "values": ["RdfjsQuadStore", "RdfjsSearchIndex", "recordPatchProvenance"],
+    "values": [
+      "AsyncQuadStream",
+      "RdfjsQuadStore",
+      "RdfjsSearchIndex",
+      "recordPatchProvenance"
+    ],
     "types": [
+      "QuadSource",
       "RdfjsQuadStoreOptions",
       "RecordPatchProvenanceOptions",
       "RecordedProvenance"

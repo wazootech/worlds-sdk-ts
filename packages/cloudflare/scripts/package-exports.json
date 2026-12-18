@@ -6,7 +6,6 @@
       "D1ConnectionDriver",
       "D1ProvenanceStore",
       "D1QuadStore",
-      "D1QuadStream",
       "D1RdfjsStore",
       "D1SchemaBuilder",
       "D1SearchIndexProjector",
@@ -100,7 +99,7 @@
     ]
   },
   "./rdfjs-store": {
-    "values": ["D1QuadStream", "D1RdfjsStore"],
+    "values": ["D1RdfjsStore"],
     "types": ["D1RdfjsStoreOptions", "D1Transaction"]
   },
   "./schema": {

@@ -125,6 +125,21 @@ test("embedding path merges close vectors and separates distinct ones", async ()
   assert.deepStrictEqual(far.id !== base.id, true);
 });
 
+test("an embedding of another width falls back to the name instead of throwing", async () => {
+  const resolver = new EntityResolver();
+  const melanie = await resolver.resolve({
+    name: "Melanie",
+    embedding: [1, 0],
+  });
+  await resolver.resolve({ name: "Ezra", embedding: [0, 1, 0] });
+  const again = await resolver.resolve({
+    name: "Melanie",
+    embedding: [1, 0, 0],
+  });
+  assert.deepStrictEqual(again.matched, true);
+  assert.deepStrictEqual(again.id, melanie.id);
+});
+
 test("merge keeps targetId and removes sourceId", async () => {
   const ids = ["urn:entity:anna", "urn:entity:bob"];
   const resolver = new EntityResolver(undefined, {

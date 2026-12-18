@@ -320,6 +320,7 @@
       "recordPatchProvenance"
     ],
     "types": [
+      "AsyncQuadStreamOptions",
       "QuadSource",
       "RdfjsQuadStoreOptions",
       "RecordPatchProvenanceOptions",

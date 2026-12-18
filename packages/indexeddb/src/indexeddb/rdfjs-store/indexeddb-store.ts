@@ -43,10 +43,10 @@
 import type * as rdfjs from "@rdfjs/types";
 import { DataFactory } from "@wazootech/sparql-engine";
 import { quadKey, toQuadRow } from "@/indexeddb/rdfjs-store/quad-record.ts";
-import { AsyncQuadStream } from "@wazootech/worlds-sdk/rdfjs";
+import type { AsyncQuadStream } from "@wazootech/worlds-sdk/rdfjs";
 import {
   boundPositions,
-  cursorQuads,
+  cursorQuadStream,
 } from "@/indexeddb/rdfjs-store/idb-cursor-quads.ts";
 import { type ChunkWrite, writeChunks } from "./chunk-write.ts";
 import { DB_VERSION, upgradeSchema } from "@/indexeddb/schema.ts";
@@ -346,11 +346,9 @@ export class IndexeddbStore implements rdfjs.Store<rdfjs.Quad> {
     graph?: rdfjs.Term | null,
   ): AsyncQuadStream {
     const bound = boundPositions([subject, predicate, object, graph]);
-    return new AsyncQuadStream(() =>
-      cursorQuads(
-        async () => this.openMatchCursor(await this.openDb(), bound, false),
-        bound,
-      ),
+    return cursorQuadStream(
+      async () => this.openMatchCursor(await this.openDb(), bound, false),
+      bound,
     );
   }
 
@@ -393,12 +391,10 @@ export class IndexeddbStore implements rdfjs.Store<rdfjs.Quad> {
     graph?: rdfjs.Term | null,
   ): AsyncQuadStream {
     const bound = boundPositions([subject, predicate, object, graph]);
-    const stream = new AsyncQuadStream(() =>
-      cursorQuads(
-        async () => this.openMatchCursor(await this.openDb(), bound, true),
-        bound,
-        (cursor) => cursor.delete(),
-      ),
+    const stream = cursorQuadStream(
+      async () => this.openMatchCursor(await this.openDb(), bound, true),
+      bound,
+      (cursor) => cursor.delete(),
     );
     // The live count refreshes once the deletion cursor completes.
     stream.on("end", () => {

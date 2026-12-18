@@ -147,3 +147,43 @@ test("a once listener that removes itself does not skip its neighbour", async ()
   expect(calls).toEqual(["once", "on", "on", "on", "on"]);
   expect(stream.listenerCount("data")).toBe(1);
 });
+
+test("pull mode stops asking the source a highWaterMark past what was read", async () => {
+  const many = Array.from({ length: 100 }, (_, index) => quads[index % 4]!);
+  let pulled = 0;
+  const limited = new AsyncQuadStream(
+    function* () {
+      for (const item of many) {
+        pulled++;
+        yield item;
+      }
+    },
+    { highWaterMark: 4 },
+  );
+  expect(limited.read()).toBeNull();
+  await settle();
+  expect(pulled).toBe(4);
+  for (let index = 0; index < 3; index++) limited.read();
+  await settle();
+  expect(pulled).toBe(7);
+  const rest: rdfjs.Quad[] = [];
+  await new Promise<void>((resolve) => {
+    limited.on("readable", () => {
+      let next: rdfjs.Quad | null;
+      while ((next = limited.read()) !== null) rest.push(next);
+    });
+    limited.on("end", resolve);
+  });
+  expect(pulled).toBe(100);
+  expect(rest.length).toBe(97);
+});
+
+test("once, addListener and prependListener start the stream like on", async () => {
+  for (const method of ["once", "addListener", "prependListener"] as const) {
+    const stream = new AsyncQuadStream(() => quads);
+    const first = await new Promise<rdfjs.Quad>((resolve) =>
+      stream[method]("data", resolve),
+    );
+    expect(first.subject.value).toBe("urn:a");
+  }
+});

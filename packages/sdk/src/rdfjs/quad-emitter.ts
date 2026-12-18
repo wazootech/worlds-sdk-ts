@@ -1,12 +1,4 @@
-/**
- * QuadListener is a listener of a QuadEmitter event. Its never[] parameters
- * accept a listener of any arguments, as Node's any[] does; emit() passes
- * the arguments it is given.
- */
-export type QuadListener = (...args: never[]) => void;
-
-/** StoredListener is a QuadListener as QuadEmitter stores and calls it. */
-export type StoredListener = (...args: unknown[]) => void;
+import type { ListenerFor, StoredListener } from "./quad-events.ts";
 
 /**
  * QuadEmitter implements the EventEmitter surface the `rdfjs.Stream`
@@ -19,61 +11,66 @@ export class QuadEmitter {
   private maxListeners = 10;
 
   /** on adds a listener to the end of an event's list. */
-  public on(eventName: string | symbol, listener: QuadListener): this {
-    this.listenerMap.set(eventName, [
-      ...this.listeners(eventName),
-      listener as StoredListener,
-    ]);
-    return this;
+  public on<E extends string | symbol>(
+    eventName: E,
+    listener: ListenerFor<E>,
+  ): this {
+    return this.add(eventName, listener as StoredListener, false);
   }
 
   /** addListener is on. */
-  public addListener(eventName: string | symbol, listener: QuadListener): this {
+  public addListener<E extends string | symbol>(
+    eventName: E,
+    listener: ListenerFor<E>,
+  ): this {
     return this.on(eventName, listener);
   }
 
   /** once adds a listener that removes itself after one call. */
-  public once(eventName: string | symbol, listener: QuadListener): this {
-    return this.on(eventName, this.onceWrapper(eventName, listener));
+  public once<E extends string | symbol>(
+    eventName: E,
+    listener: ListenerFor<E>,
+  ): this {
+    return this.add(
+      eventName,
+      this.onceWrapper(eventName, listener as StoredListener),
+      false,
+    );
   }
 
   /** prependListener adds a listener to the start of an event's list. */
-  public prependListener(
-    eventName: string | symbol,
-    listener: QuadListener,
+  public prependListener<E extends string | symbol>(
+    eventName: E,
+    listener: ListenerFor<E>,
   ): this {
-    this.listenerMap.set(eventName, [
-      listener as StoredListener,
-      ...this.listeners(eventName),
-    ]);
-    return this;
+    return this.add(eventName, listener as StoredListener, true);
   }
 
   /** prependOnceListener prepends a listener that removes itself after one call. */
-  public prependOnceListener(
-    eventName: string | symbol,
-    listener: QuadListener,
+  public prependOnceListener<E extends string | symbol>(
+    eventName: E,
+    listener: ListenerFor<E>,
   ): this {
-    return this.prependListener(
+    return this.add(
       eventName,
-      this.onceWrapper(eventName, listener),
+      this.onceWrapper(eventName, listener as StoredListener),
+      true,
     );
   }
 
   /** removeListener removes one listener from an event's list. */
-  public removeListener(
-    eventName: string | symbol,
-    listener: QuadListener,
+  public removeListener<E extends string | symbol>(
+    eventName: E,
+    listener: ListenerFor<E>,
   ): this {
-    const list = this.listenerMap.get(eventName);
-    const index = list?.indexOf(listener as StoredListener) ?? -1;
-    if (list && index >= 0) list.splice(index, 1);
-    if (list?.length === 0) this.listenerMap.delete(eventName);
-    return this;
+    return this.remove(eventName, listener as StoredListener);
   }
 
   /** off is removeListener. */
-  public off(eventName: string | symbol, listener: QuadListener): this {
+  public off<E extends string | symbol>(
+    eventName: E,
+    listener: ListenerFor<E>,
+  ): this {
     return this.removeListener(eventName, listener);
   }
 
@@ -117,18 +114,42 @@ export class QuadEmitter {
     return this.listenerMap.get(eventName)?.length ?? 0;
   }
 
-  /** eventNames returns the events that have had listeners. */
+  /** eventNames returns the events that have listeners. */
   public eventNames(): Array<string | symbol> {
     return [...this.listenerMap.keys()];
   }
 
+  private add(
+    eventName: string | symbol,
+    listener: StoredListener,
+    prepend: boolean,
+  ): this {
+    const list = this.listeners(eventName);
+    if (prepend) list.unshift(listener);
+    else list.push(listener);
+    this.listenerMap.set(eventName, list);
+    this.listenerAdded(eventName);
+    return this;
+  }
+
+  /** listenerAdded runs after any method adds a listener. */
+  protected listenerAdded(_eventName: string | symbol): void {}
+
+  private remove(eventName: string | symbol, listener: StoredListener): this {
+    const list = this.listenerMap.get(eventName);
+    const index = list?.indexOf(listener) ?? -1;
+    if (list && index >= 0) list.splice(index, 1);
+    if (list?.length === 0) this.listenerMap.delete(eventName);
+    return this;
+  }
+
   private onceWrapper(
     eventName: string | symbol,
-    listener: QuadListener,
-  ): QuadListener {
-    const wrapper: QuadListener = (...args: never[]) => {
-      this.removeListener(eventName, wrapper);
-      (listener as StoredListener).apply(this, args);
+    listener: StoredListener,
+  ): StoredListener {
+    const wrapper: StoredListener = (...args) => {
+      this.remove(eventName, wrapper);
+      listener.apply(this, args);
     };
     return wrapper;
   }

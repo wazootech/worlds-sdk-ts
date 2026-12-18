@@ -1,4 +1,5 @@
 import type * as rdfjs from "@rdfjs/types";
+import { AsyncQuadStream } from "@wazootech/worlds-sdk/rdfjs";
 import {
   fromQuadRow,
   type QuadRow,
@@ -51,11 +52,12 @@ function nextCursor(
 /**
  * cursorQuads yields the quads of an IndexedDB cursor that hold every bound
  * term, since the cursor scans only one index. onRecord runs on the live
- * cursor before it advances (removeMatches deletes there). The cursor
- * advances in the microtasks after each event, so its transaction stays
- * active.
+ * cursor before it advances (removeMatches deletes there), unless signal
+ * has aborted. The cursor advances in the microtasks after each event, so
+ * its transaction stays active.
  */
-export async function* cursorQuads(
+async function* cursorQuads(
+  signal: AbortSignal,
   open: () => Promise<IDBRequest<IDBCursorWithValue | null>>,
   bound: BoundPosition[],
   onRecord?: (cursor: IDBCursorWithValue) => void,
@@ -63,7 +65,8 @@ export async function* cursorQuads(
   const request = await open();
   for (;;) {
     const cursor = await nextCursor(request);
-    if (cursor === null) return;
+    // A destroyed stream may still be awaiting this record: leave it alone.
+    if (cursor === null || signal.aborted) return;
     const quad = fromQuadRow(cursor.value as QuadRow);
     if (matchesAll(quad, bound)) {
       onRecord?.(cursor);
@@ -71,4 +74,19 @@ export async function* cursorQuads(
     }
     cursor.continue();
   }
+}
+
+/**
+ * cursorQuadStream streams cursorQuads. It never pauses the cursor, since a
+ * paused cursor's transaction would commit under it.
+ */
+export function cursorQuadStream(
+  open: () => Promise<IDBRequest<IDBCursorWithValue | null>>,
+  bound: BoundPosition[],
+  onRecord?: (cursor: IDBCursorWithValue) => void,
+): AsyncQuadStream {
+  return new AsyncQuadStream(
+    (signal) => cursorQuads(signal, open, bound, onRecord),
+    { highWaterMark: Infinity },
+  );
 }

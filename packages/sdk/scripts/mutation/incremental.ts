@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { runTool } from "../run-tool.ts";
+import { runTool } from "../../../../scripts/run-tool.ts";
 
 /** Files outside src/ that can change what a test run does; the lockfile is the workspace's. */
 const inputs = [

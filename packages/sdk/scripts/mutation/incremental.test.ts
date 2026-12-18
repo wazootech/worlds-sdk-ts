@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import process from "node:process";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import { runTool } from "../run-tool.ts";
+import { runTool } from "../../../../scripts/run-tool.ts";
 import { fingerprint, keepIfValid } from "./incremental.ts";
 import { countReused } from "./stryker.ts";
 

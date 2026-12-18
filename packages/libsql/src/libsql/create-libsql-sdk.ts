@@ -10,6 +10,7 @@ import {
   LibsqlSearchIndexProjector,
 } from "@/libsql/search-index/mod.ts";
 import { LibsqlQuadStore } from "./quad-store/mod.ts";
+import { HISTORY_OFF } from "@wazootech/worlds-sqlite/sql-core";
 import { createLibsqlProvenance } from "./provenance/libsql-provenance.ts";
 
 import type { LibsqlWorldsSdkBaseOptions } from "./libsql-sdk-base-options.ts";
@@ -94,13 +95,14 @@ export async function createLibsqlWorldsSdk(
     quadStore,
     searchIndex,
     sparqlEngine,
-    ...(options.provenance?.enabled &&
-      createLibsqlProvenance({
-        connection,
-        store: libsqlRdfjsStore,
-        searchQueryBuilder: searchQuery,
-        maxLookupChunkSize: options.maxLookupChunkSize,
-        chains: options.provenance.history,
-      })),
+    ...(options.provenance?.enabled
+      ? createLibsqlProvenance({
+          connection,
+          store: libsqlRdfjsStore,
+          searchQueryBuilder: searchQuery,
+          maxLookupChunkSize: options.maxLookupChunkSize,
+          chains: options.provenance.history,
+        })
+      : { history: HISTORY_OFF }),
   });
 }

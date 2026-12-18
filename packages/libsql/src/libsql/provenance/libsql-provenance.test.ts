@@ -172,3 +172,16 @@ test("libsql provenance: a commit after erasing the newest record still counts a
     ["blue"],
   );
 });
+
+test("libsql provenance: off by default, provenance and history calls say so", async () => {
+  const client = createClient({ url: ":memory:" });
+  const sdk = await createLibsqlWorldsSdk({ client, vectorDimensions: 32 });
+  await assert.rejects(() => sdk.provenance({}), {
+    message: "Provenance is not configured.",
+  });
+  for (const call of [() => sdk.startHistory(), () => sdk.historyStart()]) {
+    await assert.rejects(call, {
+      message: "History is not configured: turn on provenance.",
+    });
+  }
+});

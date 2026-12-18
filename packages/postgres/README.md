@@ -8,7 +8,7 @@
   <a href="https://www.npmjs.com/package/@wazootech/worlds-postgres"><img src="https://img.shields.io/npm/v/@wazootech/worlds-postgres" alt="npm" /></a>
   <a href="https://www.npmjs.com/package/@wazootech/worlds-postgres"><img src="https://img.shields.io/npm/dm/%40wazootech%2Fworlds-postgres" alt="npm downloads" /></a>
   <a href="https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/postgres"><img src="https://img.shields.io/badge/GitHub-black?logo=github" alt="GitHub" /></a>
-  <a href="https://deepwiki.com/wazootech/worlds-postgres"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
+  <a href="https://deepwiki.com/wazootech/worlds-sdk-ts"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
 </p>
 
 PostgreSQL quad store and search index for
@@ -173,7 +173,7 @@ PATH. CI runs that on Linux and Windows.
 
 This package releases with the rest of the Worlds core at one shared version;
 see [Releases](../sdk/README.md#releases).
-Versions before 0.16.0 were published from the old `wazootech/worlds-postgres` repository.
+Versions before 0.16.0 were published from the old `wazootech-archive/worlds-postgres` repository.
 
 ## License
 

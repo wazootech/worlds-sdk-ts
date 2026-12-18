@@ -17,7 +17,7 @@ cross-backend interchangeability lives at the `@wazootech/worlds-sdk` `WorldsSdk
 ## Status
 
 Two layers (plan:
-[worlds-sqlite#1](https://github.com/wazootech/worlds-sqlite/issues/1)):
+[worlds-sqlite#1](https://github.com/wazootech/worlds-sdk-ts/issues/409)):
 
 - **Layer 1 — RDF/JS quad primitive (`SqliteStore`): landed.** The store moved
   here from `@wazootech/sparql-engine/sqlite` (packaged with the worlds impl per the
@@ -27,7 +27,7 @@ Two layers (plan:
   engine. Published as `@wazootech/worlds-sqlite` (root + `./rdfjs-store` subpath).
 - **Layer 2 — Worlds impl (`createSqliteWorldsSdk`): landed.** The full L2 SDK
   surface shipped as part of the durable-backend parity campaign
-  ([worlds-sqlite#7](https://github.com/wazootech/worlds-sqlite/issues/7),
+  ([worlds-sqlite#7](https://github.com/wazootech-archive/worlds-sqlite/issues/7),
   tracked on [workspace#59](https://github.com/wazootech/workspace/issues/59)):
   FTS5 keyword search plus optional `sqlite-vec` hybrid search (RRF `k=60`),
   graceful keyword-only degradation when the extension is unavailable, and a
@@ -145,7 +145,7 @@ which must all be on your PATH. CI runs that on Linux and Windows.
 
 This package releases with the rest of the Worlds core at one shared version;
 see [Releases](../sdk/README.md#releases).
-Versions before 0.16.0 were published from the old `wazootech/worlds-sqlite` repository.
+Versions before 0.16.0 were published from the old `wazootech-archive/worlds-sqlite` repository.
 
 ## License
 

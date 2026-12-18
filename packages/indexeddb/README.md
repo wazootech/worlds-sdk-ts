@@ -145,7 +145,7 @@ remove one on purpose. Nothing is bundled into `dist/`, and `deps` in
 
 This package releases with the rest of the Worlds core at one shared version;
 see [Releases](../sdk/README.md#releases).
-Versions before 0.16.0 were published from the old `wazootech/worlds-indexeddb` repository.
+Versions before 0.16.0 were published from the old `wazootech-archive/worlds-indexeddb` repository.
 
 ## Design notes
 

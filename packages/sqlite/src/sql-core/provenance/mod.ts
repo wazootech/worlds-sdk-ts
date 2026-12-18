@@ -35,3 +35,9 @@ export type {
   QuerySqlProvenanceOptions,
   StoredQuadWithId,
 } from "./query-sql-provenance.ts";
+export { createSqlProvenance } from "./create-sql-provenance.ts";
+export type {
+  CreateSqlProvenanceOptions,
+  SqlProvenance,
+  StoredQuadPage,
+} from "./create-sql-provenance.ts";

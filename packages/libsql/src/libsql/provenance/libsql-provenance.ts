@@ -1,18 +1,12 @@
 import type * as rdfjs from "@rdfjs/types";
-import type {
-  ProvenanceQueryHandler,
-  ProvenanceQueryRequest,
-} from "@wazootech/worlds-sdk/quad-store";
 import {
   collectQuadsFromStream,
   hashQuad,
 } from "@wazootech/worlds-sdk/quad-store";
 import {
+  createSqlProvenance,
   type QuadsTableShape,
-  querySqlProvenance,
-  SqlHistory,
-  SqlProvenanceStore,
-  type StoredQuadWithId,
+  type SqlProvenance,
 } from "@wazootech/worlds-sqlite/sql-core";
 import { buildDeletionStatementsChunked } from "@/libsql/commit-patch-statements.ts";
 import { normalizeToSqlStatement } from "@/libsql/libsql-batch-executor.ts";
@@ -61,83 +55,62 @@ export interface LibsqlProvenanceOptions {
   /** maxLookupChunkSize is the ids per IN clause of an erase (default 800). */
   maxLookupChunkSize?: number;
 
-  /** history set to false leaves the correction chains out of provenance queries. */
+  /** chains set to false leaves the correction chains out of provenance queries. */
   chains?: boolean;
-}
-
-/** matchStoredQuads reads the quads matching a pattern with their stored ids, up to the limit. */
-async function matchStoredQuads(
-  connection: LibsqlConnectionDriver,
-  request: ProvenanceQueryRequest,
-): Promise<StoredQuadWithId[]> {
-  const limit = request.limit ?? Infinity;
-  const pattern = {
-    subject: request.subject ?? null,
-    predicate: request.predicate ?? null,
-    object: request.object ?? null,
-    graph: null,
-  };
-  const quads: StoredQuadWithId[] = [];
-  let afterQuadId: string | undefined;
-  for (;;) {
-    const pageSize = Math.min(
-      DEFAULT_LIBSQL_MATCH_PAGE_SIZE,
-      limit - quads.length,
-    );
-    const { rows } = await connection.execute(
-      buildMatchQuadsQuery(pattern, { afterQuadId, limit: pageSize }),
-    );
-    for (const row of rows) {
-      quads.push({ quadId: String(row.id), quad: quadFromLibsqlRow(row) });
-    }
-    if (rows.length < pageSize || quads.length >= limit) return quads;
-    afterQuadId = String(rows.at(-1)!.id);
-  }
 }
 
 /**
  * createLibsqlProvenance returns libsql's provenance query handler and
  * history, both over the shared sql-core tables.
  */
-export function createLibsqlProvenance(options: LibsqlProvenanceOptions): {
-  provenance: ProvenanceQueryHandler;
-  history: SqlHistory;
-} {
+export function createLibsqlProvenance(
+  options: LibsqlProvenanceOptions,
+): SqlProvenance {
   const { connection } = options;
-  const provenanceStore = new SqlProvenanceStore({ connection });
   const columns = LIBSQL_ROW_COLUMNS.map((column) =>
     TEXT_COLUMNS.has(column) ? blobTextColumn(column) : column,
   );
-  return {
-    provenance: {
-      provenanceQuery: (request) =>
-        querySqlProvenance(request, {
-          provenanceStore,
-          matchQuads: (pattern) => matchStoredQuads(connection, pattern),
-          chains: options.chains,
-        }),
+  return createSqlProvenance({
+    connection,
+    chains: options.chains,
+    pageSize: DEFAULT_LIBSQL_MATCH_PAGE_SIZE,
+    readPage: async ({ subject, predicate, object }, after, limit) => {
+      const pattern = {
+        subject: subject ?? null,
+        predicate: predicate ?? null,
+        object: object ?? null,
+        graph: null,
+      };
+      const page = { afterQuadId: after as string | undefined, limit };
+      const { rows } = await connection.execute(
+        buildMatchQuadsQuery(pattern, page),
+      );
+      return {
+        quads: rows.map((row) => ({
+          quadId: String(row.id),
+          quad: quadFromLibsqlRow(row),
+        })),
+        next: rows.length < limit ? undefined : String(rows.at(-1)!.id),
+      };
     },
-    history: new SqlHistory({
-      connection,
-      storedQuads: () => collectQuadsFromStream(options.store.match()),
-      selectRemoved: {
-        sql: `SELECT quad_id, ${columns.join(", ")} FROM history_removed`,
-      },
-      quadFromRow: quadFromLibsqlRow,
-      removeQuads: async (quads, statements) => {
-        const ids = quads.flatMap((quad) => idOf(quad) ?? []);
-        const deletions = buildDeletionStatementsChunked(
-          ids,
-          options.searchQueryBuilder,
-          options.maxLookupChunkSize ?? 800,
-        );
-        await connection.batch([
-          ...statements,
-          ...deletions.map(normalizeToSqlStatement),
-        ]);
-      },
-    }),
-  };
+    storedQuads: () => collectQuadsFromStream(options.store.match()),
+    selectRemoved: {
+      sql: `SELECT quad_id, ${columns.join(", ")} FROM history_removed`,
+    },
+    quadFromRow: quadFromLibsqlRow,
+    removeQuads: async (quads, statements) => {
+      const ids = quads.flatMap((quad) => idOf(quad) ?? []);
+      const deletions = buildDeletionStatementsChunked(
+        ids,
+        options.searchQueryBuilder,
+        options.maxLookupChunkSize ?? 800,
+      );
+      await connection.batch([
+        ...statements,
+        ...deletions.map(normalizeToSqlStatement),
+      ]);
+    },
+  });
 }
 
 /** idOf is a quad's ID, or null for one libsql cannot store. */

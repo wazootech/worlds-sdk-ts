@@ -70,6 +70,7 @@
       "buildSelectQuadRecords",
       "chunkProvenanceIds",
       "commitSqlPatch",
+      "createSqlProvenance",
       "generatePlaceholders",
       "planSqlProvenance",
       "querySqlProvenance",
@@ -86,6 +87,7 @@
       "ColumnMapping",
       "CommitCleanup",
       "CommitScope",
+      "CreateSqlProvenanceOptions",
       "PlanSqlProvenanceOptions",
       "ProvenanceEntry",
       "ProvenanceOptions",
@@ -106,6 +108,7 @@
       "SqlDialect",
       "SqlHistoryOptions",
       "SqlProjectionOptions",
+      "SqlProvenance",
       "SqlProvenancePlan",
       "SqlProvenanceStoreOptions",
       "SqlQuadPage",
@@ -113,6 +116,7 @@
       "SqlRebuildResult",
       "SqlStatement",
       "SqlWriteLimits",
+      "StoredQuadPage",
       "StoredQuadWithId"
     ]
   },

@@ -11,7 +11,7 @@
     },
     "packages/cloudflare": {
       "name": "@wazootech/worlds-cloudflare",
-      "version": "0.16.0",
+      "version": "0.16.1",
       "dependencies": {
         "@langchain/core": "^1.0.0",
         "@langchain/textsplitters": "^1.0.1",
@@ -33,7 +33,7 @@
     },
     "packages/indexeddb": {
       "name": "@wazootech/worlds-indexeddb",
-      "version": "0.16.0",
+      "version": "0.16.1",
       "dependencies": {
         "@rdfjs/types": "^2.0.1",
         "@wazootech/sparql-engine": "^0.5.19",
@@ -52,7 +52,7 @@
     },
     "packages/libsql": {
       "name": "@wazootech/worlds-libsql",
-      "version": "0.16.0",
+      "version": "0.16.1",
       "dependencies": {
         "@langchain/core": "^1.0.0",
         "@langchain/textsplitters": "^1.0.1",
@@ -74,7 +74,7 @@
     },
     "packages/postgres": {
       "name": "@wazootech/worlds-postgres",
-      "version": "0.16.0",
+      "version": "0.16.1",
       "dependencies": {
         "@electric-sql/pglite": "^0.6.0",
         "@electric-sql/pglite-pgvector": "^0.1.0",
@@ -95,7 +95,7 @@
     },
     "packages/sdk": {
       "name": "@wazootech/worlds-sdk",
-      "version": "0.16.0",
+      "version": "0.16.1",
       "dependencies": {
         "@rdfjs/types": "^2.0.1",
         "@wazootech/sparql-engine": "^0.5.19",
@@ -134,7 +134,7 @@
     },
     "packages/sqlite": {
       "name": "@wazootech/worlds-sqlite",
-      "version": "0.16.0",
+      "version": "0.16.1",
       "dependencies": {
         "@langchain/core": "^1.0.0",
         "@langchain/textsplitters": "^1.0.1",
@@ -157,7 +157,7 @@
     },
     "packages/tools": {
       "name": "@wazootech/tools",
-      "version": "0.16.0",
+      "version": "0.16.1",
       "dependencies": {
         "@wazootech/sparql-engine": "^0.5.19",
         "@wazootech/worlds-sdk": "workspace:*",

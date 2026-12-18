@@ -1,6 +1,6 @@
 {
   "name": "@wazootech/worlds-postgres",
-  "version": "0.16.0",
+  "version": "0.16.1",
   "description": "Store a Worlds knowledge graph in Postgres, with keyword search, optional pgvector search and SPARQL. Works with postgres.js, and with PGlite for tests.",
   "keywords": [
     "wazoo",

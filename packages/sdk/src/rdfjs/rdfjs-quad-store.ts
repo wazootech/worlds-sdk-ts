@@ -31,12 +31,14 @@ import type {
 } from "@/client/quad-store/mod.ts";
 import {
   collectAllQuads,
-  recordPatchProvenance,
-  storedIds,
+  type RecordedProvenance,
 } from "./rdfjs-quad-store-provenance.ts";
+import { planPatchProvenance } from "./plan-patch-provenance.ts";
 import { eraseFacts, InMemoryHistory } from "./rdfjs-quad-store-history.ts";
 
 export { recordPatchProvenance } from "./rdfjs-quad-store-provenance.ts";
+export { planPatchProvenance } from "./plan-patch-provenance.ts";
+export type { PlannedProvenance } from "./plan-patch-provenance.ts";
 export type {
   RecordedProvenance,
   RecordPatchProvenanceOptions,
@@ -54,6 +56,17 @@ export interface RdfjsQuadStoreOptions {
     patch: import("@/client/quad-store/mod.ts").Patch,
     context?: import("@/client/quad-store/mod.ts").TransactionContext,
   ) => Promise<void>;
+
+  /**
+   * recordingCommit optionally persists a patch together with its provenance
+   * records, for a durable store that writes both in one transaction (see
+   * planPatchProvenance). It returns what it recorded, and the store then
+   * records nothing itself. `commit` still runs erase's writes.
+   */
+  recordingCommit?: (
+    patch: Patch,
+    context?: TransactionContext,
+  ) => Promise<RecordedProvenance>;
 
   /**
    * provenanceStore optionally overrides the sidecar provenance store.
@@ -186,24 +199,23 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
     patch: Patch,
     context?: TransactionContext,
   ): Promise<CommitResult> {
-    const replacing = context?.importMode === "replace";
-    const priorQuads = replacing ? await collectAllQuads(this.store) : [];
-    const existingQuadIds = await storedIds(
-      this.store,
-      replacing ? priorQuads : [...patch.insertions, ...patch.deletions],
-      replacing,
-    );
-    await this.write(patch, context);
-    const { commitId, removed } = await recordPatchProvenance({
-      provenanceStore: this.provenanceStore,
-      patch,
-      context,
-      priorQuads,
-      existingQuadIds,
-    });
+    const commit = this.options?.recordingCommit ?? this.writeThenRecord;
+    const { commitId, removed } = await commit(patch, context);
     this.history.keep(removed);
     return commitId === undefined ? {} : { commitId };
   }
+
+  /** writeThenRecord writes a patch, then appends its records to the provenance store. */
+  private readonly writeThenRecord = async (
+    patch: Patch,
+    context?: TransactionContext,
+  ): Promise<RecordedProvenance> => {
+    const plan = await planPatchProvenance(this.store, patch, context);
+    await this.write(patch, context);
+    for (const record of plan.records)
+      await this.provenanceStore.record(record);
+    return plan;
+  };
 
   /** write runs the configured write path, or writes straight to the store. */
   private write(patch: Patch, context?: TransactionContext): Promise<void> {

@@ -37,6 +37,8 @@ export interface IdbChunkStoreOptions {
   chunkStoreName?: string;
   /** storeName is the quad object store, created on upgrade if missing (defaults to "quads"). */
   storeName?: string;
+  /** provenanceStoreName is the provenance object store, created on upgrade if missing (defaults to "provenance"). */
+  provenanceStoreName?: string;
 }
 
 /** txDone resolves when an IndexedDB transaction settles. */
@@ -67,9 +69,7 @@ export class IdbChunkStore {
    * missing object store through the schema shared with IndexeddbStore.
    */
   public openDb(): Promise<IDBDatabase> {
-    if (this.dbPromise) {
-      return this.dbPromise;
-    }
+    if (this.dbPromise) return this.dbPromise;
     this.dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
       const factory = globalThis.indexedDB;
       if (!factory) {
@@ -86,6 +86,7 @@ export class IdbChunkStore {
         upgradeSchema(request, event.oldVersion, {
           quadStoreName: this.options.storeName ?? "quads",
           chunkStoreName: this.chunkStoreName,
+          provenanceStoreName: this.options.provenanceStoreName,
         });
       request.onsuccess = () => resolve(request.result);
       request.onerror = () =>

@@ -184,6 +184,14 @@ Versions before 0.16.0 were published from the old `wazootech-archive/worlds-ind
   failed write leaves the prior quads and chunks untouched. Embedding cannot run
   inside the transaction, since IndexedDB transactions auto-commit across an
   await of a non-IndexedDB promise.
+- **Provenance and history** — every commit (imports and SPARQL updates)
+  writes its provenance records to a `provenance` object store in the same
+  IndexedDB transaction as its quads, so a failed commit records nothing.
+  `IdbProvenanceStore` reads them back, and they survive reopening the
+  database. What a commit records is the SDK's (`planPatchProvenance`): only
+  real changes, one commit ID per commit. History (`startHistory`, `stateAt`)
+  keeps the text of removed facts in memory, as the SDK's in-memory store does,
+  so it lasts until the page reloads.
 - **Async surface** — IndexedDB is inherently asynchronous: `match()` returns an
   async cursor-backed RDF/JS stream (the engine and SDK already read async
   streams), `countQuads()`/`getQuads()` return promises, and `size` is a live

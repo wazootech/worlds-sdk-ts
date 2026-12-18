@@ -37,7 +37,7 @@ jobs:
           packages/libsql/src/libsql/rdfjs-store/libsql-rdfjs-store.test.ts 394
           packages/libsql/src/libsql/search-index/libsql-search-index.test.ts 351
           packages/libsql/src/libsql/search-index/libsql-search-query-builder.ts 135
-          packages/indexeddb/src/indexeddb/rdfjs-store/indexeddb-store.ts 274
+          packages/indexeddb/src/indexeddb/rdfjs-store/indexeddb-store.ts 269
           packages/indexeddb/src/indexeddb/search-index/idb-chunk-store.ts 181
           packages/indexeddb/src/indexeddb/search-index/js-search-engine.ts 138
           packages/postgres/src/postgres/rdfjs-store/postgres-rdfjs-store.ts 275

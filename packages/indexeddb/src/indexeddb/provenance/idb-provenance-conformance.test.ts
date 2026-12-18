@@ -1,0 +1,169 @@
+import "fake-indexeddb/auto";
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DataFactory } from "@wazootech/sparql-engine";
+import {
+  type HistoryConformanceSubject,
+  runHistoryConformanceSuite,
+  runProvenanceConformanceSuite,
+} from "@wazootech/worlds-sdk/testing";
+import { IndexeddbStore } from "@/indexeddb/rdfjs-store/indexeddb-store.ts";
+import { IdbChunkStore } from "@/indexeddb/search-index/idb-chunk-store.ts";
+import { createProjectingCommit } from "@/indexeddb/search-index/idb-projecting-commit.ts";
+import { toQuadRow } from "@/indexeddb/rdfjs-store/quad-record.ts";
+import { createIndexeddbWorldsSdk } from "@/indexeddb/sdk/create-indexeddb-sdk.ts";
+import { createIdbQuadStore } from "./create-idb-quad-store.ts";
+
+const { namedNode, literal, quad } = DataFactory;
+
+/** failNextRecordAdd makes the next provenance record write throw once, after the quad writes of its transaction. */
+function failNextRecordAdd(): void {
+  const proto = IDBObjectStore.prototype;
+  const add = proto.add;
+  proto.add = function (this: IDBObjectStore, ...args) {
+    if (this.name !== "provenance") return add.apply(this, args);
+    proto.add = add;
+    throw new Error("injected provenance write failure");
+  };
+}
+
+/** createSubject opens a fresh database and wires the quad store as createIndexeddbWorldsSdk does. */
+async function createSubject(dbName = `prov-${crypto.randomUUID()}`) {
+  const store = new IndexeddbStore({ dbName });
+  const chunkStore = new IdbChunkStore({ dbName });
+  await chunkStore.openDb();
+  const commit = createProjectingCommit({
+    store,
+    chunkStore,
+    provenance: true,
+  });
+  const quadStore = createIdbQuadStore(store, commit);
+  const subject: HistoryConformanceSubject = {
+    commit: async (patch, context) => {
+      await quadStore
+        .createTransaction()
+        .removeQuads(patch.deletions)
+        .addQuads(patch.insertions)
+        .commit(context);
+    },
+    storedQuads: () => store.getQuads(),
+    records: () => quadStore.provenanceStore.list(),
+    failNextWrite: failNextRecordAdd,
+    startHistory: () => quadStore.startHistory(),
+    stopHistory: () => quadStore.stopHistory(),
+    stateAt: (request) => quadStore.stateAt(request),
+    erase: (quads) => quadStore.erase({ quads }),
+  };
+  return { store, quadStore, subject };
+}
+
+type Report = Awaited<ReturnType<typeof runProvenanceConformanceSuite>>;
+
+const failures = (report: Report) =>
+  report.results.flatMap((r) => r.failures.map((f) => `${r.name}: ${f}`));
+
+test("provenance suite - IndexedDB passes every case", async () => {
+  const report = await runProvenanceConformanceSuite({
+    create: async () => (await createSubject()).subject,
+  });
+  assert.deepStrictEqual(failures(report), []);
+  assert.deepStrictEqual(report.notes ?? [], []);
+  assert.deepStrictEqual(report.results.length, 9);
+});
+
+test("history suite - IndexedDB passes every case", async () => {
+  const report = await runHistoryConformanceSuite({
+    create: async () => (await createSubject()).subject,
+  });
+  assert.deepStrictEqual(failures(report), []);
+  assert.deepStrictEqual(report.notes ?? [], []);
+  assert.deepStrictEqual(report.results.length, 8);
+});
+
+const fact = (object: string) =>
+  quad(namedNode("urn:s"), namedNode("urn:p"), literal(object));
+
+test("a commit whose record write fails stores neither its quads nor its records", async () => {
+  const { store, subject } = await createSubject();
+  await subject.commit({ insertions: [fact("one")], deletions: [] });
+  const before = await subject.records();
+  failNextRecordAdd();
+  await assert.rejects(
+    subject.commit({ insertions: [fact("two")], deletions: [fact("one")] }),
+  );
+  assert.deepStrictEqual(await subject.records(), before);
+  const stored = await store.getQuads();
+  assert.deepStrictEqual(
+    stored.map((q) => q.object.value),
+    ["one"],
+  );
+});
+
+test("records survive reopening the database", async () => {
+  const dbName = `prov-${crypto.randomUUID()}`;
+  const first = await createSubject(dbName);
+  await first.subject.commit({ insertions: [fact("one")], deletions: [] });
+  await first.subject.commit({
+    insertions: [fact("two")],
+    deletions: [fact("one")],
+  });
+  const recorded = await first.subject.records();
+  first.store.close();
+  const second = await createSubject(dbName);
+  assert.deepStrictEqual(await second.subject.records(), recorded);
+  assert.deepStrictEqual(
+    recorded.map((r) => r.type),
+    ["write", "remove", "write"],
+  );
+});
+
+test("createIndexeddbWorldsSdk records imports and SPARQL updates durably", async () => {
+  const dbName = `prov-${crypto.randomUUID()}`;
+  const sdk = await createIndexeddbWorldsSdk({ dbName });
+  await sdk.import({
+    source: { kind: "quads", quads: [fact("one")] },
+    provenance: { writer: "importer" },
+  });
+  await sdk.sparql({
+    query:
+      "DELETE DATA { <urn:s> <urn:p> 'one' } ; INSERT DATA { <urn:s> <urn:p> 'two' }",
+  });
+  const reopened = await createIndexeddbWorldsSdk({ dbName });
+  const { results } = await reopened.provenance({});
+  assert.deepStrictEqual(
+    results.map((r) => [r.quad.object.value, r.records.map((x) => x.type)]),
+    [["two", ["write"]]],
+  );
+  const [removed] = results[0]!.history.supersedes;
+  assert.deepStrictEqual(
+    [removed?.type, removed?.writer],
+    ["remove", undefined],
+  );
+});
+
+test("a version 3 database upgrades in place and keeps its quads", async () => {
+  const dbName = `prov-${crypto.randomUUID()}`;
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(dbName, 3);
+    request.onupgradeneeded = () => {
+      const quads = request.result.createObjectStore("quads", {
+        keyPath: "key",
+      });
+      for (const name of ["skey", "pkey", "okey", "gkey"]) {
+        quads.createIndex(name, name);
+      }
+      quads.put(toQuadRow(fact("old")));
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  db.close();
+  const { store, subject } = await createSubject(dbName);
+  await subject.commit({ insertions: [fact("new")], deletions: [] });
+  const stored = await store.getQuads();
+  assert.deepStrictEqual(stored.map((q) => q.object.value).sort(), [
+    "new",
+    "old",
+  ]);
+  assert.deepStrictEqual((await subject.records()).length, 1);
+});

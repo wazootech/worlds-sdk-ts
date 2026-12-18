@@ -132,7 +132,9 @@ export async function createIdbSubject(
     index,
     failNextChunkWrite: () => failNextChunkPut(chunkStore.chunkStoreName),
     laterWriteFailures,
-    commit,
+    commit: async (patch, context) => {
+      await commit(patch, context);
+    },
     storedQuads: () => collectQuads(store),
     chunkedQuadIds: async () =>
       (await chunkStore.getAllChunks()).map((chunk) => chunk.quad_id),

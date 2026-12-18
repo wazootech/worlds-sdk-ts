@@ -478,10 +478,8 @@ account. CI runs both on Linux, and the package check on Windows too.
 ## Releases
 
 This package releases with the rest of the Worlds core at one shared version;
-see [Releases](../sdk/README.md#releases). Until the first such release it is
-private here, so the root [Publish workflow](../../.github/workflows/publish.yml)
-skips it, and npm keeps the versions published from the old
-`wazootech/worlds-cloudflare` repository (#391).
+see [Releases](../sdk/README.md#releases).
+Versions before 0.16.0 were published from the old `wazootech/worlds-cloudflare` repository.
 
 ## License
 

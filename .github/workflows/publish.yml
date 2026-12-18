@@ -15,7 +15,9 @@ concurrency:
 # a package comes after the ones it depends on. Changesets' `fixed` group
 # (.changeset/config.json) gives them one shared version.
 env:
-  PACKAGES: packages/sdk
+  PACKAGES: >-
+    packages/sdk packages/tools packages/sqlite packages/libsql
+    packages/indexeddb packages/postgres packages/cloudflare
 
 jobs:
   publish:

@@ -43,7 +43,9 @@ async function countFound(
   const client = createClient({ url: ":memory:" });
   const sdk = await createLibsqlWorldsSdk({
     client,
-    ...(vectors ? { embeddingService: new FakeEmbeddingService() } : {}),
+    ...(vectors
+      ? { embeddingService: new FakeEmbeddingService(), vectorDimensions: 32 }
+      : {}),
   });
   try {
     await sdk.import({ source: { kind: "quads", quads: facts } });

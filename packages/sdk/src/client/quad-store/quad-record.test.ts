@@ -53,3 +53,15 @@ test("fromQuadRecord reads records with dir written as an empty string", () => {
   } as QuadRecord;
   expect(fromQuadRecord(rec).equals(quads[2]!)).toBe(true);
 });
+
+test("fromQuadRecord reads records that hold U+0000 as is", () => {
+  // Older sqlite and indexeddb payloads wrote the value unescaped, as `v`.
+  const old = JSON.stringify({
+    s: { t: "N", v: "http://example.org/s" },
+    p: { t: "N", v: "http://example.org/p" },
+    o: { t: "L", v: "a\u0000b%00%", lang: "", dt: XSD_INTEGER.value },
+    g: { t: "D" },
+  });
+  const expected = quad(ex("s"), ex("p"), literal("a\u0000b%00%", XSD_INTEGER));
+  expect(fromQuadRecord(JSON.parse(old)).equals(expected)).toBe(true);
+});

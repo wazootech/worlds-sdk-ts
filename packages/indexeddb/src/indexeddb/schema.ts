@@ -2,20 +2,24 @@ import { rekeyQuads } from "@/indexeddb/rdfjs-store/rekey-quads.ts";
 
 /**
  * DB_VERSION is the one schema version both stores open the database at.
- * Version 3 re-keys quads to the engine's termKey (see rekeyQuads).
+ * Version 3 re-keys quads to the engine's termKey (see rekeyQuads). Version 4
+ * adds the provenance object store.
  */
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 /** QUADS_INDEX_NAMES are the positional indexes on the quad object store. */
 const QUADS_INDEX_NAMES = ["skey", "pkey", "okey", "gkey"] as const;
 
-/** SchemaNames names the two object stores the database holds. */
+/** SchemaNames names the object stores the database holds. */
 export interface SchemaNames {
   /** quadStoreName is the object store of quads (default "quads"). */
   quadStoreName: string;
 
   /** chunkStoreName is the object store of search chunks (default "search_chunks"). */
   chunkStoreName: string;
+
+  /** provenanceStoreName is the object store of provenance records (default "provenance"). */
+  provenanceStoreName?: string;
 }
 
 /**
@@ -24,7 +28,8 @@ export interface SchemaNames {
  * open the database first. Opening them at different versions (quads at 1,
  * chunks at 2) left the second open blocked behind the first one's connection,
  * or failing with a VersionError in the other order. A quad store from before
- * version 3 is re-keyed in the same upgrade transaction.
+ * version 3 is re-keyed in the same upgrade transaction. Existing data is kept:
+ * an upgrade only adds what is missing.
  */
 export function upgradeSchema(
   request: IDBOpenDBRequest,
@@ -49,4 +54,16 @@ export function upgradeSchema(
     });
     chunks.createIndex("quad_id", "quad_id");
   }
+  createProvenanceStore(db, names.provenanceStoreName ?? "provenance");
+}
+
+/**
+ * createProvenanceStore creates the provenance object store if it is missing.
+ * Records get an increasing key, so key order is the order they were made in.
+ */
+function createProvenanceStore(db: IDBDatabase, name: string): void {
+  if (db.objectStoreNames.contains(name)) return;
+  const records = db.createObjectStore(name, { autoIncrement: true });
+  records.createIndex("quadId", "quadId");
+  records.createIndex("supersedesQuadId", "supersedesQuadId");
 }

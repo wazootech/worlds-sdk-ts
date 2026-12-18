@@ -1,0 +1,46 @@
+import type { ProvenanceRecord } from "@wazootech/worlds-sdk/quad-store";
+import { type ChunkWrite, writeChunks } from "./chunk-write.ts";
+
+/** ProvenanceWrite is the provenance side of one commit. */
+export interface ProvenanceWrite {
+  /** storeName is the object store holding the provenance records. */
+  storeName: string;
+
+  /** records are appended in order; a quad may have many. */
+  records: ProvenanceRecord[];
+}
+
+/**
+ * CommitRows are the rows one commit writes beside its quads. IndexeddbStore
+ * writes them in the same IndexedDB transaction, so they commit or abort with
+ * the quads.
+ */
+export interface CommitRows {
+  /** chunks are the search chunk rows to drop and write. */
+  chunks?: ChunkWrite;
+
+  /** provenance are the commit's provenance records. */
+  provenance?: ProvenanceWrite;
+}
+
+/** commitRowStores names the object stores `rows` writes to. */
+export function commitRowStores(rows?: CommitRows): string[] {
+  return [rows?.chunks?.chunkStoreName, rows?.provenance?.storeName].filter(
+    (name): name is string => name !== undefined,
+  );
+}
+
+/** writeCommitRows queues `rows` on `tx`, which must cover commitRowStores(rows). */
+export function writeCommitRows(tx: IDBTransaction, rows?: CommitRows): void {
+  if (rows?.chunks) writeChunks(tx, rows.chunks);
+  if (!rows?.provenance) return;
+  const store = tx.objectStore(rows.provenance.storeName);
+  for (const record of rows.provenance.records) store.add(toStored(record));
+}
+
+/** toStored drops the fields a record leaves unset, so none is stored as undefined. */
+function toStored(record: ProvenanceRecord): ProvenanceRecord {
+  return Object.fromEntries(
+    Object.entries(record).filter(([, value]) => value !== undefined),
+  ) as unknown as ProvenanceRecord;
+}

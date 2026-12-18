@@ -1,19 +1,21 @@
 import type { SparqlEngineInterface } from "@wazootech/sparql-engine";
 import { WazooSparqlEngine } from "@wazootech/sparql-engine";
 import { WorldsSdk, type WorldsSdkInterface } from "@wazootech/worlds-sdk";
-import { RdfjsQuadStore } from "@wazootech/worlds-sdk/rdfjs";
 import type { TextSplitterInterface } from "@wazootech/worlds-sdk/search-index/quad-chunker";
 import type { EmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
 import {
   DEFAULT_VECTOR_DIMENSIONS,
   type SearchIndexOnImport,
 } from "@wazootech/worlds-sdk/search-index";
-import type { QuadCriteria } from "@wazootech/worlds-sdk/quad-store";
+import {
+  type QuadCriteria,
+  sparqlTransaction,
+} from "@wazootech/worlds-sdk/quad-store";
 import { IndexeddbStore } from "@/indexeddb/rdfjs-store/mod.ts";
 import { IdbChunkStore } from "@/indexeddb/search-index/mod.ts";
 import { IndexeddbSearchIndex } from "@/indexeddb/search-index/mod.ts";
 import { createProjectingCommit } from "@/indexeddb/search-index/idb-projecting-commit.ts";
-import { PatchTransaction } from "@/indexeddb/rdfjs-store/patch-transaction.ts";
+import { createIdbQuadStore } from "@/indexeddb/provenance/create-idb-quad-store.ts";
 
 /**
  * IndexeddbWorldsSdkOptions configures createIndexeddbWorldsSdk.
@@ -31,6 +33,9 @@ export interface IndexeddbWorldsSdkOptions {
 
   /** Object store name for search chunks (defaults to "search_chunks"). */
   chunkStoreName?: string;
+
+  /** Object store name for provenance records (defaults to "provenance"). */
+  provenanceStoreName?: string;
 
   /**
    * textSplitter splits long literal values into chunk rows for search.
@@ -73,9 +78,9 @@ export interface IndexeddbWorldsSdkOptions {
 
   /**
    * SPARQL engine to wire as the SDK's sparqlEngine. Defaults to a
-   * WazooSparqlEngine over the IndexeddbStore with its `createTransaction`
-   * hook, so SPARQL updates commit atomically (one IDB readwrite
-   * transaction per update).
+   * WazooSparqlEngine over the IndexeddbStore whose `createTransaction` hook
+   * is the quad store's, so SPARQL updates commit atomically (one IDB
+   * readwrite transaction per update) and record provenance as imports do.
    */
   queryEngine?: SparqlEngineInterface;
 }
@@ -85,7 +90,9 @@ export interface IndexeddbWorldsSdkOptions {
  * quad store. When a `textSplitter` is provided, the SDK uses
  * `IndexeddbSearchIndex` for JS-side hybrid search (TF-IDF keyword scoring
  * + cosine vector similarity, fused with RRF k=60). When no textSplitter is
- * provided, the scan-based `RdfjsSearchIndex` is used as a fallback.
+ * provided, the scan-based `RdfjsSearchIndex` is used as a fallback. Every
+ * commit records provenance in the same IndexedDB transaction as its quads,
+ * in the database's provenance object store (see IdbProvenanceStore).
  */
 export async function createIndexeddbWorldsSdk(
   options: IndexeddbWorldsSdkOptions,
@@ -94,6 +101,7 @@ export async function createIndexeddbWorldsSdk(
     dbName: options.dbName,
     storeName: options.storeName,
     chunkStoreName: options.chunkStoreName,
+    provenanceStoreName: options.provenanceStoreName,
   });
 
   // Open the quad store database first.
@@ -107,6 +115,7 @@ export async function createIndexeddbWorldsSdk(
     dbName: options.dbName,
     chunkStoreName: options.chunkStoreName,
     storeName: options.storeName,
+    provenanceStoreName: options.provenanceStoreName,
   });
   await chunkStore.openDb();
 
@@ -142,15 +151,18 @@ export async function createIndexeddbWorldsSdk(
     include: options.include,
     exclude: options.exclude,
     reindex: () => index!.reindex(),
+    provenance: true,
   });
 
+  const quadStore = createIdbQuadStore(store, commit);
   return new WorldsSdk({
-    quadStore: new RdfjsQuadStore({ store, commit }),
+    quadStore,
     sparqlEngine:
       options.queryEngine ??
       new WazooSparqlEngine({
         store,
-        createTransaction: () => new PatchTransaction(commit),
+        createTransaction: () =>
+          sparqlTransaction(quadStore.createTransaction()),
       }),
     searchIndex,
   });

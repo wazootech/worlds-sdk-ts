@@ -5,6 +5,11 @@ import type {
 } from "@wazootech/worlds-sdk/quad-store";
 import type { SearchIndexOnImport } from "@wazootech/worlds-sdk/search-index";
 import { prepareCommit } from "@wazootech/worlds-sdk/search-index";
+import {
+  planPatchProvenance,
+  type RecordedProvenance,
+} from "@wazootech/worlds-sdk/rdfjs";
+import { provenanceStoreNameOf } from "@/indexeddb/provenance/idb-provenance-store.ts";
 import type { IndexeddbStore } from "@/indexeddb/rdfjs-store/indexeddb-store.ts";
 import { quadKey } from "@/indexeddb/rdfjs-store/quad-record.ts";
 import { findStoredQuadKeys } from "@/indexeddb/rdfjs-store/stored-quad-keys.ts";
@@ -38,7 +43,24 @@ export interface ProjectingCommitOptions extends QuadFilter {
 
   /** reindex rebuilds every chunk from the stored quads (a deferred import runs it once). */
   reindex?: () => Promise<unknown>;
+
+  /**
+   * provenance turns provenance on: every commit writes its records (see
+   * planPatchProvenance) to the store's provenance object store, in the same
+   * transaction as its quads.
+   */
+  provenance?: boolean;
 }
+
+/**
+ * ProjectingCommit commits one patch and returns the provenance it recorded.
+ * With `record` false it records none, as erasing needs.
+ */
+export type ProjectingCommit = (
+  patch: Patch,
+  context?: TransactionContext,
+  record?: boolean,
+) => Promise<RecordedProvenance>;
 
 /**
  * createProjectingCommit returns the commit function for the IndexedDB quad
@@ -53,8 +75,9 @@ export interface ProjectingCommitOptions extends QuadFilter {
  *    commit projects, since the store dedupes its own writes), and the
  *    chunking and embedding of the novel quads (an embedding failure throws
  *    here, by default, before anything is written);
- * 2. this function then writes the quads, the deleted quads' chunks (all chunks
- *    on a replace import), and the new chunk rows in ONE IndexedDB readwrite
+ * 2. this function then works out the commit's provenance records, if on, and
+ *    writes the quads, the deleted quads' chunks (all chunks on a replace
+ *    import), the new chunk rows and the records in ONE IndexedDB readwrite
  *    transaction;
  * 3. a deferred import reindexes once afterwards instead of projecting.
  *
@@ -67,9 +90,9 @@ export interface ProjectingCommitOptions extends QuadFilter {
  */
 export function createProjectingCommit(
   options: ProjectingCommitOptions,
-): (patch: Patch, context?: TransactionContext) => Promise<void> {
+): ProjectingCommit {
   const { store, chunkStore, projector } = options;
-  return async (patch, context) => {
+  return async (patch, context, record = true) => {
     // ftsValueOf and vectorDimensions are not forwarded on purpose: either
     // would change the vectors IndexedDB stores (see buildChunkRecords).
     const { prepared, plan, novel, rows, replacing } = await prepareCommit(
@@ -94,12 +117,24 @@ export function createProjectingCommit(
       insertions: prepared.insertions,
       deletions: prepared.deletions,
     };
+    await store.flush();
+    const recorded =
+      options.provenance && record
+        ? await planPatchProvenance(store, filtered, context)
+        : undefined;
     await store.applyPatch(filtered, context, {
-      chunkStoreName: chunkStore.chunkStoreName,
-      clear: replacing,
-      deleteQuadIds: [...prepared.deletionIds, ...novel.novelQuadIds],
-      records: toChunkRecords(rows),
+      chunks: {
+        chunkStoreName: chunkStore.chunkStoreName,
+        clear: replacing,
+        deleteQuadIds: [...prepared.deletionIds, ...novel.novelQuadIds],
+        records: toChunkRecords(rows),
+      },
+      provenance: recorded && {
+        storeName: provenanceStoreNameOf(store),
+        records: recorded.records,
+      },
     });
     if (plan.reindexAfterCommit && projector) await options.reindex?.();
+    return recorded ?? { removed: [] };
   };
 }

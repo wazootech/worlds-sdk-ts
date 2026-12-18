@@ -317,10 +317,12 @@
       "AsyncQuadStream",
       "RdfjsQuadStore",
       "RdfjsSearchIndex",
+      "planPatchProvenance",
       "recordPatchProvenance"
     ],
     "types": [
       "AsyncQuadStreamOptions",
+      "PlannedProvenance",
       "QuadSource",
       "RdfjsQuadStoreOptions",
       "RecordPatchProvenanceOptions",

@@ -1,0 +1,49 @@
+import type {
+  Patch,
+  ProvenanceRecord,
+  TransactionContext,
+} from "@/client/quad-store/mod.ts";
+import { InMemoryProvenanceStore } from "@/client/quad-store/mod.ts";
+import type { RdfjsStoreLike } from "@/client/quad-store/rdfjs-store-like.ts";
+import {
+  collectAllQuads,
+  type RecordedProvenance,
+  recordPatchProvenance,
+  storedIds,
+} from "./rdfjs-quad-store-provenance.ts";
+
+/** PlannedProvenance is what one commit will record, worked out before it writes. */
+export interface PlannedProvenance extends RecordedProvenance {
+  /** records are the commit's provenance records, oldest first. */
+  records: ProvenanceRecord[];
+}
+
+/**
+ * planPatchProvenance works out the records recordPatchProvenance makes for
+ * `patch` against what `store` holds now, without recording them. A durable
+ * store writes them in the same transaction as the quads, so a failed commit
+ * leaves none. Run it in the commit's turn: what a commit changes depends on
+ * the one before it.
+ */
+export async function planPatchProvenance(
+  store: RdfjsStoreLike,
+  patch: Patch,
+  context?: TransactionContext,
+): Promise<PlannedProvenance> {
+  const replacing = context?.importMode === "replace";
+  const priorQuads = replacing ? await collectAllQuads(store) : [];
+  const existingQuadIds = await storedIds(
+    store,
+    replacing ? priorQuads : [...patch.insertions, ...patch.deletions],
+    replacing,
+  );
+  const provenanceStore = new InMemoryProvenanceStore();
+  const recorded = await recordPatchProvenance({
+    provenanceStore,
+    patch,
+    context,
+    priorQuads,
+    existingQuadIds,
+  });
+  return { ...recorded, records: await provenanceStore.list() };
+}

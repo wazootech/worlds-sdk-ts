@@ -48,7 +48,11 @@ import {
   boundPositions,
   cursorQuadStream,
 } from "@/indexeddb/rdfjs-store/idb-cursor-quads.ts";
-import { type ChunkWrite, writeChunks } from "./chunk-write.ts";
+import {
+  type CommitRows,
+  commitRowStores,
+  writeCommitRows,
+} from "./commit-rows.ts";
 import { DB_VERSION, upgradeSchema } from "@/indexeddb/schema.ts";
 import type { Patch } from "@wazootech/worlds-sdk";
 import {
@@ -71,13 +75,16 @@ export interface IndexeddbStoreOptions {
    * only creates it on upgrade so IdbChunkStore can open the same database.
    */
   chunkStoreName?: string;
+
+  /** Object store name for provenance records (defaults to "provenance"). */
+  provenanceStoreName?: string;
 }
 
 /**
  * txDone resolves when an IndexedDB transaction settles — resolves on
  * `complete`, rejects on `abort`/`error`.
  */
-function txDone(tx: IDBTransaction): Promise<void> {
+export function txDone(tx: IDBTransaction): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve();
     tx.onabort = () =>
@@ -110,9 +117,7 @@ export class IndexeddbStore implements rdfjs.Store<rdfjs.Quad> {
 
   /** openDb opens (creating on first use) the IndexedDB database. */
   public openDb(): Promise<IDBDatabase> {
-    if (this.dbPromise) {
-      return this.dbPromise;
-    }
+    if (this.dbPromise) return this.dbPromise;
     this.dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
       const factory = globalThis.indexedDB;
       if (!factory) {
@@ -129,6 +134,7 @@ export class IndexeddbStore implements rdfjs.Store<rdfjs.Quad> {
         upgradeSchema(request, event.oldVersion, {
           quadStoreName: this.storeName,
           chunkStoreName: this.options.chunkStoreName ?? "search_chunks",
+          provenanceStoreName: this.options.provenanceStoreName,
         });
       request.onsuccess = () => {
         const db = request.result;
@@ -200,29 +206,24 @@ export class IndexeddbStore implements rdfjs.Store<rdfjs.Quad> {
   /**
    * applyPatch persists a patch atomically — one readwrite transaction.
    * context.importMode === "replace" clears the store first (the SDK's
-   * replace-import contract). With `chunks`, the chunk rows are written in
-   * that same transaction, so quads and chunks commit or abort together.
+   * replace-import contract). `rows` (search chunks, provenance records) are
+   * written in that same transaction, so they commit or abort with the quads.
    */
   public applyPatch(
     patch: Patch,
     context?: { importMode?: "replace" | "merge" },
-    chunks?: ChunkWrite,
+    rows?: CommitRows,
   ): Promise<void> {
-    return this.enqueueWrite(
-      (tx, store) => {
-        if (context?.importMode === "replace") {
-          store.clear();
-        }
-        for (const quad of patch.deletions) {
-          store.delete(quadKey(quad));
-        }
-        for (const quad of patch.insertions) {
-          store.put(toQuadRow(quad));
-        }
-        if (chunks) writeChunks(tx, chunks);
-      },
-      chunks ? [chunks.chunkStoreName] : [],
-    );
+    return this.enqueueWrite((tx, store) => {
+      if (context?.importMode === "replace") store.clear();
+      for (const quad of patch.deletions) {
+        store.delete(quadKey(quad));
+      }
+      for (const quad of patch.insertions) {
+        store.put(toQuadRow(quad));
+      }
+      writeCommitRows(tx, rows);
+    }, commitRowStores(rows));
   }
 
   /** createTransaction returns a fresh transaction over this store. */

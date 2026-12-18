@@ -7,13 +7,13 @@ import { isReplaceImportCommit } from "@wazootech/worlds-sdk/quad-store";
 import { planSearchIndexing } from "@wazootech/worlds-sdk/search-index";
 import {
   commitSqlPatch,
+  planSqlProvenance,
   type SqlProjectionOptions,
+  withProvenance,
 } from "@wazootech/worlds-sqlite/sql-core";
 import { effectiveLookupChunkSize } from "@/cloudflare/d1/d1-batch-executor.ts";
 import { DEFAULT_D1_MATCH_PAGE_SIZE } from "@/cloudflare/quad-store/d1-quad-query-builder.ts";
 import type { D1QuadStoreOptions } from "@/cloudflare/quad-store/d1-quad-store.ts";
-import { planD1Provenance } from "@/cloudflare/provenance/plan-d1-provenance.ts";
-import { withProvenance } from "@/cloudflare/provenance/with-provenance.ts";
 import { SharedWork } from "@/cloudflare/inference/shared-work.ts";
 import { checkD1Patch } from "@/cloudflare/shacl/check-d1-patch.ts";
 import type { ShaclViolation } from "@wazootech/worlds-sdk/shacl";
@@ -99,7 +99,7 @@ async function tryCommit(
   const checked = await checkD1Patch(patch, context, options, derived);
   const driver = createD1CommitDriver(driverOptions);
   const provenance = options.provenance?.enabled
-    ? await planD1Provenance(patch, context, driver, driverOptions)
+    ? await planSqlProvenance(patch, context, driver, driverOptions)
     : undefined;
   const indexing = planSearchIndexing(options.searchIndexOnImport, context);
   const dialect = createD1CommitDialect({

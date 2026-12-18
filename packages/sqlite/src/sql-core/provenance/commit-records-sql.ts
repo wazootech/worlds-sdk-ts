@@ -1,4 +1,4 @@
-import type { D1Statement } from "@/cloudflare/d1/d1-connection-driver.ts";
+import type { SqlStatement } from "@/sql-core/sql-statement.ts";
 import {
   asserted,
   type CommitScope,
@@ -8,6 +8,8 @@ import {
   insertRecords,
   latestRecord,
   packLists,
+  quadIdOf,
+  DEFAULT_QUADS_TABLE,
 } from "./commit-sql-parts.ts";
 
 /** Leaving is what a commit takes out: these quads, or with "world" every quad it does not write back. */
@@ -21,8 +23,8 @@ export function buildRemoveRecords(
   leaving: Leaving,
   addedIds: readonly string[],
   scope: CommitScope,
-): D1Statement[] {
-  const insert = insertRecords("remove", "q.quad_id, NULL", scope);
+): SqlStatement[] {
+  const insert = insertRecords("remove", `${quadIdOf(scope)}, NULL`, scope);
   if (leaving !== "world") {
     return groupLists(leaving).map((lists) => {
       const stored = fromStored(lists, scope);
@@ -36,7 +38,7 @@ export function buildRemoveRecords(
   const kept = fromLists(packLists(addedIds));
   return [
     {
-      sql: `${insert.sql} ${stored.sql} AND q.quad_id NOT IN (SELECT item.value FROM ${kept.sql})`,
+      sql: `${insert.sql} ${stored.sql} AND ${quadIdOf(scope)} NOT IN (SELECT item.value FROM ${kept.sql})`,
       args: [...insert.args, ...stored.args, ...kept.args],
     },
   ];
@@ -52,7 +54,7 @@ export function buildWriteRecords(
   added: readonly AddedQuad[],
   leaving: Leaving,
   scope: CommitScope,
-): D1Statement[] {
+): SqlStatement[] {
   const old = fromStored(
     leaving === "world" ? leaving : packLists(leaving),
     scope,
@@ -62,10 +64,14 @@ export function buildWriteRecords(
       sql: "r.type = 'remove' AND r.recorded_at = ?",
       args: [scope.recordedAt],
     },
-    "q.quad_id",
+    quadIdOf(scope),
     scope,
   );
   const held = asserted(scope);
+  const id = quadIdOf(scope);
+  const [subject, predicate, graph] = (
+    scope.table ?? DEFAULT_QUADS_TABLE
+  ).position.map((column) => `q.${column}`);
   const insert = insertRecords("write", "added.id, replaced.id", scope);
   return groupLists(added).map((lists) => {
     const items = fromLists(lists);
@@ -75,13 +81,13 @@ export function buildWriteRecords(
           json_extract(item.value, '$[2]'), json_extract(item.value, '$[3]')
         FROM ${items.sql}
       ), replaced(id, s, p, g) AS MATERIALIZED (
-        SELECT MAX(q.quad_id), q.s, q.p, q.g FROM ${old.sql}
-          AND (+q.s, +q.p, +q.g) IN (SELECT s, p, g FROM added)
+        SELECT MAX(${id}), ${subject}, ${predicate}, ${graph} FROM ${old.sql}
+          AND (+${subject}, +${predicate}, +${graph}) IN (SELECT s, p, g FROM added)
           AND ${justRemoved.sql}
-        GROUP BY q.s, q.p, q.g
+        GROUP BY ${subject}, ${predicate}, ${graph}
       ) ${insert.sql} added LEFT JOIN replaced
         ON replaced.s = added.s AND replaced.p = added.p AND replaced.g = added.g
-        WHERE NOT EXISTS (SELECT 1 FROM quads q WHERE q.quad_id = added.id${held.sql})`,
+        WHERE NOT EXISTS (SELECT 1 FROM quads q WHERE ${id} = added.id${held.sql})`,
       args: [
         ...items.args,
         ...old.args,

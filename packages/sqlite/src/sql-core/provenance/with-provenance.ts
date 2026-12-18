@@ -1,22 +1,21 @@
 import type {
   SqlCommitDriver,
   SqlDialect,
-} from "@wazootech/worlds-sqlite/sql-core";
-import type { D1Statement } from "@/cloudflare/d1/d1-connection-driver.ts";
-import type { D1ProvenancePlan } from "./plan-d1-provenance.ts";
+} from "@/sql-core/commit/commit-types.ts";
+import type { SqlProvenancePlan } from "./plan-sql-provenance.ts";
 
 /**
  * withProvenance adds a plan's statements to a commit's driver and dialect, so
  * they join the commit's own batch, before its first delete or wipe. Create one
  * per commit, like the dialect itself.
  */
-export function withProvenance(
-  driver: SqlCommitDriver<D1Statement>,
-  dialect: SqlDialect<D1Statement>,
-  plan: D1ProvenancePlan,
+export function withProvenance<S>(
+  driver: SqlCommitDriver<S>,
+  dialect: SqlDialect<S>,
+  plan: SqlProvenancePlan<S>,
 ): {
-  driver: SqlCommitDriver<D1Statement>;
-  dialect: SqlDialect<D1Statement>;
+  driver: SqlCommitDriver<S>;
+  dialect: SqlDialect<S>;
 } {
   const pending = [...plan.records];
   const takeRecords = () => pending.splice(0);

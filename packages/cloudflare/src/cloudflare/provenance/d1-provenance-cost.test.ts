@@ -10,7 +10,7 @@ import {
   buildInsertProvenance,
   buildSelectProvenanceChains,
   buildSelectQuadRecords,
-} from "./d1-provenance-sql.ts";
+} from "@wazootech/worlds-sqlite/sql-core";
 import {
   EX,
   fact,

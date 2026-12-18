@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runProvenanceConformanceSuite } from "@wazootech/worlds-sdk/testing";
-import { buildProvenanceTable } from "./d1-provenance-sql.ts";
+import { buildProvenanceTable } from "@wazootech/worlds-sqlite/sql-core";
 import { D1QuadStore } from "@/cloudflare/quad-store/mod.ts";
 import { D1RdfjsStore } from "@/cloudflare/rdfjs-store/mod.ts";
 import { D1SearchQueryBuilder } from "@/cloudflare/search-index/d1-search-query-builder.ts";

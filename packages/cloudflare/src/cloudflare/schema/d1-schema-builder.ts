@@ -1,7 +1,7 @@
 import { SHAPES_GRAPH } from "@/cloudflare/shacl/shapes-graph.ts";
 import { buildChunksQuadIdIndex } from "@wazootech/worlds-sqlite/sql-core";
 import { buildWorldVersionsTable } from "@/cloudflare/commit/world-version.ts";
-import { buildProvenanceTable } from "@/cloudflare/provenance/d1-provenance-sql.ts";
+import { buildProvenanceTable } from "@wazootech/worlds-sqlite/sql-core";
 import { validateWorldId } from "@/cloudflare/validate-world-id.ts";
 
 /** Maximum embedding dimensions accepted by D1SchemaBuilder (Vectorize cap: 1536 float32). */

@@ -12,7 +12,7 @@
   "SPARQL Hexastore Perf: 10000 quads | selective | sqliteStore": 22311,
   "SPARQL Hexastore Perf: 25000 quads | selective | sqliteStore": 22605,
   "SPARQL Hexastore Perf: 50000 quads | selective | sqliteStore": 22221,
-  "Sync: Consolidated Batch Commit (10 Quads)": 2393,
-  "Sync: Consolidated Batch Commit (100 Quads)": 259,
-  "Sync: Consolidated Batch Commit (1,000 Quads)": 25
+  "Sync: Consolidated Batch Commit (10 Quads)": 1180,
+  "Sync: Consolidated Batch Commit (100 Quads)": 136,
+  "Sync: Consolidated Batch Commit (1,000 Quads)": 13
 }

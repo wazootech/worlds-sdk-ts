@@ -5,6 +5,7 @@
   "coverageAnalysis": "off",
   "tsconfigFile": "skip-tsconfig-rewrite",
   "mutate": ["src/**/*.ts", "!src/**/*.test.ts", "!src/testing/**"],
+  "ignorePatterns": ["/scripts"],
   "concurrency": 2,
   "reporters": ["clear-text", "html", "json"],
   "thresholds": { "break": null }

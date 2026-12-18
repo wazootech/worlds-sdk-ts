@@ -1,22 +1,10 @@
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runTool } from "./run-tool.ts";
+import { runTool } from "../../../scripts/run-tool.ts";
 
 /** peerOnlyPaths are the export paths that need an optional peer to load. */
-const peerOnlyPaths = new Set(["./tfjs-use"]);
-
-/** needsNoPeer reports whether an export path loads without optional peers. */
-export function needsNoPeer(subpath: string): boolean {
-  return !peerOnlyPaths.has(subpath);
-}
-
-/** withoutPeerPaths drops the peer-only export paths from a probe's output. */
-export function withoutPeerPaths(output: string): string {
-  const result = JSON.parse(output) as { exports: Record<string, unknown> };
-  for (const subpath of peerOnlyPaths) delete result.exports[subpath];
-  return JSON.stringify(result);
-}
+export const peerOnlyPaths = ["./tfjs-use"];
 
 /** peerOnlyPackages must stay out of a default install. */
 const peerOnlyPackages = [
@@ -49,7 +37,7 @@ export function checkDefaultInstall(
       throw new Error(`a default install pulled in ${peer}`);
     }
   }
-  const paths = subpaths.filter(needsNoPeer);
+  const paths = subpaths.filter((path) => !peerOnlyPaths.includes(path));
   const imports = paths
     .map((subpath) => `await import("${name}${subpath.slice(1)}");`)
     .join("\n");

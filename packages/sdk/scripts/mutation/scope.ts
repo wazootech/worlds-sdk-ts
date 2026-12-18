@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { runTool } from "../run-tool.ts";
+import { runTool } from "../../../../scripts/run-tool.ts";
 import { mutableFiles, parseDiff, testFile } from "./diff.ts";
 import { readAliases, relatedTests } from "./imports.ts";
 import type { ChangedLines } from "./ranges.ts";

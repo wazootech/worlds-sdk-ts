@@ -134,7 +134,9 @@ export class AsyncQuadStream
 
   private push(quad: rdfjs.Quad): void {
     if (this.flowing) {
-      this.emit("data", quad);
+      // Quads buffered before flow mode began go first.
+      this.drain();
+      if (!this.ended) this.emit("data", quad);
     } else if (this.pulling) {
       this.buffer.push(quad);
       this.emit("readable");
@@ -143,11 +145,15 @@ export class AsyncQuadStream
 
   /** flush emits the quads buffered before flow mode began. */
   private flush(): void {
+    this.drain();
+    if (this.sourceDone) this.end();
+    this.wake();
+  }
+
+  private drain(): void {
     while (!this.ended && this.buffer.length > 0) {
       this.emit("data", this.buffer.shift());
     }
-    if (this.sourceDone) this.end();
-    this.wake();
   }
 
   private wake(): void {

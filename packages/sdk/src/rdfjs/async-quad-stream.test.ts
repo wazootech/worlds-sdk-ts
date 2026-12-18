@@ -138,6 +138,31 @@ test("a data listener added in pull mode gets the buffered quads", async () => {
   expect(names(await collect(stream))).toEqual(names(quads.slice(1)));
 });
 
+test("a data listener added after readable keeps the source order", async () => {
+  // next() resolves at once, so new quads race the buffered ones.
+  const source: QuadSource = () => ({
+    [Symbol.asyncIterator]() {
+      let i = 0;
+      return {
+        next: () =>
+          Promise.resolve(
+            i < quads.length
+              ? { done: false as const, value: quads[i++]! }
+              : { done: true as const, value: undefined },
+          ),
+      };
+    },
+  });
+  const stream = new AsyncQuadStream(source);
+  const seen: rdfjs.Quad[] = [];
+  const done = new Promise((resolve) => stream.on("end", () => resolve(undefined)));
+  stream.once("readable", () => {
+    queueMicrotask(() => stream.on("data", (q) => seen.push(q)));
+  });
+  await done;
+  expect(names(seen)).toEqual(names(quads));
+});
+
 test("a once listener that removes itself does not skip its neighbour", async () => {
   const stream = new AsyncQuadStream(() => quads);
   const calls: string[] = [];

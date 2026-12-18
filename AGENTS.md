@@ -8,8 +8,7 @@ all AI Agents writing code in this repository.
 
 ## Repository layout
 
-This repository is a Bun workspace that is becoming the Worlds core monorepo
-(#391). Each published package lives under `packages/`, and all of them
+This repository is the Worlds core monorepo, a Bun workspace. Each published package lives under `packages/`, and all of them
 release together at one version (a Changesets `fixed` group, see
 [`.changeset/README.md`](.changeset/README.md)):
 
@@ -220,14 +219,13 @@ output file. `scripts/package-exports.json` lists every exported name of every
 subpath: update it when you add or remove one on purpose. Mirror the file path
 under `@/client/...` for in-repo imports. Shared topology-agnostic patch buffering
 is exported from `@wazootech/worlds-sdk/quad-store`. Durable adapter `*RdfjsStore`
-implementations live in the external
-[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql) repository.
+implementations live in the storage packages, such as `packages/libsql`.
 
 ### Packaging and dependencies
 
-This package ships only the core client abstractions and the in-memory RDF/JS
-backend. Durable backends (LibSQL/Turso) are published as separate npm packages:
-[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql). The Deno KV
+`packages/sdk` ships only the core client abstractions and the in-memory RDF/JS
+backend. Durable backends are the other packages in this repository, such as
+`packages/libsql`. The Deno KV
 backend (`@worlds/denokv`) is
 [archived](https://github.com/wazootech-archive/worlds-denokv).
 
@@ -326,10 +324,11 @@ green-passing integration pipeline runs:
   formats, and passes operational invariants without errors prior to opening
   pull requests.
 
-- **Local benchmarks only:** Benchmark suites live in the adapter repo
-  ([`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql)) and in
+- **Benchmarks:** suites live in the storage packages (`packages/libsql`,
+  `packages/sqlite`) and in
   [discussion #69](https://github.com/wazootech/worlds-sdk-ts/discussions/69).
-  There is no CI benchmark regression gate in this repo.
+  Only `packages/sqlite` has a CI regression gate (`bench:check`); see its
+  [benchmarks README](packages/sqlite/benchmarks/README.md).
 
 - **GitHub Actions CI:** Pull requests and pushes to `main` run
   [`.github/workflows/ci.yml`](.github/workflows/ci.yml): `bun run ci` from the
@@ -361,9 +360,8 @@ Advanced assembly uses explicit
 `new WorldsSdk({ quadStore, searchIndex, sparqlEngine? })` with the suffixed
 stores.
 
-> These conventions apply to the durable adapter repo
-> ([`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql)). This package
-> only ships the in-memory `RdfjsQuadStore` and `RdfjsSearchIndex`.
+> These conventions apply to the storage packages, such as `packages/libsql`.
+> `packages/sdk` only ships the in-memory `RdfjsQuadStore` and `RdfjsSearchIndex`.
 
 ## Architecture
 

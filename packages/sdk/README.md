@@ -161,17 +161,17 @@ conventions, see [AGENTS.md](../../AGENTS.md).
 
 ## Adapters
 
-This package provides the core in-memory RDF/JS backend. Durable backends live
-in separate packages:
+This package provides the core in-memory RDF/JS backend. Durable backends are
+the other packages in this repository, released at the same version:
 
-| Package                                                                                                                                                                         | Persistence                | Search                           | Status                                                                                               |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `@wazootech/worlds-sdk` (this package)                                                                                                                                          | In-memory (`MemoryStore`)  | RDF/JS keyword                   | Core client + in-memory backend                                                                      |
-| [`@wazootech/worlds-libsql`](https://www.npmjs.com/package/@wazootech/worlds-libsql) ([repo](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql))             | SQLite / Turso Cloud       | Hybrid FTS5 + vector             | **Available** — full SDK factory (`createLibsqlWorldsSdk`)                                           |
-| [`@wazootech/worlds-sqlite`](https://www.npmjs.com/package/@wazootech/worlds-sqlite) ([repo](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite))             | Local file (`node:sqlite`) | Hybrid FTS5 + sqlite-vec         | **Available** — full SDK factory (`createSqliteWorldsSdk`); SQLite-family `sql-core` source of truth |
-| [`@wazootech/worlds-postgres`](https://www.npmjs.com/package/@wazootech/worlds-postgres) ([repo](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/postgres))       | PostgreSQL + pgvector      | Hybrid tsvector + pgvector       | **Available** — full SDK factory (`createPostgresWorldsSdk`)                                         |
-| [`@wazootech/worlds-cloudflare`](https://www.npmjs.com/package/@wazootech/worlds-cloudflare) ([repo](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/cloudflare)) | D1 (miniflare)             | FTS5 keyword (Vectorize planned) | **Available** — full SDK factory (`createCloudflareWorldsSdk`)                                       |
-| [`@wazootech/worlds-indexeddb`](https://www.npmjs.com/package/@wazootech/worlds-indexeddb) ([repo](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/indexeddb))    | Browser IndexedDB          | JS hybrid TF-IDF + cosine        | **Available** — full SDK factory (`createIndexeddbWorldsSdk`)                                        |
+| Package                                                                                                                                                                           | Persistence                | Search                           | Status                                                                                               |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `@wazootech/worlds-sdk` (this package)                                                                                                                                            | In-memory (`MemoryStore`)  | RDF/JS keyword                   | Core client + in-memory backend                                                                      |
+| [`@wazootech/worlds-libsql`](https://www.npmjs.com/package/@wazootech/worlds-libsql) ([source](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql))             | SQLite / Turso Cloud       | Hybrid FTS5 + vector             | **Available** — full SDK factory (`createLibsqlWorldsSdk`)                                           |
+| [`@wazootech/worlds-sqlite`](https://www.npmjs.com/package/@wazootech/worlds-sqlite) ([source](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite))             | Local file (`node:sqlite`) | Hybrid FTS5 + sqlite-vec         | **Available** — full SDK factory (`createSqliteWorldsSdk`); SQLite-family `sql-core` source of truth |
+| [`@wazootech/worlds-postgres`](https://www.npmjs.com/package/@wazootech/worlds-postgres) ([source](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/postgres))       | PostgreSQL + pgvector      | Hybrid tsvector + pgvector       | **Available** — full SDK factory (`createPostgresWorldsSdk`)                                         |
+| [`@wazootech/worlds-cloudflare`](https://www.npmjs.com/package/@wazootech/worlds-cloudflare) ([source](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/cloudflare)) | D1 (miniflare)             | FTS5 keyword (Vectorize planned) | **Available** — full SDK factory (`createCloudflareWorldsSdk`)                                       |
+| [`@wazootech/worlds-indexeddb`](https://www.npmjs.com/package/@wazootech/worlds-indexeddb) ([source](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/indexeddb))    | Browser IndexedDB          | JS hybrid TF-IDF + cosine        | **Available** — full SDK factory (`createIndexeddbWorldsSdk`)                                        |
 
 **Backend maturity:** All five durable backends now ship full SDK factories and
 parity-green CI suites. Each assembles a quad store, hybrid search index, and
@@ -210,8 +210,8 @@ Run these in `packages/sdk`, with any `.env` file there.
 | TF.js Universal Sentence Encoder | Offline TF.js USE embedding service                                 | `bun run example:tfjs-universal-sentence-encoder` |
 | Holon registries                 | Named-graph registries, a projection, an ASK gate and a SHACL check | `bun run example:holon-registries`                |
 
-For LibSQL examples, see the
-[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql) repository.
+For LibSQL examples, see
+[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql).
 
 Agent evaluation and memory benchmarking lives in the separate
 [wazoo-memorybench](https://github.com/wazootech-archive/wazoo-memorybench) repository,
@@ -247,8 +247,8 @@ hybrid retrieval. See [AGENTS.md](../../AGENTS.md) and
 [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
 **LibSQL benchmarks**: Quad index performance methodology, regression policy,
-and comparison tables live in the
-[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql) adapter repo.
+and comparison tables live in
+[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql).
 
 ## Development workflow
 

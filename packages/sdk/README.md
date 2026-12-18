@@ -213,8 +213,7 @@ Run these in `packages/sdk`, with any `.env` file there.
 For LibSQL examples, see the
 [`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql) repository.
 
-Agent evaluation and memory benchmarking lives in the separate
-[wazoo-memorybench](https://github.com/wazootech-archive/wazoo-memorybench) repository,
+Agent evaluation and memory benchmarking lives in [wazoobench](https://github.com/wazootech/wazoobench),
 successor to the archived worlds-client-evals eval harness.
 
 ## Agent skills

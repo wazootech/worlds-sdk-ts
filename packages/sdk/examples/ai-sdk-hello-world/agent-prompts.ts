@@ -4,7 +4,7 @@
  * Keep aligned with the eval harness prompt pattern: worlds-client-evals
  * `src/runner/eval-agent-system-prompt.ts` substituted {{discovery}} / {{query}}
  * via compileEvalPrompt. worlds-client-evals is archived; evaluation continues
- * in wazoo-memorybench.
+ * in wazoobench.
  */
 export const GRAPH_GROUNDED_AGENT_SYSTEM_PROMPT = `You are a graph-grounded assistant over an RDF knowledge base.
 

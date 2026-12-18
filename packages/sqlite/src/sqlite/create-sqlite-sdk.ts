@@ -8,7 +8,7 @@ import {
 import type { EmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
 import type { TextSplitterInterface } from "@wazootech/worlds-sdk/search-index/quad-chunker";
 import { WazooSparqlEngine } from "@wazootech/sparql-engine";
-import type { ProvenanceOptions } from "@/sql-core/mod.ts";
+import { HISTORY_OFF, type ProvenanceOptions } from "@/sql-core/mod.ts";
 import { createSqliteProvenance } from "./provenance/sqlite-provenance.ts";
 import type {
   AnySyncSqliteHandle,
@@ -192,14 +192,15 @@ export async function createSqliteWorldsSdk(
     quadStore,
     searchIndex,
     sparqlEngine,
-    ...(options.provenance?.enabled &&
-      createSqliteProvenance({
-        connection,
-        store,
-        searchQueryBuilder: searchQuery,
-        maxLookupChunkSize: options.maxLookupChunkSize,
-        chains: options.provenance.history,
-      })),
+    ...(options.provenance?.enabled
+      ? createSqliteProvenance({
+          connection,
+          store,
+          searchQueryBuilder: searchQuery,
+          maxLookupChunkSize: options.maxLookupChunkSize,
+          chains: options.provenance.history,
+        })
+      : { history: HISTORY_OFF }),
   });
 
   return Object.assign(sdk, {

@@ -184,3 +184,26 @@ test("sqlite provenance: a table from before quad_id opens, gains it, and has no
   assertEquals(records.results[0]!.records[0]?.commitId, commitId);
   sdk.close();
 });
+
+test("sqlite provenance: off by default, provenance and history calls say so", async () => {
+  const sdk = await createSqliteWorldsSdk({
+    path: ":memory:",
+    loadVectorExtension: false,
+  });
+  try {
+    await assertRejects(
+      () => sdk.provenance({}),
+      Error,
+      "Provenance is not configured.",
+    );
+    for (const call of [() => sdk.startHistory(), () => sdk.historyStart()]) {
+      await assertRejects(
+        call,
+        Error,
+        "History is not configured: turn on provenance.",
+      );
+    }
+  } finally {
+    sdk.close();
+  }
+});

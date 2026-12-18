@@ -36,6 +36,7 @@
 import type * as rdfjs from "@rdfjs/types";
 import { DataFactory } from "@wazootech/sparql-engine";
 import type {
+  CommitResult,
   Patch,
   TransactionContext,
 } from "@wazootech/worlds-sdk/quad-store";
@@ -53,6 +54,16 @@ import {
 import { quadKey, splitQuadKey } from "@/postgres/rdfjs-store/quad-key.ts";
 import { ensurePostgresQuadsTable } from "@/postgres/rdfjs-store/postgres-quads-table.ts";
 import { storageKey } from "@/postgres/term/nul-escape.ts";
+import {
+  type PostgresTransaction,
+  PostgresTransactionImpl,
+} from "./postgres-transaction.ts";
+
+export type { PostgresTransaction } from "./postgres-transaction.ts";
+import {
+  ensurePostgresProvenanceTables,
+  provenanceTables,
+} from "@/postgres/provenance/provenance-tables.ts";
 
 /**
  * PostgresRdfjsStoreOptions configures PostgresRdfjsStore.
@@ -73,60 +84,12 @@ export interface PostgresRdfjsStoreOptions {
    * writes quads only and the store needs no chunks table.
    */
   search?: PostgresCommitSearchOptions;
-}
 
-/**
- * PostgresTransaction is the atomic patch contract a SPARQL update uses to
- * buffer writes. It is structurally identical to the engine's
- * `WazooSparqlTransaction` (and the worlds client's Transaction), so a store
- * producing it satisfies the engine's `createTransaction` hook with no
- * cross-package import.
- */
-export interface PostgresTransaction {
-  /** add buffers a single quad for insertion on the next commit. */
-  add(quad: rdfjs.Quad): unknown;
-
-  /** delete buffers a single quad for deletion on the next commit. */
-  delete(quad: rdfjs.Quad): unknown;
-
-  /** commit persists the buffered patch (one SQL transaction). */
-  commit(): Promise<void>;
-
-  /** rollback discards any uncommitted insertions and deletions. */
-  rollback(): void;
-}
-
-/** PostgresTransactionImpl buffers a SPARQL update patch atomically. */
-class PostgresTransactionImpl implements PostgresTransaction {
-  /** quad key -> quad, for insert; a Map keeps the last insert of a key. */
-  private readonly inserted = new Map<string, rdfjs.Quad>();
-  /** quad key -> quad, buffered for deletion (net of any insert of the same key). */
-  private readonly deleted = new Map<string, rdfjs.Quad>();
-
-  public constructor(private readonly store: PostgresRdfjsStore) {}
-
-  public add(quad: rdfjs.Quad): void {
-    this.deleted.delete(quadKey(quad));
-    this.inserted.set(quadKey(quad), quad);
-  }
-
-  public delete(quad: rdfjs.Quad): void {
-    // The quad may also be stored, so dropping a buffered insert is not enough.
-    this.inserted.delete(quadKey(quad));
-    this.deleted.set(quadKey(quad), quad);
-  }
-
-  public commit(): Promise<void> {
-    return this.store.applyPatch({
-      insertions: [...this.inserted.values()],
-      deletions: [...this.deleted.values()],
-    });
-  }
-
-  public rollback(): void {
-    this.inserted.clear();
-    this.deleted.clear();
-  }
+  /**
+   * provenance records every commit's provenance in the same transaction as
+   * its quads; ensureSchema then creates the provenance tables too.
+   */
+  provenance?: boolean;
 }
 
 /**
@@ -139,6 +102,7 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
   private readonly sql: PostgresSql;
   private readonly tableName: string;
   private readonly matchPageSize: number;
+  private readonly provenance: boolean;
   private readonly commit: ReturnType<typeof createPostgresCommit>;
   /** serialized write queue: every mutation runs after the previous one. */
   private mutationQueue: Promise<void> = Promise.resolve();
@@ -149,10 +113,12 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
     this.sql = options.sql;
     this.tableName = options.tableName ?? "worlds_quads";
     this.matchPageSize = options.matchPageSize ?? 1000;
+    this.provenance = options.provenance ?? false;
     this.commit = createPostgresCommit({
       sql: options.sql,
       quadsTableName: this.tableName,
       search: options.search,
+      provenance: this.provenance,
     });
   }
 
@@ -163,6 +129,10 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
    */
   public async ensureSchema(): Promise<void> {
     await ensurePostgresQuadsTable(this.sql, this.tableName);
+    if (this.provenance) {
+      const tables = provenanceTables(this.tableName);
+      await ensurePostgresProvenanceTables(this.sql, tables);
+    }
     await this.refreshCount();
   }
 
@@ -182,10 +152,11 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
    * enqueueWrite serializes a write transaction behind all prior writes and
    * refreshes the live count on completion.
    */
-  private enqueueWrite(work: () => Promise<void>): Promise<void> {
+  private enqueueWrite<T>(work: () => Promise<T>): Promise<T> {
     const next = this.mutationQueue.then(async () => {
-      await work();
+      const result = await work();
       await this.refreshCount();
+      return result;
     });
     this.mutationQueue = next.then(
       () => {},
@@ -201,11 +172,23 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
    * rows land together or not at all. Embedding runs before the transaction
    * opens, so an embedding failure throws with nothing written.
    * context.importMode === "replace" clears the table first (the SDK's
-   * replace-import contract).
+   * replace-import contract). With `provenance`, the records join that
+   * transaction.
    */
-  public applyPatch(patch: Patch, context?: TransactionContext): Promise<void> {
+  public async applyPatch(
+    patch: Patch,
+    context?: TransactionContext,
+  ): Promise<void> {
+    await this.commitPatch(patch, context);
+  }
+
+  /** commitPatch is applyPatch, returning the commit's ID when provenance names one. */
+  public commitPatch(
+    patch: Patch,
+    context?: TransactionContext,
+  ): Promise<CommitResult> {
     return this.enqueueWrite(async () => {
-      await this.commit(
+      const { commitId } = await this.commit(
         {
           deletions: patch.deletions,
           // A patch may repeat a quad; one row (and one set of chunks) is enough.
@@ -215,6 +198,7 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
         },
         context,
       );
+      return commitId === undefined ? {} : { commitId };
     });
   }
 

@@ -33,6 +33,41 @@ export interface PostgresCommitDriverOptions {
   quadsTableName: string;
 }
 
+/** runStatements runs statements in order on `tx`, an open transaction. */
+export async function runStatements(
+  tx: Pick<PostgresSql, "unsafe">,
+  statements: readonly PostgresStatement[],
+): Promise<void> {
+  for (const statement of statements) {
+    await tx.unsafe(statement.sql, statement.params);
+  }
+}
+
+/**
+ * lookupStoredKeys returns which of `keys` (see quadKey) the quads table holds.
+ * One recordset parameter however many keys, so there is nothing to chunk.
+ */
+export async function lookupStoredKeys(
+  sql: Pick<PostgresSql, "unsafe">,
+  quadsTableName: string,
+  keys: readonly string[],
+): Promise<Set<string>> {
+  if (keys.length === 0) return new Set();
+  const records = keys.map((key) => {
+    const [skey, pkey, okey, gkey] = splitQuadKey(key);
+    return { skey, pkey, okey, gkey };
+  });
+  const rows = await sql.unsafe<QuadRow>(
+    `SELECT q.skey, q.pkey, q.okey, q.gkey FROM ${quadsTableName} q ` +
+      "JOIN json_to_recordset($1::json) AS x(" +
+      "skey TEXT, pkey TEXT, okey TEXT, gkey TEXT) " +
+      "ON q.skey = x.skey AND q.pkey = x.pkey " +
+      "AND q.okey = x.okey AND q.gkey = x.gkey",
+    [JSON.stringify(records)],
+  );
+  return new Set(rows.map((row) => rowQuadKey(row)));
+}
+
 /** QuadCursor is the keyset position after the last paged quad. */
 type QuadCursor = readonly [string, string, string, string];
 
@@ -51,30 +86,10 @@ export function createPostgresCommitDriver(
 
     async executeBatch(statements) {
       if (statements.length === 0) return;
-      await sql.begin(async (tx) => {
-        for (const statement of statements) {
-          await tx.unsafe(statement.sql, statement.params);
-        }
-      });
+      await sql.begin((tx) => runStatements(tx, statements));
     },
 
-    // One recordset parameter however many keys, so there is nothing to chunk.
-    async lookupExisting(keys) {
-      if (keys.length === 0) return new Set();
-      const records = keys.map((key) => {
-        const [skey, pkey, okey, gkey] = splitQuadKey(key);
-        return { skey, pkey, okey, gkey };
-      });
-      const rows = await sql.unsafe<QuadRow>(
-        `SELECT q.skey, q.pkey, q.okey, q.gkey FROM ${quadsTableName} q ` +
-          "JOIN json_to_recordset($1::json) AS x(" +
-          "skey TEXT, pkey TEXT, okey TEXT, gkey TEXT) " +
-          "ON q.skey = x.skey AND q.pkey = x.pkey " +
-          "AND q.okey = x.okey AND q.gkey = x.gkey",
-        [JSON.stringify(records)],
-      );
-      return new Set(rows.map((row) => rowQuadKey(row)));
-    },
+    lookupExisting: (keys) => lookupStoredKeys(sql, quadsTableName, keys),
 
     async streamQuads({ after, pageSize }) {
       const params: unknown[] = [];

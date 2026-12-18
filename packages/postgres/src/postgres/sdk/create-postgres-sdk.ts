@@ -4,7 +4,10 @@ import { WorldsSdk, type WorldsSdkInterface } from "@wazootech/worlds-sdk";
 import type { SearchIndexOnImport } from "@wazootech/worlds-sdk/search-index";
 import type { EmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
 import type { TextSplitterInterface } from "@wazootech/worlds-sdk/search-index/quad-chunker";
-import { PostgresQuadStore } from "@/postgres/quad-store/mod.ts";
+import {
+  PostgresQuadStore,
+  type PostgresProvenanceOptions,
+} from "@/postgres/quad-store/mod.ts";
 import { PostgresSearchIndex } from "@/postgres/search-index/mod.ts";
 import { PostgresRdfjsStore } from "@/postgres/rdfjs-store/mod.ts";
 import type { PostgresSql } from "@/postgres/sql/postgres-sql.ts";
@@ -63,6 +66,13 @@ export interface PostgresWorldsSdkOptions {
    * SPARQL updates commit atomically (one SQL transaction per update).
    */
   queryEngine?: SparqlEngineInterface;
+
+  /**
+   * provenance turns on durable provenance and history: every import and
+   * SPARQL update records what it changed, in its own transaction, and
+   * `provenance`, `startHistory`, `stateAt` and `erase` work. Off by default.
+   */
+  provenance?: PostgresProvenanceOptions;
 }
 
 /**
@@ -92,6 +102,7 @@ export async function createPostgresWorldsSdk(
     sql: options.sql,
     tableName: options.tableName,
     search,
+    provenance: options.provenance?.enabled,
   });
   await store.ensureSchema();
   const searchIndex = new PostgresSearchIndex({
@@ -111,6 +122,7 @@ export async function createPostgresWorldsSdk(
       sql: options.sql,
       tableName: options.tableName,
       search,
+      provenance: options.provenance,
     }),
     sparqlEngine:
       options.queryEngine ??

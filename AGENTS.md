@@ -30,9 +30,8 @@ release together at one version (a Changesets `fixed` group, see
 - `packages/sqlite`: `@wazootech/worlds-sqlite`, moved in from `wazootech/worlds-sqlite`
   with its history. It has its own [`AGENTS.md`](packages/sqlite/AGENTS.md).
 
-A package that moved in is `"private": true` until the first release from
-this repository, which gives every package the same version. Until then it
-publishes nothing, and `publish.yml` skips it.
+Every package releases at one shared version (a Changesets `fixed` group), and
+`PACKAGES` in `publish.yml` lists them in publish order. A new package joins both.
 
 The root `package.json` is private. Its scripts run formatting and linting for
 the whole repository, and `check`, `test`, `build` and `check:package` in

@@ -1,7 +1,6 @@
 {
   "name": "@wazootech/worlds-indexeddb",
-  "version": "0.3.7",
-  "private": true,
+  "version": "0.16.0",
   "description": "Store a Worlds knowledge graph in the browser with IndexedDB, with keyword search, optional vector search and SPARQL.",
   "keywords": [
     "wazoo",

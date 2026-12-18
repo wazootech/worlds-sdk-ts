@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.16.0
+
+### Minor Changes
+
+- The Worlds core now releases from one repository at one version. The SDK, its
+  tools and its storage packages (SQLite, libSQL, IndexedDB, Postgres and
+  Cloudflare) are all 0.16.0 and are tested together before each release, so any
+  set of them at the same version works together. Upgrade them together.
+
+### Patch Changes
+
+- 3953846: Browser bundles of the SDK, SHACL, memory and RDF/JS entry points no longer
+  need a `node:events` polyfill. Transaction methods return the input stream for
+  completion and error events. Consumers can import the `ImportEvents` type from
+  `@wazootech/worlds-sdk/quad-store`.
+
 ## 0.11.14 (2026-12-13)
 
 ### Changed

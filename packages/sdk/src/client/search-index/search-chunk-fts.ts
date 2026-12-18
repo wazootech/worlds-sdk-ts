@@ -2,6 +2,7 @@ import type { ChunkRowPayload } from "@/client/search-index/quad-chunker/mod.ts"
 
 /**
  * BuildChunkFtsValueOptions supplies subject label literals looked up from durable quads.
+ * @deprecated No store indexes label aliases; `buildChunkFtsValue` ignores it.
  */
 export interface BuildChunkFtsValueOptions {
   /** labelLiteralsForSubject lists configured label predicate object values for the chunk subject. */
@@ -9,19 +10,20 @@ export interface BuildChunkFtsValueOptions {
 }
 
 /**
- * buildChunkFtsValue composes space-separated discovery tokens for FTS and semantic indexing.
+ * buildChunkFtsValue returns the exact text indexed for FTS and semantic
+ * search: the chunk's own object-derived value text, and nothing else.
+ *
+ * Search surface contract (parity #22): keyword search matches object literal
+ * text only. Subject IRIs, predicate IRIs, and subject label aliases are never
+ * searchable, so identical worlds produce identical search result sets in
+ * every store. The second argument is ignored and kept only for callers that
+ * still pass it.
  */
 export function buildChunkFtsValue(
   chunk: ChunkRowPayload,
-  options: BuildChunkFtsValueOptions,
+  _options?: BuildChunkFtsValueOptions,
 ): string {
-  const tokens: string[] = [
-    extractRdfLocalLabel(chunk.subject),
-    formatPredicatePhrase(chunk.predicate),
-    chunk.value,
-    ...options.labelLiteralsForSubject,
-  ];
-  return tokens.filter((token) => token.length > 0).join(" ");
+  return chunk.value;
 }
 
 /**
@@ -71,7 +73,8 @@ function humanizeToken(token: string): string {
 }
 
 /**
- * DEFAULT_LABEL_PREDICATES lists built-in predicate IRIs used for subject alias discovery at index time.
+ * DEFAULT_LABEL_PREDICATES lists the common label predicate IRIs.
+ * @deprecated No store indexes label aliases, so nothing reads this. It will be removed.
  */
 export const DEFAULT_LABEL_PREDICATES: readonly string[] = [
   "http://www.w3.org/2000/01/rdf-schema#label",
@@ -81,6 +84,7 @@ export const DEFAULT_LABEL_PREDICATES: readonly string[] = [
 
 /**
  * resolveLabelPredicates merges caller extensions with built-in label IRIs (union, deduped, stable order).
+ * @deprecated No store indexes label aliases, so nothing reads this. It will be removed.
  */
 export function resolveLabelPredicates(labelPredicates?: string[]): string[] {
   const seen = new Set<string>();

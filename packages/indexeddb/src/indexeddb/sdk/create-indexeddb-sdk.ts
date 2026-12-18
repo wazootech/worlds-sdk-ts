@@ -4,7 +4,10 @@ import { WorldsSdk, type WorldsSdkInterface } from "@wazootech/worlds-sdk";
 import { RdfjsQuadStore } from "@wazootech/worlds-sdk/rdfjs";
 import type { TextSplitterInterface } from "@wazootech/worlds-sdk/search-index/quad-chunker";
 import type { EmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
-import type { SearchIndexOnImport } from "@wazootech/worlds-sdk/search-index";
+import {
+  DEFAULT_VECTOR_DIMENSIONS,
+  type SearchIndexOnImport,
+} from "@wazootech/worlds-sdk/search-index";
 import type { QuadCriteria } from "@wazootech/worlds-sdk/quad-store";
 import { IndexeddbStore } from "@/indexeddb/rdfjs-store/mod.ts";
 import { IdbChunkStore } from "@/indexeddb/search-index/mod.ts";
@@ -76,9 +79,6 @@ export interface IndexeddbWorldsSdkOptions {
    */
   queryEngine?: SparqlEngineInterface;
 }
-
-/** DEFAULT_VECTOR_DIMENSIONS is the default embedding dimensionality. */
-const DEFAULT_VECTOR_DIMENSIONS = 1536;
 
 /**
  * createIndexeddbWorldsSdk assembles a Worlds SDK facade over an IndexedDB-backed

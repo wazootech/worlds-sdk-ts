@@ -1,3 +1,4 @@
+import { DEFAULT_VECTOR_DIMENSIONS } from "@wazootech/worlds-sdk/search-index";
 import type { EmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
 import type { TextSplitterInterface } from "@wazootech/worlds-sdk/search-index/quad-chunker";
 import type { SqlProjectionOptions } from "@wazootech/worlds-sqlite/sql-core";
@@ -5,8 +6,8 @@ import type { SqlProjectionOptions } from "@wazootech/worlds-sqlite/sql-core";
 /** DEFAULT_CHUNKS_TABLE is the search chunks table name unless configured. */
 export const DEFAULT_CHUNKS_TABLE = "worlds_search_chunks";
 
-/** DEFAULT_VECTOR_DIMENSION is the chunk embedding width (matches the schema). */
-export const DEFAULT_VECTOR_DIMENSION = 1536;
+/** DEFAULT_VECTOR_DIMENSION is the SDK's DEFAULT_VECTOR_DIMENSIONS, the chunk embedding width. */
+export const DEFAULT_VECTOR_DIMENSION = DEFAULT_VECTOR_DIMENSIONS;
 
 /** MAX_VECTOR_DIMENSION is the widest embedding the schema builder allows. */
 export const MAX_VECTOR_DIMENSION = 1536;

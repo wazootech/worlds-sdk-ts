@@ -1,7 +1,10 @@
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import type { QuadCriteria, WorldsSdkInterface } from "@wazootech/worlds-sdk";
 import { WorldsSdk } from "@wazootech/worlds-sdk";
-import type { SearchIndexOnImport } from "@wazootech/worlds-sdk/search-index";
+import {
+  DEFAULT_VECTOR_DIMENSIONS,
+  type SearchIndexOnImport,
+} from "@wazootech/worlds-sdk/search-index";
 import type { EmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
 import type { TextSplitterInterface } from "@wazootech/worlds-sdk/search-index/quad-chunker";
 import { WazooSparqlEngine } from "@wazootech/sparql-engine";
@@ -105,7 +108,8 @@ export type SqliteWorldsSdk = WorldsSdkInterface & { close(): void };
 export async function createSqliteWorldsSdk(
   options: SqliteWorldsSdkOptions,
 ): Promise<SqliteWorldsSdk> {
-  const vectorDimensions = options.vectorDimensions ?? 1536;
+  const vectorDimensions =
+    options.vectorDimensions ?? DEFAULT_VECTOR_DIMENSIONS;
   const db =
     options.db ??
     options.createHandle?.(options.path) ??

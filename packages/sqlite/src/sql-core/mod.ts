@@ -18,7 +18,7 @@ export {
   buildChunksTable,
   buildChunksTriggers,
 } from "./chunk-schema.ts";
-export { buildChunkFtsValue } from "./fts-value.ts";
+export { buildChunkFtsValue } from "@wazootech/worlds-sdk/search-index";
 export { FTS_STOPWORDS, sanitizeFtsQuery } from "./fts-sanitize.ts";
 export {
   buildIncludeExcludeFilterClauses,

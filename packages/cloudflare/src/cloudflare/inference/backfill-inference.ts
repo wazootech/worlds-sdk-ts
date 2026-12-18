@@ -1,3 +1,4 @@
+import { DEFAULT_VECTOR_DIMENSIONS } from "@wazootech/worlds-sdk/search-index";
 import type { D1DatabaseLike } from "@/cloudflare/d1/d1-connection-driver.ts";
 import { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import { D1SchemaBuilder } from "@/cloudflare/schema/d1-schema-builder.ts";
@@ -47,9 +48,12 @@ export async function backfillInference(
   // Fails closed when the database has no quads.derived column.
   await new D1RdfjsStore({
     connection,
-    schemaBuilder: new D1SchemaBuilder(options.vectorDimensions ?? 1536, {
-      worldId,
-    }),
+    schemaBuilder: new D1SchemaBuilder(
+      options.vectorDimensions ?? DEFAULT_VECTOR_DIMENSIONS,
+      {
+        worldId,
+      },
+    ),
     worldId,
     requireDerivedColumn: true,
   }).ensureSchema();

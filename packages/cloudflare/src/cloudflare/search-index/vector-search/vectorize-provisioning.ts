@@ -11,6 +11,8 @@
  * It performs no I/O. `scripts/verify-vectorize.ts` feeds it `wrangler` output.
  */
 
+import { DEFAULT_VECTOR_DIMENSIONS } from "@wazootech/worlds-sdk/search-index";
+
 /** VECTORIZE_FILTERABLE_PROPERTY is the metadata key that scopes vectors per world. */
 export const VECTORIZE_FILTERABLE_PROPERTY = "world_id";
 
@@ -25,7 +27,7 @@ export const VECTORIZE_METRIC = "cosine";
  * default. Index dimensions are immutable and must equal the width of every
  * embedding the configured embedding service produces.
  */
-export const DEFAULT_VECTORIZE_DIMENSIONS = 1536;
+export const DEFAULT_VECTORIZE_DIMENSIONS = DEFAULT_VECTOR_DIMENSIONS;
 
 /** VectorizeIndexExpectation is the shape an index must have. */
 export interface VectorizeIndexExpectation {

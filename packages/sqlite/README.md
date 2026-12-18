@@ -31,7 +31,7 @@ Two layers (plan:
   tracked on [workspace#59](https://github.com/wazootech/workspace/issues/59)):
   FTS5 keyword search plus optional `sqlite-vec` hybrid search (RRF `k=60`),
   graceful keyword-only degradation when the extension is unavailable, and a
-  `createSqliteWorldsSdk` factory mirroring `createLibsqlSdk`.
+  `createSqliteWorldsSdk` factory mirroring `createLibsqlWorldsSdk`.
 
 The `SqliteStore` quad primitive moved here from
 [`@wazootech/sparql-engine`](https://www.npmjs.com/package/@wazootech/sparql-engine) (the `./sqlite`

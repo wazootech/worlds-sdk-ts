@@ -34,10 +34,8 @@
   check only those lines. Stryker changes the code in small ways and lists each
   change that no test noticed ("Survived"). Read that list: each one is a gap in the
   tests, or a change that makes no difference. Don't write a test just to raise the
-  score, and don't add a full run to CI. On pull requests, `mutation-pr.yml` (a
-  pilot, wazootech/workspace#103) mutates only the changed lines with the tests
-  that import them and comments the survivors; it never fails on them, and the
-  `no-mutation` label skips it.
+  score, and don't add a full run to CI. The pull request pilot
+  (`mutation-pr.yml`, wazootech/workspace#103) covers `packages/sdk` only.
 - `code-health.yml` fails on a file over 120 lines of code (300 for tests);
   files that were already over it are listed there with a ceiling that only
   shrinks. A `TODO`/`FIXME` without an issue link only warns. The family-wide

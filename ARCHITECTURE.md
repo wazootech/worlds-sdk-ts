@@ -6,7 +6,8 @@ relates to the Worlds ecosystem.
 ## Package topology
 
 `@wazootech/worlds-sdk` ships the core client abstractions and the in-memory RDF/JS
-backend. Durable backends are published as separate packages.
+backend. Durable backends are the other packages in this repository, released
+at the same version.
 
 ### In this package
 
@@ -275,13 +276,13 @@ recorded in
 - The hosted Worlds API client (`@wazootech/worlds-sdk/wazoo`) is available via
   `createWazooSdk`, backed by `@wazootech/worlds-client`.
 - Durable/immediate persistent backends (LibSQL) are not implemented inside this
-  package. They ship in separate npm packages with different lifecycle and
+  package. They ship as the other packages in this repository, with their own
   dependency profiles.
 - Provider-specific embedding implementations (e.g. OpenAI, Anthropic,
   Gemini-specific embedding code) should not be added to the core package unless
   they are intentionally exported abstractions.
 - This package does not run performance benchmarks as part of CI. Benchmarks
-  live in the adapter repos and are run locally.
+  live in the storage packages; only `packages/sqlite` gates on one in CI.
 
 ## Agent integration
 

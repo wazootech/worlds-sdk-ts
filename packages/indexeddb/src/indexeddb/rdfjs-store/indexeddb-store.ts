@@ -50,7 +50,6 @@ import {
 } from "@/indexeddb/rdfjs-store/idb-cursor-quads.ts";
 import { type ChunkWrite, writeChunks } from "./chunk-write.ts";
 import { DB_VERSION, upgradeSchema } from "@/indexeddb/schema.ts";
-import { sameRdfTerm, termKey } from "@wazootech/sparql-engine/term";
 import type { Patch } from "@wazootech/worlds-sdk";
 import {
   type IndexeddbTransaction,

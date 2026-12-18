@@ -4,7 +4,7 @@ import {
   fromQuadRow,
   type QuadRow,
 } from "@/indexeddb/rdfjs-store/quad-record.ts";
-import { sameRdfTerm, termKey } from "@/indexeddb/term/term-key.ts";
+import { sameRdfTerm, termKey } from "@wazootech/sparql-engine/term";
 
 const INDEXES = ["skey", "pkey", "okey", "gkey"] as const;
 

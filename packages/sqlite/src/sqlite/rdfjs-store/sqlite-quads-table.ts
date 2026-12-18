@@ -5,15 +5,20 @@ import {
   quadFromPayloadJson,
   quadToPayloadJson,
 } from "@/sqlite/rdfjs-store/quad-payload.ts";
-import { quadKeyFor } from "@/sqlite/quad-store/sqlite-quad-query-builder.ts";
+import {
+  quadIdOf,
+  quadKeyFor,
+} from "@/sqlite/quad-store/sqlite-quad-query-builder.ts";
 
 /**
  * QUADS_SCHEMA_VERSION is the quads table's layout version, kept in the
  * `worlds_schema_version` table under the name `quads`. Version 1 keys rows by
  * the engine's termKey, which escapes `\` and `|` in term values; tables
- * without a version row predate it.
+ * without a version row predate it. Version 2 adds `quad_id`, each quad's
+ * content hash, which provenance looks quads up by; it is NULL for a quad the
+ * hash cannot address.
  */
-export const QUADS_SCHEMA_VERSION = 1;
+export const QUADS_SCHEMA_VERSION = 2;
 
 /**
  * RESERVED selects the rows whose keys may have changed. Only a payload holding
@@ -48,6 +53,7 @@ export function ensureSqliteQuadsTable(db: AnySyncSqliteHandle): void {
       "  okey TEXT NOT NULL," +
       "  gkey TEXT NOT NULL," +
       "  payload TEXT NOT NULL," +
+      "  quad_id TEXT," +
       "  PRIMARY KEY (skey, pkey, okey, gkey)" +
       ") STRICT;" +
       "CREATE INDEX IF NOT EXISTS idx_quads_pkey ON quads (pkey);" +
@@ -56,18 +62,50 @@ export function ensureSqliteQuadsTable(db: AnySyncSqliteHandle): void {
       "CREATE TABLE IF NOT EXISTS worlds_schema_version (" +
       "  name TEXT PRIMARY KEY, version INTEGER NOT NULL) STRICT;",
   );
-  if (quadsVersion(db) >= QUADS_SCHEMA_VERSION) return;
-  // A table with no such row only needs its version recorded.
-  if (!db.prepare(`SELECT 1 FROM quads WHERE ${RESERVED} LIMIT 1`).get()) {
-    return setQuadsVersion(db);
+  if (quadsVersion(db) < QUADS_SCHEMA_VERSION) {
+    // A new, empty table only needs its version recorded.
+    const empty = !db.prepare("SELECT 1 FROM quads LIMIT 1").get();
+    if (empty && hasQuadIdColumn(db)) setQuadsVersion(db);
+    else migrateQuads(db);
   }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_quads_quad_id ON quads (quad_id)");
+}
+
+/** hasQuadIdColumn says whether the quads table has its `quad_id` column yet. */
+function hasQuadIdColumn(db: AnySyncSqliteHandle): boolean {
+  const columns = db.prepare("PRAGMA table_info(quads)").all() as {
+    name: string;
+  }[];
+  return columns.some((column) => column.name === "quad_id");
+}
+
+/** migrateQuads brings an older table up to QUADS_SCHEMA_VERSION in one transaction. */
+function migrateQuads(db: AnySyncSqliteHandle): void {
   db.exec("BEGIN IMMEDIATE");
   try {
     // Another process may have migrated while this one waited for the lock.
-    if (quadsVersion(db) < QUADS_SCHEMA_VERSION) rekeyQuads(db);
+    const version = quadsVersion(db);
+    if (version < 1) rekeyQuads(db);
+    if (version < 2) addQuadIds(db);
+    setQuadsVersion(db);
     db.exec("COMMIT");
   } catch (error) {
     throw rollbackAfter(db, error);
+  }
+}
+
+/** addQuadIds adds the `quad_id` column if it is missing and fills it in. */
+function addQuadIds(db: AnySyncSqliteHandle): void {
+  if (!hasQuadIdColumn(db)) {
+    db.exec("ALTER TABLE quads ADD COLUMN quad_id TEXT");
+  }
+  const rows = db
+    .prepare("SELECT rowid, payload FROM quads WHERE quad_id IS NULL")
+    .all() as { rowid: number | bigint; payload: string }[];
+  const update = db.prepare("UPDATE quads SET quad_id = ? WHERE rowid = ?");
+  for (const row of rows) {
+    const quadId = quadIdOf(quadFromPayloadJson(row.payload));
+    if (quadId !== null) update.run(quadId, row.rowid);
   }
 }
 
@@ -80,8 +118,8 @@ function quadsVersion(db: AnySyncSqliteHandle): number {
 }
 
 /**
- * rekeyQuads rewrites the rows whose keys the termKey escape changed, then
- * records QUADS_SCHEMA_VERSION. Every other row is left as it is. All old rows
+ * rekeyQuads rewrites the rows whose keys the termKey escape changed. Every
+ * other row is left as it is. All old rows
  * go before any new one is written, since one row's new key can be another
  * row's old key.
  */
@@ -110,7 +148,6 @@ function rekeyQuads(db: AnySyncSqliteHandle): void {
   for (const quad of moved) {
     insert.run(...quadKeyFor(quad), quadToPayloadJson(quad));
   }
-  setQuadsVersion(db);
 }
 
 /** setQuadsVersion records QUADS_SCHEMA_VERSION for the quads table. */

@@ -8,6 +8,8 @@ import {
 import type { EmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
 import type { TextSplitterInterface } from "@wazootech/worlds-sdk/search-index/quad-chunker";
 import { WazooSparqlEngine } from "@wazootech/sparql-engine";
+import type { ProvenanceOptions } from "@/sql-core/mod.ts";
+import { createSqliteProvenance } from "./provenance/sqlite-provenance.ts";
 import type {
   AnySyncSqliteHandle,
   SyncSqliteHandleFactory,
@@ -85,6 +87,14 @@ export interface SqliteWorldsSdkOptions {
 
   /** exclude rejects facts matching any declared subject/predicate/graph. */
   exclude?: QuadCriteria;
+
+  /**
+   * provenance opts the database in to a record of when each quad was written
+   * or removed, by what, and what it replaced, and to history (startHistory,
+   * stateAt, erase). Set it on every SDK that writes the database: a commit
+   * made without it leaves a gap.
+   */
+  provenance?: ProvenanceOptions;
 }
 
 /**
@@ -142,7 +152,11 @@ export async function createSqliteWorldsSdk(
     vectorSupported,
   });
 
-  await initializeSqliteSchema(connection, schema);
+  await initializeSqliteSchema(
+    connection,
+    schema,
+    options.provenance?.enabled === true,
+  );
 
   const textSplitter =
     options.textSplitter ??
@@ -178,6 +192,14 @@ export async function createSqliteWorldsSdk(
     quadStore,
     searchIndex,
     sparqlEngine,
+    ...(options.provenance?.enabled &&
+      createSqliteProvenance({
+        connection,
+        store,
+        searchQueryBuilder: searchQuery,
+        maxLookupChunkSize: options.maxLookupChunkSize,
+        chains: options.provenance.history,
+      })),
   });
 
   return Object.assign(sdk, {

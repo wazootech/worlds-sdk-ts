@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { assertEquals } from "@std/assert";
 import { DataFactory } from "@wazootech/sparql-engine";
 import { termKey } from "@wazootech/sparql-engine/term";
+import { hashQuad } from "@wazootech/worlds-sdk/quad-store";
 import { createNodeSqliteHandle } from "@/sqlite/node-sqlite-handle.ts";
 import { SqliteStore } from "@/sqlite/rdfjs-store/sqlite-store.ts";
 import { QUADS_SCHEMA_VERSION } from "@/sqlite/rdfjs-store/sqlite-quads-table.ts";
@@ -75,6 +76,14 @@ test("SqliteStore re-keys an older table on open", () => {
         1,
       );
     }
+    // Every row gains its quad_id, the quad's content hash.
+    const ids = store.db.prepare("SELECT quad_id FROM quads").all() as {
+      quad_id: string;
+    }[];
+    assertEquals(
+      ids.map((row) => row.quad_id).sort(),
+      quads.map((q) => hashQuad(q)).sort(),
+    );
     // Re-adding a stored quad does not duplicate it, and deletes find it.
     for (const q of quads) store.addQuad(q);
     assertEquals(store.size, quads.length);

@@ -52,7 +52,6 @@ import type {
 } from "@/sqlite/any-sync-sqlite-handle.ts";
 import { rollbackAfter } from "@/sqlite/rollback-after.ts";
 import { ensureSqliteQuadsTable } from "@/sqlite/rdfjs-store/sqlite-quads-table.ts";
-import { termKey } from "@wazootech/sparql-engine/term";
 import { createNodeSqliteHandle } from "@/sqlite/node-sqlite-handle.ts";
 import {
   quadFromPayloadJson,
@@ -64,6 +63,7 @@ import {
   buildSqliteQuadPatternWhereClause,
   DEFAULT_SQLITE_MATCH_PAGE_SIZE,
   type QuadKey,
+  quadIdOf,
   quadKeyFor,
   quadKeyString,
   type SqliteQuadPattern,
@@ -358,16 +358,10 @@ export class SqliteStore implements rdfjs.Store<rdfjs.Quad> {
   public insertQuad(quad: rdfjs.Quad): void {
     this.db
       .prepare(
-        "INSERT OR REPLACE INTO quads (skey, pkey, okey, gkey, payload)" +
-          " VALUES (?, ?, ?, ?, ?)",
+        "INSERT OR REPLACE INTO quads (skey, pkey, okey, gkey, payload, quad_id)" +
+          " VALUES (?, ?, ?, ?, ?, ?)",
       )
-      .run(
-        termKey(quad.subject),
-        termKey(quad.predicate),
-        termKey(quad.object),
-        termKey(quad.graph),
-        quadToPayloadJson(quad),
-      );
+      .run(...quadKeyFor(quad), quadToPayloadJson(quad), quadIdOf(quad));
   }
 
   /** removeQuadByKey deletes one row by its four-position key. */

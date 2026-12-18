@@ -147,7 +147,11 @@ export function fromStored(
 ): Sql {
   const held = asserted(scope);
   if (lists === "world") {
-    return { sql: `quads q WHERE TRUE${held.sql}`, args: held.args };
+    // A quad the ID scheme cannot address has no ID and gets no record.
+    return {
+      sql: `quads q WHERE ${quadIdOf(scope)} IS NOT NULL${held.sql}`,
+      args: held.args,
+    };
   }
   const ids = fromLists(lists);
   return {

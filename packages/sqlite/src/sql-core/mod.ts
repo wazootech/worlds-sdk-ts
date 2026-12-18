@@ -18,8 +18,13 @@ export {
   buildChunksTable,
   buildChunksTriggers,
 } from "./chunk-schema.ts";
-export { buildChunkFtsValue } from "@wazootech/worlds-sdk/search-index";
-export { FTS_STOPWORDS, sanitizeFtsQuery } from "./fts-sanitize.ts";
+export { sanitizeFtsQuery } from "./fts-sanitize.ts";
+export {
+  buildChunkFtsValue,
+  buildSearchResultId,
+  FTS_STOPWORDS,
+} from "@wazootech/worlds-sdk/search-index";
+export type { BuildSearchResultIdOptions } from "@wazootech/worlds-sdk/search-index";
 export {
   buildIncludeExcludeFilterClauses,
   buildKeywordFtsStatement,
@@ -42,8 +47,6 @@ export type {
   QuadRowQuery,
   QuadRowWhere,
 } from "./quad-row-sql.ts";
-export { buildSearchResultId } from "./search-result-id.ts";
-export type { BuildSearchResultIdOptions } from "./search-result-id.ts";
 export type { SqlBindValue, SqlStatement } from "./sql-statement.ts";
 export { commitSqlPatch } from "./commit/commit-sql-patch.ts";
 export {

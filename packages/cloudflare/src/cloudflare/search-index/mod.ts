@@ -1,10 +1,8 @@
 export * from "./d1-search-query-builder.ts";
 export * from "./cloudflare-search-index.ts";
-export {
-  buildChunkFtsValue,
-  buildSearchResultId,
-} from "@wazootech/worlds-sqlite/sql-core";
-export type { BuildSearchResultIdOptions } from "@wazootech/worlds-sqlite/sql-core";
+export { buildChunkFtsValue } from "@wazootech/worlds-sqlite/sql-core";
+export { buildSearchResultId } from "@wazootech/worlds-sdk/search-index";
+export type { BuildSearchResultIdOptions } from "@wazootech/worlds-sdk/search-index";
 export * from "./d1-search-index-projector.ts";
 export * from "./rebuild-d1-search-index-from-quads.ts";
 export type { ProjectSearchChunksOptions } from "./project-search-chunks-options.ts";

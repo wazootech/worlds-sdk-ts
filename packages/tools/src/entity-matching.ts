@@ -35,7 +35,11 @@ export function findBestMatch(
     }
 
     let score: number | undefined;
-    if (input.embedding && entity.embedding) {
+    // An embedding of another width (an older embedder) falls back to names.
+    if (
+      input.embedding?.length &&
+      input.embedding.length === entity.embedding?.length
+    ) {
       score = cosineSimilarity(input.embedding, entity.embedding);
     } else {
       const a = normalized;

@@ -3,13 +3,14 @@
  * Reciprocal Rank Fusion, and picks the score a search result carries.
  */
 
+import { DEFAULT_RRF_K } from "@wazootech/worlds-sdk/search-index";
 import type { SearchResultRow } from "./js-search-engine.ts";
 
 /**
  * RRF_K is the constant used in Reciprocal Rank Fusion: score = 1 / (k + rank).
- * Matches the libsql/sqlite reference constant (k=60).
+ * It is the SDK's DEFAULT_RRF_K, shared by every store.
  */
-export const RRF_K = 60;
+export const RRF_K = DEFAULT_RRF_K;
 
 /** rrfContribution is one branch's RRF share for a row at `rank`. */
 function rrfContribution(rank: number | undefined): number {

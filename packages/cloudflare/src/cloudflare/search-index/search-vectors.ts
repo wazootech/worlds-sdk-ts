@@ -1,7 +1,9 @@
-import type { SearchRequest } from "@wazootech/worlds-sdk/search-index";
-import { buildSearchResultId } from "@wazootech/worlds-sqlite/sql-core";
+import {
+  buildSearchResultId,
+  cosineSimilarity,
+  type SearchRequest,
+} from "@wazootech/worlds-sdk/search-index";
 import type { CloudflareSearchIndexOptions } from "./cloudflare-search-index-options.ts";
-import { cosineSimilarity } from "./cosine-similarity.ts";
 import { filterVectorHits } from "./filter-vector-hits.ts";
 import {
   type FilterCandidate,

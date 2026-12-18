@@ -8,20 +8,20 @@
  * the first backend where the entire search pipeline is pure JS.
  */
 
-import type {
-  ReindexRequest,
-  ReindexResponse,
-  SearchIndexInterface,
-  SearchRequest,
-  SearchResponse,
-  SearchResult,
+import {
+  buildSearchResultId,
+  type ReindexRequest,
+  type ReindexResponse,
+  type SearchIndexInterface,
+  type SearchRequest,
+  type SearchResponse,
+  type SearchResult,
 } from "@wazootech/worlds-sdk/search-index";
 import type { TextSplitterInterface } from "@wazootech/worlds-sdk/search-index/quad-chunker";
 import type { EmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
 import type * as rdfjs from "@rdfjs/types";
 import { DataFactory } from "@wazootech/sparql-engine";
 import { filterQuads } from "@wazootech/worlds-sdk/quad-store";
-import { buildSearchResultId } from "./build-search-result-id.ts";
 import type { IdbChunkStore, SearchChunkRecord } from "./idb-chunk-store.ts";
 import { searchKeyword, searchVector } from "./js-search-engine.ts";
 import { fuseWithRrf, resultScore } from "./rrf-fusion.ts";

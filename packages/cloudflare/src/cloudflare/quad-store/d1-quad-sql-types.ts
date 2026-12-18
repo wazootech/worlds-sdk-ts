@@ -1,4 +1,9 @@
-import type { QuadRowPattern } from "@wazootech/worlds-sqlite/sql-core";
+import {
+  generatePlaceholders,
+  type QuadRowPattern,
+} from "@wazootech/worlds-sqlite/sql-core";
+
+export { generatePlaceholders };
 
 /** D1QuadPattern is a quad pattern; a null position matches any term. */
 export type D1QuadPattern = QuadRowPattern;
@@ -50,8 +55,4 @@ export interface InsertQuadRow {
   g: string;
 
   g_type: string;
-}
-
-export function generatePlaceholders(count: number): string {
-  return Array(count).fill("?").join(", ");
 }

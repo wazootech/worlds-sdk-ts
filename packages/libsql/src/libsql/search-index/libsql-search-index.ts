@@ -1,12 +1,12 @@
-import type {
-  ReindexRequest,
-  ReindexResponse,
-  SearchIndexInterface,
-  SearchRequest,
-  SearchResponse,
-  SearchResult,
+import {
+  buildSearchResultId,
+  type ReindexRequest,
+  type ReindexResponse,
+  type SearchIndexInterface,
+  type SearchRequest,
+  type SearchResponse,
+  type SearchResult,
 } from "@wazootech/worlds-sdk/search-index";
-import { buildSearchResultId } from "@wazootech/worlds-sqlite/sql-core";
 import type { LibsqlWorldsSdkBaseOptions } from "@/libsql/libsql-sdk-base-options.ts";
 import type { LibsqlConnectionDriver } from "@/libsql/libsql-connection-driver.ts";
 import { textColumnValue } from "@/libsql/libsql-text-column.ts";

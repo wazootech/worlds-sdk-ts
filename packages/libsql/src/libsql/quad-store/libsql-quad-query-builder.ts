@@ -1,11 +1,14 @@
 import {
   buildQuadRowCountQuery,
   buildQuadRowMatchQuery,
+  generatePlaceholders,
   type QuadRowColumns,
   type QuadRowPattern,
   type QuadRowQuery,
 } from "@wazootech/worlds-sqlite/sql-core";
 import { blobTextColumn } from "../libsql-text-column.ts";
+
+export { generatePlaceholders };
 
 /** LibsqlQuadPattern is a quad pattern; a null position matches any term. */
 export type LibsqlQuadPattern = QuadRowPattern;
@@ -46,10 +49,6 @@ export interface InsertQuadRow {
   g: string;
 
   g_type: string;
-}
-
-export function generatePlaceholders(count: number): string {
-  return Array(count).fill("?").join(", ");
 }
 
 export function buildDeleteQuadsByQuadIds(quadIds: string[]): {

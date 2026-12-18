@@ -1,4 +1,4 @@
-import { cosineSimilarity } from "../cosine-similarity.ts";
+import { cosineSimilarity } from "@wazootech/worlds-sdk/search-index";
 import type {
   VectorSearchEntry,
   VectorSearchHit,

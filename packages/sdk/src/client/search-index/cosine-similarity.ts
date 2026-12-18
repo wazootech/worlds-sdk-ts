@@ -1,6 +1,7 @@
 /**
  * cosineSimilarity scores two vectors from -1 to 1, as a Vectorize index with the
- * `cosine` metric does. Vectors of different lengths cannot be compared and throw.
+ * `cosine` metric does, and 0 when either has no length. Vectors of different
+ * lengths cannot be compared and throw.
  */
 export function cosineSimilarity(
   a: ArrayLike<number>,

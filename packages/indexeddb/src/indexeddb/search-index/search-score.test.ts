@@ -59,9 +59,18 @@ async function search(
 }
 
 test("vector-only results carry their cosine score", async () => {
-  // "the" is a stopword, so the keyword branch has no tokens to match.
+  // No chunk contains "the", so only the vector branch matches.
   const index = createIndex([chunk(1, "apple pie", [1, 0])], [1, 0]);
   assert.deepStrictEqual(await search(index, "the"), [["urn:s1", 1]]);
+});
+
+test("a query of only stopwords still searches its words, as SQL stores do", async () => {
+  const index = createIndex([chunk(1, "the end"), chunk(2, "banana")]);
+  const results = await search(index, "the");
+  assert.deepStrictEqual(
+    results.map(([subject]) => subject),
+    ["urn:s1"],
+  );
 });
 
 test("vector-only results survive a positive minScore", async () => {

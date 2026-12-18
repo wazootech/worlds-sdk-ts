@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { FakeEmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
-import { buildSearchResultId } from "@wazootech/worlds-sqlite/sql-core";
+import { buildSearchResultId } from "@wazootech/worlds-sdk/search-index";
 import { D1SearchIndexProjector } from "./d1-search-index-projector.ts";
 import { D1SearchQueryBuilder } from "./d1-search-query-builder.ts";
 import { D1RdfjsStore } from "@/cloudflare/rdfjs-store/mod.ts";

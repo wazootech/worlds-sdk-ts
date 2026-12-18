@@ -3,7 +3,7 @@ import test from "node:test";
 import { rejected } from "../../test/thrown.ts";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { FakeEmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
-import { buildSearchResultId } from "@wazootech/worlds-sqlite/sql-core";
+import { buildSearchResultId } from "@wazootech/worlds-sdk/search-index";
 import { D1RdfjsStore } from "@/cloudflare/rdfjs-store/mod.ts";
 import { D1QuadStore } from "@/cloudflare/quad-store/mod.ts";
 import { D1SearchQueryBuilder } from "@/cloudflare/search-index/d1-search-query-builder.ts";

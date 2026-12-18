@@ -4,7 +4,7 @@ import { DataFactory } from "@wazootech/sparql-engine/data-model";
 import type { QuadFilter } from "@wazootech/worlds-sdk/quad-store";
 import { createCloudflareWorldsSdk } from "@/cloudflare/create-cloudflare-sdk.ts";
 import { createTestD1 } from "@/cloudflare/d1-test-substrate.ts";
-import { cosineSimilarity } from "./cosine-similarity.ts";
+import { cosineSimilarity } from "@wazootech/worlds-sdk/search-index";
 import {
   buildFilterCandidatesStatement,
   type FilterScan,

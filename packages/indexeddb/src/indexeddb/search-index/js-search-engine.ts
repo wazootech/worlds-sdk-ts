@@ -4,6 +4,10 @@
  * built-in FTS or vector search, all scoring runs in JS over the chunk store.
  */
 
+import {
+  cosineSimilarity,
+  queryWords,
+} from "@wazootech/worlds-sdk/search-index";
 import type { SearchChunkRecord } from "./idb-chunk-store.ts";
 import {
   computeTermFrequencies,
@@ -11,77 +15,15 @@ import {
   normalizeWords,
 } from "./keyword-text.ts";
 
-/** IDB_SEARCH_STOPWORDS are common English words excluded from keyword scoring. */
-const IDB_SEARCH_STOPWORDS = new Set([
-  "a",
-  "an",
-  "and",
-  "are",
-  "as",
-  "at",
-  "be",
-  "been",
-  "being",
-  "but",
-  "by",
-  "did",
-  "do",
-  "does",
-  "for",
-  "from",
-  "had",
-  "has",
-  "have",
-  "how",
-  "i",
-  "if",
-  "in",
-  "into",
-  "is",
-  "it",
-  "its",
-  "me",
-  "my",
-  "not",
-  "of",
-  "on",
-  "or",
-  "our",
-  "that",
-  "the",
-  "their",
-  "these",
-  "those",
-  "this",
-  "to",
-  "us",
-  "was",
-  "we",
-  "were",
-  "what",
-  "when",
-  "where",
-  "which",
-  "who",
-  "why",
-  "with",
-  "you",
-  "your",
-]);
+export { cosineSimilarity };
 
 /**
- * tokenize splits a query into normalized words without stopwords. A word with
- * punctuation inside keeps its parts together: "covid-19" is "covid 19".
+ * tokenize splits a query into the words the keyword branch scores, the same
+ * words every store searches for (see `queryWords`). A word with punctuation
+ * inside keeps its parts together: "covid-19" is "covid 19".
  */
 export function tokenize(text: string): string[] {
-  return text
-    .split(/\s+/)
-    .map(normalizeWords)
-    .filter(
-      (token) =>
-        token.length > 0 &&
-        !IDB_SEARCH_STOPWORDS.has(token.replaceAll(" ", "")),
-    );
+  return queryWords(text);
 }
 
 /**
@@ -129,26 +71,6 @@ function keywordScore(
   }
 
   return score;
-}
-
-/**
- * cosineSimilarity computes the cosine similarity between two vectors.
- */
-export function cosineSimilarity(a: number[], b: number[]): number {
-  if (a.length !== b.length || a.length === 0) return 0;
-
-  let dotProduct = 0;
-  let normA = 0;
-  let normB = 0;
-
-  for (let i = 0; i < a.length; i++) {
-    dotProduct += a[i]! * b[i]!;
-    normA += a[i]! * a[i]!;
-    normB += b[i]! * b[i]!;
-  }
-
-  const denominator = Math.sqrt(normA) * Math.sqrt(normB);
-  return denominator === 0 ? 0 : dotProduct / denominator;
 }
 
 /**
@@ -248,7 +170,8 @@ export function searchVector(
   const scored: SearchResultRow[] = [];
 
   for (const chunk of chunks) {
-    if (!chunk.vector || chunk.vector.length === 0) continue;
+    // A chunk embedded at another width (an older embedder) cannot match.
+    if (chunk.vector?.length !== queryVector.length) continue;
 
     // Apply QuadFilter-style inclusion filtering
     if (filter?.subjects?.length && !filter.subjects.includes(chunk.subject)) {

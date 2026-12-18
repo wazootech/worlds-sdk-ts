@@ -1,4 +1,4 @@
-import { buildSearchResultId } from "@wazootech/worlds-sqlite/sql-core";
+import { buildSearchResultId } from "@wazootech/worlds-sdk/search-index";
 import type { ProjectSearchChunksOptions } from "@/cloudflare/search-index/project-search-chunks-options.ts";
 import {
   emptyVectorSyncReport,

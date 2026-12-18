@@ -21,6 +21,10 @@ test("cosineSimilarity is 1 for identical vectors and 0 for orthogonal ones", ()
   assert.deepStrictEqual(cosineSimilarity([1, 0], [0, 1]), 0);
 });
 
+test("cosineSimilarity throws on embeddings of different lengths", () => {
+  assert.throws(() => cosineSimilarity([1, 0], [1, 0, 1]), /2 and 3/);
+});
+
 test("resolve generates a stable ID and absorbs the same name", async () => {
   const resolver = new EntityResolver(undefined, {
     canonicalIdGenerator: () => "urn:entity:test-001",
@@ -119,6 +123,21 @@ test("embedding path merges close vectors and separates distinct ones", async ()
   assert.deepStrictEqual(near.id, base.id);
   assert.deepStrictEqual(far.matched, false);
   assert.deepStrictEqual(far.id !== base.id, true);
+});
+
+test("an embedding of another width falls back to the name instead of throwing", async () => {
+  const resolver = new EntityResolver();
+  const melanie = await resolver.resolve({
+    name: "Melanie",
+    embedding: [1, 0],
+  });
+  await resolver.resolve({ name: "Ezra", embedding: [0, 1, 0] });
+  const again = await resolver.resolve({
+    name: "Melanie",
+    embedding: [1, 0, 0],
+  });
+  assert.deepStrictEqual(again.matched, true);
+  assert.deepStrictEqual(again.id, melanie.id);
 });
 
 test("merge keeps targetId and removes sourceId", async () => {

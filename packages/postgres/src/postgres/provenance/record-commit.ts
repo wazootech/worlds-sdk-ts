@@ -3,12 +3,12 @@ import type {
   Patch,
   TransactionContext,
 } from "@wazootech/worlds-sdk/quad-store";
+import { MemoryStore } from "@wazootech/sparql-engine";
 import {
   hashQuad,
-  InMemoryProvenanceStore,
   isReplaceImportCommit,
 } from "@wazootech/worlds-sdk/quad-store";
-import { recordPatchProvenance } from "@wazootech/worlds-sdk/rdfjs";
+import { planPatchProvenance } from "@wazootech/worlds-sdk/rdfjs";
 import { lookupStoredKeys } from "@/postgres/commit/postgres-commit-driver.ts";
 import { quadKey } from "@/postgres/rdfjs-store/quad-key.ts";
 import { PostgresProvenanceStore } from "./postgres-provenance-store.ts";
@@ -55,9 +55,10 @@ export function idOf(quad: rdfjs.Quad): string | null {
 /**
  * recordCommit runs one commit's `write` inside transaction `tx` and records
  * it there, so a failed commit leaves no records. It locks the world first and
- * reads what the commit replaces after the lock, so overlapping commits from
- * other processes cannot make the records disagree with the quads. Which
- * records to make is the SDK's `recordPatchProvenance`, as in every store.
+ * reads what the commit touches after the lock, so overlapping commits from
+ * other processes cannot make the records disagree with the quads. The SDK's
+ * `planPatchProvenance` decides the records, as in every store, against an
+ * in-memory copy of those quads read in one query.
  * It returns the commit ID, absent when the commit changed nothing.
  */
 export async function recordCommit(
@@ -67,34 +68,40 @@ export async function recordCommit(
 ): Promise<string | undefined> {
   const { tables, patch, context } = input;
   const mark = await lockWorld(tx, tables);
-  const replacing = isReplaceImportCommit(context);
-  const priorQuads = replacing ? await readAllQuads(tx, tables.quads) : [];
-  const touched = replacing
-    ? priorQuads
-    : [...patch.insertions, ...patch.deletions];
-  const stored = replacing
-    ? new Set(priorQuads.map(quadKey))
-    : await lookupStoredKeys(tx, tables.quads, touched.map(quadKey));
+  const stored = await readTouched(tx, input);
   for (const key of input.held) {
     if (!stored.has(key)) throw new CommitConflictError();
   }
+  const before = new MemoryStore();
+  for (const quad of stored.values()) before.addQuad(quad);
+  const plan = await planPatchProvenance(before, patch, context);
   await write();
-  const existingQuadIds = new Set(
-    touched.flatMap((quad) => (stored.has(quadKey(quad)) && idOf(quad)) || []),
-  );
-  const buffer = new InMemoryProvenanceStore();
-  const { commitId, removed } = await recordPatchProvenance({
-    provenanceStore: buffer,
-    patch,
-    context,
-    priorQuads,
-    existingQuadIds,
-  });
-  const records = new PostgresProvenanceStore({
+  await new PostgresProvenanceStore({
     sql: tx,
     tableName: tables.records,
-  });
-  await records.append(await buffer.list());
-  if (mark.started_at !== null) await keepRemoved(tx, tables.removed, removed);
-  return commitId;
+  }).append(plan.records);
+  if (mark.started_at !== null) {
+    await keepRemoved(tx, tables.removed, plan.removed);
+  }
+  return plan.commitId;
+}
+
+/**
+ * readTouched reads the stored quads a commit can change, by key (see
+ * quadKey): every quad for a replace import, else those of the patch.
+ */
+async function readTouched(
+  tx: Tx,
+  input: RecordCommitInput,
+): Promise<Map<string, rdfjs.Quad>> {
+  const { tables, patch, context } = input;
+  if (isReplaceImportCommit(context)) {
+    const all = await readAllQuads(tx, tables.quads);
+    return new Map(all.map((quad) => [quadKey(quad), quad]));
+  }
+  const touched = new Map(
+    [...patch.insertions, ...patch.deletions].map((q) => [quadKey(q), q]),
+  );
+  const keys = await lookupStoredKeys(tx, tables.quads, [...touched.keys()]);
+  return new Map([...keys].map((key) => [key, touched.get(key)!]));
 }

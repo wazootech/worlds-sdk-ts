@@ -76,7 +76,7 @@
     "@rdfjs/types": "^2.0.1",
     "@wazootech/sparql-engine": "^0.5.19",
     "@wazootech/worlds-sdk": "workspace:*",
-    "@wazootech/worlds-sqlite": "^0.8.7"
+    "@wazootech/worlds-sqlite": "workspace:*"
   },
   "devDependencies": {
     "@stryker-mutator/core": "10.1.1",

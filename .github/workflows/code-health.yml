@@ -28,7 +28,7 @@ jobs:
           # only shrinks. parity-fixtures.ts is hand-written N-Quads fixture data
           # outside a fixtures/ folder. The libsql files predate the limit (split
           # pending, wazootech/workspace#50) and moved in with the package (#391),
-          # as did the indexeddb, postgres and cloudflare ones.
+          # as did the indexeddb, postgres, cloudflare and sqlite ones.
           cat > "$RUNNER_TEMP/allow" <<'ALLOW'
           packages/sdk/src/testing/parity-fixtures.ts 263
           packages/libsql/benchmarks/shared/perf-db-cache.ts 175
@@ -48,6 +48,14 @@ jobs:
           packages/postgres/src/postgres/search-index/postgres-search-index.ts 124
           packages/cloudflare/src/cloudflare/rdfjs-store/d1-quad-stream.ts 203
           packages/cloudflare/src/cloudflare/rdfjs-store/d1-rdfjs-store.ts 179
+          packages/sqlite/src/sqlite/commit-core/sql-commit.fake.ts 171
+          packages/sqlite/src/sqlite/quad-store/sqlite-quad-query-builder.ts 164
+          packages/sqlite/src/sqlite/rdfjs-store/memory-stream.ts 200
+          packages/sqlite/src/sqlite/rdfjs-store/sqlite-store.ts 224
+          packages/sqlite/src/sqlite/runtime-portability/sqlite-runtime-portability-suite.ts 266
+          packages/sqlite/src/sqlite/search-index/sqlite-search-index.test.ts 373
+          packages/sqlite/src/sqlite/search-index/sqlite-search-index.ts 130
+          packages/sqlite/src/sqlite/search-index/sqlite-search-query-builder.ts 154
           ALLOW
           fail=0
           while read -r f; do

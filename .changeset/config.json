@@ -9,7 +9,8 @@
       "@wazootech/tools",
       "@wazootech/worlds-indexeddb",
       "@wazootech/worlds-postgres",
-      "@wazootech/worlds-cloudflare"
+      "@wazootech/worlds-cloudflare",
+      "@wazootech/worlds-sqlite"
     ]
   ],
   "linked": [],

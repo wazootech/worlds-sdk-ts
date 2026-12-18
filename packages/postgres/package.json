@@ -75,7 +75,7 @@
     "@types/emscripten": "^1.41.6",
     "@wazootech/sparql-engine": "^0.5.19",
     "@wazootech/worlds-sdk": "workspace:*",
-    "@wazootech/worlds-sqlite": "^0.8.7"
+    "@wazootech/worlds-sqlite": "workspace:*"
   },
   "devDependencies": {
     "@langchain/core": "^1.2.9",

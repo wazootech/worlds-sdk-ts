@@ -1,0 +1,24 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "command",
+  "commandRunner": {
+    "command": "bun test --bail --timeout 120000"
+  },
+  "coverageAnalysis": "off",
+  "mutate": [
+    "src/**/*.ts",
+    "!src/**/*.test.ts",
+    "!src/**/*.fake.ts",
+    "!src/sqlite/runtime-portability/**",
+    "!src/**/search-index-test-helpers.ts",
+    "!src/**/sqlite-test-fixtures.ts"
+  ],
+  "mutator": {
+    "excludedMutations": ["AssignmentOperator"]
+  },
+  "concurrency": 2,
+  "reporters": ["clear-text", "html"],
+  "thresholds": {
+    "break": null
+  }
+}

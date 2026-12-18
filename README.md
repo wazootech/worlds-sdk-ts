@@ -12,6 +12,7 @@ version.
 | `@wazootech/worlds-indexeddb`  | [`packages/indexeddb`](packages/indexeddb)   | [`@wazootech/worlds-indexeddb`](https://www.npmjs.com/package/@wazootech/worlds-indexeddb)   |
 | `@wazootech/worlds-postgres`   | [`packages/postgres`](packages/postgres)     | [`@wazootech/worlds-postgres`](https://www.npmjs.com/package/@wazootech/worlds-postgres)     |
 | `@wazootech/worlds-cloudflare` | [`packages/cloudflare`](packages/cloudflare) | [`@wazootech/worlds-cloudflare`](https://www.npmjs.com/package/@wazootech/worlds-cloudflare) |
+| `@wazootech/worlds-sqlite`     | [`packages/sqlite`](packages/sqlite)         | [`@wazootech/worlds-sqlite`](https://www.npmjs.com/package/@wazootech/worlds-sqlite)         |
 
 Start with the [SDK's README](packages/sdk/README.md). The other storage
 packages move in next (#391).

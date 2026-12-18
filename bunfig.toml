@@ -9,7 +9,6 @@ minimumReleaseAgeExcludes = [
   "@wazootech/reasoner",
   "@wazootech/sparql-engine",
   "@wazootech/worlds-client",
-  "@wazootech/worlds-sqlite",
 ]
 
 [install.scopes]

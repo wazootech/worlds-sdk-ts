@@ -1,0 +1,132 @@
+{
+  ".": {
+    "values": [
+      "MemoryStream",
+      "SqliteConnectionDriver",
+      "SqliteQuadStore",
+      "SqliteSchemaBuilder",
+      "SqliteSearchIndex",
+      "SqliteSearchQueryBuilder",
+      "SqliteStore",
+      "buildChunkFtsValue",
+      "buildSearchResultId",
+      "createSqliteCommit",
+      "createSqliteWorldsSdk",
+      "initializeSqliteSchema",
+      "rebuildSqliteSearchIndexFromQuads",
+      "sanitizeFtsQuery"
+    ],
+    "types": [
+      "AnySyncSqliteHandle",
+      "AnySyncSqliteStatement",
+      "BuildSearchResultIdOptions",
+      "RebuildSqliteSearchIndexFromQuadsResult",
+      "SqlResult",
+      "SqlStatement",
+      "SqliteCommit",
+      "SqliteCommitCoreOptions",
+      "SqliteConnectionDriverOptions",
+      "SqliteQuadStoreOptions",
+      "SqliteSchemaBuilderOptions",
+      "SqliteSearchIndexOptions",
+      "SqliteSearchPlan",
+      "SqliteSearchQueryBuilderOptions",
+      "SqliteStoreOptions",
+      "SqliteTransaction",
+      "SqliteWorldsSdk",
+      "SqliteWorldsSdkOptions",
+      "SyncSqliteHandleFactory"
+    ]
+  },
+  "./sql-core": {
+    "values": [
+      "DEFAULT_MAX_ATOMIC_STATEMENTS",
+      "DEFAULT_REBUILD_PAGE_SIZE",
+      "DEFAULT_WRITE_BATCH_SIZE",
+      "FTS_STOPWORDS",
+      "RRF_FUSION_K",
+      "buildChunkFtsValue",
+      "buildChunksFtsTable",
+      "buildChunksQuadIdIndex",
+      "buildChunksTable",
+      "buildChunksTriggers",
+      "buildIncludeExcludeFilterClauses",
+      "buildKeywordFtsStatement",
+      "buildSearchResultId",
+      "commitSqlPatch",
+      "generatePlaceholders",
+      "rebuildSqlSearchIndex",
+      "rebuildSqlSearchIndexWithCounts",
+      "sanitizeFtsQuery",
+      "writeCommitStatements",
+      "writeInBatches"
+    ],
+    "types": [
+      "BuildKeywordFtsStatementOptions",
+      "BuildSearchResultIdOptions",
+      "ColumnMapping",
+      "CommitCleanup",
+      "SqlBindValue",
+      "SqlCommitDriver",
+      "SqlCommitOptions",
+      "SqlCommitSummary",
+      "SqlDialect",
+      "SqlProjectionOptions",
+      "SqlQuadPage",
+      "SqlRebuildOptions",
+      "SqlRebuildResult",
+      "SqlStatement",
+      "SqlWriteLimits"
+    ]
+  },
+  "./quad-store": {
+    "values": [
+      "DEFAULT_SQLITE_MATCH_PAGE_SIZE",
+      "SqliteQuadStore",
+      "buildBulkInsertQuads",
+      "buildCountQuadsQuery",
+      "buildDeleteQuadsByQuadKeys",
+      "buildInsertQuad",
+      "buildMatchQuadsQuery",
+      "buildSelectExistingQuadKeys",
+      "buildSqliteQuadPatternWhereClause",
+      "buildWipeAllGraphDataStatements",
+      "generatePlaceholders",
+      "quadKeyFor",
+      "quadKeyString"
+    ],
+    "types": [
+      "InsertQuadRow",
+      "QuadKey",
+      "SqliteQuadPattern",
+      "SqliteQuadPatternWhereClause",
+      "SqliteQuadStoreOptions"
+    ]
+  },
+  "./search-index": {
+    "values": [
+      "SqliteSearchIndex",
+      "SqliteSearchQueryBuilder",
+      "buildChunkFtsValue",
+      "buildSearchResultId",
+      "createSqliteSearchIndexRebuilder",
+      "rebuildSqliteSearchIndexFromQuads",
+      "sanitizeFtsQuery"
+    ],
+    "types": [
+      "BuildSearchResultIdOptions",
+      "RebuildSqliteSearchIndexFromQuadsResult",
+      "SqliteSearchIndexOptions",
+      "SqliteSearchPlan",
+      "SqliteSearchQueryBuilderOptions"
+    ]
+  },
+  "./rdfjs-store": {
+    "values": ["MemoryStream", "SqliteStore"],
+    "types": ["SqliteStoreOptions", "SqliteTransaction"]
+  },
+  "./schema": {
+    "values": ["SqliteSchemaBuilder"],
+    "types": ["SqliteSchemaBuilderOptions"]
+  }
+}

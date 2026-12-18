@@ -6,6 +6,7 @@ import { DataFactory } from "@wazootech/sparql-engine";
 import { IndexeddbStore } from "@/indexeddb/rdfjs-store/indexeddb-store.ts";
 import { quadKey } from "@/indexeddb/rdfjs-store/quad-record.ts";
 import { DB_VERSION } from "@/indexeddb/schema.ts";
+import { toQuadRecord } from "@wazootech/worlds-sdk/quad-store";
 
 const { namedNode, literal, quad, defaultGraph } = DataFactory;
 const s = namedNode("urn:s");
@@ -43,7 +44,16 @@ function legacyRow(q: rdfjs.Quad) {
   };
 }
 
-const values = ["plain", "a|b", "a\\b", "a\u0000b", "a\u0000|b"];
+// `c\!` moves to the key `c\\!` had, so a migration must not overwrite it.
+const values = [
+  "plain",
+  "a|b",
+  "a\\b",
+  "c\\!",
+  "c\\\\!",
+  "a\u0000b",
+  "a\u0000|b",
+];
 const quads = values.map((value) => quad(s, p, literal(value)));
 
 /** openVersion2 creates a version 2 database holding `rows`. */
@@ -116,4 +126,21 @@ test("quadKey keeps quads apart when term values hold U+0000", async () => {
   const store = new IndexeddbStore({ dbName: `rekey-${crypto.randomUUID()}` });
   await store.applyPatch({ insertions: [a, b], deletions: [] });
   assert.equal(await store.countQuads(), 2);
+});
+
+test("IndexeddbStore re-keys a U+0000 row whose payload escapes it", async () => {
+  const dbName = `rekey-${crypto.randomUUID()}`;
+  const q = quad(s, p, literal("a\u0000b"));
+  const row = { ...legacyRow(q), payload: JSON.stringify(toQuadRecord(q)) };
+  assert.ok(!/[|\\]/.test(row.payload));
+  await openVersion2(dbName, [row]);
+  const store = new IndexeddbStore({ dbName });
+  assert.deepEqual(
+    (await store.getQuads()).map((stored) => quadKey(stored)),
+    [quadKey(q)],
+  );
+  await store.applyPatch({ insertions: [q], deletions: [] });
+  assert.equal(await store.countQuads(), 1);
+  await store.applyPatch({ insertions: [], deletions: [q] });
+  assert.equal(await store.countQuads(), 0);
 });

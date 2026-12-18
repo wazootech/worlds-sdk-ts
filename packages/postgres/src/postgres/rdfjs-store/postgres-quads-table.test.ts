@@ -28,7 +28,16 @@ function legacyValue(value: string): { v: string } | { x: string } {
   return { x: value.replaceAll("%", "%25").replaceAll("\u0000", "%00") };
 }
 
-const values = ["plain", "a|b", "a\\b", "a\u0000b", "a\u0000|b"];
+// `c\!` moves to the key `c\\!` had, so a migration must not overwrite it.
+const values = [
+  "plain",
+  "a|b",
+  "a\\b",
+  "c\\!",
+  "c\\\\!",
+  "a\u0000b",
+  "a\u0000|b",
+];
 const quads = values.map((value) => quad(s, p, literal(value)));
 
 /** legacyTable writes worlds_quads the way an older store left it. */

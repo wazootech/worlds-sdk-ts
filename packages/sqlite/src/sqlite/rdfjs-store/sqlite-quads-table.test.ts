@@ -31,7 +31,8 @@ function legacyPayload(q: rdfjs.Quad): string {
   });
 }
 
-const values = ["plain", "a|b", "a\\b", "a\u0000b", "x|||y"];
+// `c\!` moves to the key `c\\!` had, so a migration must not overwrite it.
+const values = ["plain", "a|b", "a\\b", "c\\!", "c\\\\!", "a\u0000b", "x|||y"];
 const quads = values.map((value) => quad(s, p, literal(value)));
 
 /** legacyDb builds a database the way an older SqliteStore left it. */

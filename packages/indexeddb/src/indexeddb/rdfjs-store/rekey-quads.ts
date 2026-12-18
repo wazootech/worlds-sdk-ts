@@ -4,28 +4,37 @@ import {
   toQuadRow,
 } from "@/indexeddb/rdfjs-store/quad-record.ts";
 
-/** RESERVED matches the characters whose keys changed: `|` and `\`. */
-const RESERVED = /[|\\]/;
+/**
+ * RESERVED matches the payloads whose keys may have changed: those holding
+ * `|` or `\`, and those holding U+0000, which JSON writes as `\u0000` and
+ * the SDK's quad record writes as an escaped `x` value.
+ */
+const RESERVED = /[|\\]|"x":/;
 
 /**
  * rekeyQuads moves every quad row whose key changed in DB_VERSION 3 to its
  * current key, inside the upgrade transaction, so a failure leaves the
  * database as it was. Keys changed when the stores took the engine's termKey,
- * which escapes `\` and `|`, and when quadKey began escaping U+0000. Only a
- * payload holding `|` or `\` can hold such a value (JSON writes U+0000 as
- * `\u0000`), so every other row is read but not written.
+ * which escapes `\` and `|`, and when quadKey began escaping U+0000. Every
+ * other row is read but not written. Old rows are deleted as the cursor
+ * passes them and new ones written once it ends, since one row's new key can
+ * be another row's old key.
  */
 export function rekeyQuads(store: IDBObjectStore): void {
+  const moved: QuadRow[] = [];
   const request = store.openCursor();
   request.onsuccess = () => {
     const cursor = request.result;
-    if (!cursor) return;
+    if (!cursor) {
+      for (const row of moved) store.put(row);
+      return;
+    }
     const row = cursor.value as QuadRow;
     if (RESERVED.test(row.payload)) {
       const next = toQuadRow(fromQuadRow(row));
       if (!sameKeys(row, next)) {
         cursor.delete();
-        store.put(next);
+        moved.push(next);
       }
     }
     cursor.continue();

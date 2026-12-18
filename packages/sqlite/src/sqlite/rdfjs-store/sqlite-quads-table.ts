@@ -1,3 +1,4 @@
+import type * as rdfjs from "@rdfjs/types";
 import type { AnySyncSqliteHandle } from "@/sqlite/any-sync-sqlite-handle.ts";
 import { rollbackAfter } from "@/sqlite/rollback-after.ts";
 import {
@@ -80,7 +81,9 @@ function quadsVersion(db: AnySyncSqliteHandle): number {
 
 /**
  * rekeyQuads rewrites the rows whose keys the termKey escape changed, then
- * records QUADS_SCHEMA_VERSION. Every other row is left as it is.
+ * records QUADS_SCHEMA_VERSION. Every other row is left as it is. All old rows
+ * go before any new one is written, since one row's new key can be another
+ * row's old key.
  */
 function rekeyQuads(db: AnySyncSqliteHandle): void {
   const rows = db
@@ -96,13 +99,16 @@ function rekeyQuads(db: AnySyncSqliteHandle): void {
     "INSERT OR REPLACE INTO quads (skey, pkey, okey, gkey, payload)" +
       " VALUES (?, ?, ?, ?, ?)",
   );
+  const moved: rdfjs.Quad[] = [];
   for (const row of rows) {
     const quad = quadFromPayloadJson(row.payload);
-    const key = quadKeyFor(quad);
     const old = [row.skey, row.pkey, row.okey, row.gkey];
-    if (key.every((part, i) => part === old[i])) continue;
+    if (quadKeyFor(quad).every((part, i) => part === old[i])) continue;
     remove.run(...old);
-    insert.run(...key, quadToPayloadJson(quad));
+    moved.push(quad);
+  }
+  for (const quad of moved) {
+    insert.run(...quadKeyFor(quad), quadToPayloadJson(quad));
   }
   setQuadsVersion(db);
 }

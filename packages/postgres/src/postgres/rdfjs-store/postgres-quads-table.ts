@@ -73,11 +73,14 @@ async function quadsVersion(
 }
 
 /**
- * rekeyQuads rewrites the rows whose keys the termKey escape changed, a page
- * at a time. Only a payload holding `|` or `\` can hold a term value with
- * those characters, so every other row is left as it is.
+ * rekeyQuads rewrites the rows whose keys the termKey escape changed. It
+ * deletes the old rows a page at a time and writes the new ones at the end,
+ * since one row's new key can be another row's old key. Only a payload
+ * holding `|` or `\` can hold a term value with those characters, so every
+ * other row is left as it is.
  */
 async function rekeyQuads(tx: Tx, table: string): Promise<void> {
+  const moved: QuadRow[] = [];
   let cursor: string[] = [];
   for (;;) {
     const rows = await tx.unsafe<QuadRow>(
@@ -89,26 +92,39 @@ async function rekeyQuads(tx: Tx, table: string): Promise<void> {
         ` ORDER BY skey, pkey, okey, gkey LIMIT ${REKEY_PAGE_SIZE}`,
       cursor,
     );
-    for (const row of rows) await rekeyRow(tx, table, row);
-    if (rows.length < REKEY_PAGE_SIZE) return;
+    for (const row of rows) {
+      const next = await removeIfMoved(tx, table, row);
+      if (next) moved.push(next);
+    }
+    if (rows.length < REKEY_PAGE_SIZE) break;
     const last = rows[rows.length - 1]!;
     cursor = [last.skey, last.pkey, last.okey, last.gkey];
   }
+  for (const row of moved) {
+    await tx.unsafe(
+      `INSERT INTO ${table} (skey, pkey, okey, gkey, payload)` +
+        " VALUES ($1, $2, $3, $4, $5::jsonb) ON CONFLICT DO NOTHING",
+      [row.skey, row.pkey, row.okey, row.gkey, row.payload],
+    );
+  }
 }
 
-/** rekeyRow moves one row to its current key, if that differs. */
-async function rekeyRow(tx: Tx, table: string, row: QuadRow): Promise<void> {
+/**
+ * removeIfMoved deletes a row whose current key differs from its stored one,
+ * and returns the row to write in its place.
+ */
+async function removeIfMoved(
+  tx: Tx,
+  table: string,
+  row: QuadRow,
+): Promise<QuadRow | undefined> {
   const next = toQuadRow(fromQuadRow(row));
   const old = [row.skey, row.pkey, row.okey, row.gkey];
   const key = [next.skey, next.pkey, next.okey, next.gkey];
-  if (key.every((part, i) => part === old[i])) return;
+  if (key.every((part, i) => part === old[i])) return undefined;
   await tx.unsafe(
     `DELETE FROM ${table} WHERE skey = $1 AND pkey = $2 AND okey = $3 AND gkey = $4`,
     old,
   );
-  await tx.unsafe(
-    `INSERT INTO ${table} (skey, pkey, okey, gkey, payload)` +
-      " VALUES ($1, $2, $3, $4, $5::jsonb) ON CONFLICT DO NOTHING",
-    [...key, next.payload],
-  );
+  return next;
 }

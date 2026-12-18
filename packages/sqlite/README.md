@@ -62,8 +62,8 @@ can merge unrelated blank nodes in stored data.
 - **Landed (Layer 1):** `SqliteStore` (durable `rdfjs.Store` over a synchronous
   SQLite handle — `node:sqlite` DatabaseSync by default, `bun:sqlite` Database
   via `db`/`createHandle`; STRICT table, WAL + busy_timeout, term-keyed rows,
-  lossless RDF-star payloads, `createTransaction()`), `MemoryStream`, term
-  identity (`termKey`/`sameRdfTerm`), crash-recovery + term-key-parity suites.
+  lossless RDF-star payloads, `createTransaction()`), `MemoryStream`, rows
+  keyed by the engine's `termKey`, crash-recovery suites.
 - **Landed (Layer 2):** `createSqliteWorldsSdk` (root export) plus
   `./quad-store`, `./search-index`, and `./schema` subpaths — `SqliteQuadStore`,
   `SqliteSearchIndex` / `SqliteSearchQueryBuilder` (FTS5 + optional sqlite-vec

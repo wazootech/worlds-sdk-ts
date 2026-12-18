@@ -1,5 +1,5 @@
 import type * as rdfjs from "@rdfjs/types";
-import { termKey } from "./term-key.ts";
+import { termKey } from "@wazootech/sparql-engine/term";
 
 /**
  * PostgreSQL `text` and `jsonb` can't hold U+0000, which an RDF literal may

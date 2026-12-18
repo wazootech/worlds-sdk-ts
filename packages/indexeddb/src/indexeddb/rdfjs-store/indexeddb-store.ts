@@ -8,7 +8,7 @@
  * follow the decision recorded on sparql-engine#163 (map #162):
  *
  * - one object store (default name "quads") keyed by a composite quad key —
- *   the four position term keys joined by NUL (`quadKey`), exactly the shape
+ *   the four position term keys joined by NUL, U+0000 escaped (`quadKey`), the shape
  *   of sqlite's composite primary key, so quads that differ only by graph
  *   never collide;
  * - per-position indexes on skey/pkey/okey/gkey (the hexastore positional
@@ -51,7 +51,7 @@ import {
 import { IdbQuadStream } from "@/indexeddb/rdfjs-store/idb-stream.ts";
 import { type ChunkWrite, writeChunks } from "./chunk-write.ts";
 import { DB_VERSION, upgradeSchema } from "@/indexeddb/schema.ts";
-import { sameRdfTerm, termKey } from "@/indexeddb/term/term-key.ts";
+import { sameRdfTerm, termKey } from "@wazootech/sparql-engine/term";
 import type { Patch } from "@wazootech/worlds-sdk";
 import {
   type IndexeddbTransaction,
@@ -127,8 +127,8 @@ export class IndexeddbStore implements rdfjs.Store<rdfjs.Quad> {
         return;
       }
       const request = factory.open(this.options.dbName, DB_VERSION);
-      request.onupgradeneeded = () =>
-        upgradeSchema(request.result, {
+      request.onupgradeneeded = (event) =>
+        upgradeSchema(request, event.oldVersion, {
           quadStoreName: this.storeName,
           chunkStoreName: this.options.chunkStoreName ?? "search_chunks",
         });

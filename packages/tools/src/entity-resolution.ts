@@ -1,7 +1,7 @@
 /**
  * Cross-session entity resolution for name-keyed, session-scoped entity URNs.
  *
- * The memorybench extraction emitter mints session-scoped URNs such as
+ * The wazoobench (formerly memorybench) extraction emitter mints session-scoped URNs such as
  * `urn:person:{sessionId}/melanie`. Across sessions, "the same Melanie"
  * produces distinct URNs, and aliases ("Mel" vs "Melanie", "Harborview" vs
  * "Harborview Medical Center") defeat string-keyed identity entirely. This

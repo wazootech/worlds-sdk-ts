@@ -460,7 +460,7 @@ that defined these prompts lived in
 [worlds-client-evals](https://github.com/wazootech/worlds-client-evals)
 (`src/tools/create-eval-tools.ts`, `eval-agent-system-prompt.ts`), which is now
 archived; agent evaluation and memory benchmarking continues in
-[wazoo-memorybench](https://github.com/wazootech-archive/wazoo-memorybench).
+[wazoobench](https://github.com/wazootech/wazoobench).
 
 ## Scale and topology guidance
 

@@ -82,8 +82,8 @@ export class IdbChunkStore {
         return;
       }
       const request = factory.open(this.options.dbName, DB_VERSION);
-      request.onupgradeneeded = () =>
-        upgradeSchema(request.result, {
+      request.onupgradeneeded = (event) =>
+        upgradeSchema(request, event.oldVersion, {
           quadStoreName: this.options.storeName ?? "quads",
           chunkStoreName: this.chunkStoreName,
         });

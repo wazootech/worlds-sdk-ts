@@ -22,7 +22,7 @@ import { DataFactory } from "n3";
 import type { AnySyncSqliteHandle } from "@/sqlite/any-sync-sqlite-handle.ts";
 import { SqliteStore } from "@/sqlite/rdfjs-store/sqlite-store.ts";
 import { SqliteConnectionDriver } from "@/sqlite/sqlite-connection-driver.ts";
-import { sameRdfTerm } from "@/sqlite/term/term-key.ts";
+import { sameRdfTerm } from "@wazootech/sparql-engine/term";
 
 const { namedNode, literal, quad, defaultGraph } = DataFactory;
 

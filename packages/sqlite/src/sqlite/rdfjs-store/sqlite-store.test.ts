@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { assertEquals, assertRejects } from "@std/assert";
 import type * as rdfjs from "@rdfjs/types";
 import { DataFactory } from "n3";
-import { sameRdfTerm } from "@/sqlite/term/term-key.ts";
+import { sameRdfTerm } from "@wazootech/sparql-engine/term";
 import { SqliteStore } from "@/sqlite/rdfjs-store/sqlite-store.ts";
 import { WazooSparqlEngine } from "@wazootech/sparql-engine";
 

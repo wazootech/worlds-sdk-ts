@@ -1,5 +1,5 @@
 import type * as rdfjs from "@rdfjs/types";
-import { termKey } from "@/sqlite/term/term-key.ts";
+import { termKey } from "@wazootech/sparql-engine/term";
 
 /** SqliteQuadPattern is a four-position RDF quad pattern with nullable terms. */
 export interface SqliteQuadPattern {

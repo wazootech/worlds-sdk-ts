@@ -162,8 +162,9 @@ Versions before 0.16.0 were published from the old `wazootech-archive/worlds-ind
 - **True atomicity for free** — buffered patches (SPARQL updates, SDK imports)
   apply inside a single IndexedDB readwrite transaction: crash-safe and durable
   by construction; `applyPatch` clears first for replace-mode imports.
-- **Term identity** — row keys use the engine's `termKey` scheme, vendored
-  in-repo and pinned by `term-key-parity.test.ts`, like `@wazootech/worlds-sqlite`.
+- **Term identity** — row keys are the engine's `termKey`
+  (`@wazootech/sparql-engine/term`), the same keys the sqlite and postgres
+  stores use.
 - **Hybrid search (phase 2)** — `textSplitter` enables TF-IDF keyword search
   over chunked literals; `embeddingService` adds cosine vector similarity; both
   together give hybrid search fused with Reciprocal Rank Fusion (k=60, matching

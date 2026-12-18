@@ -7,8 +7,8 @@
  * in `@wazootech/worlds-postgres`, `SqliteStore` here). Extracted from
  * `@wazootech/sparql-engine/sqlite` (v0.3.x) and re-based on the shared Worlds
  * stack: the engine's zero-dependency `DataFactory` (the same one
- * `@wazootech/worlds-sdk` uses) and the term identity in
- * `src/sqlite/term/term-key.ts` (parity-tested against the engine).
+ * `@wazootech/worlds-sdk` uses) and the engine's term identity
+ * (`termKey`/`sameRdfTerm` from `@wazootech/sparql-engine/term`).
  *
  * The engine remains store-agnostic and consumes this store through its
  * `createTransaction` hook:
@@ -29,6 +29,8 @@
  * - node:sqlite is resolved lazily (never at module load), so this module
  *   stays loadable on runtimes without it (Bun). On such runtimes, path-only
  *   construction throws and callers must pass `db` or `createHandle`.
+ * - The table is created, and older tables re-keyed, on open
+ *   (`ensureSqliteQuadsTable`).
  * - `PRAGMA busy_timeout` lets concurrent writers wait for the write lock
  *   instead of failing with SQLITE_BUSY when a transaction is in flight.
  * - Rows are keyed by a sound RDF-term equality key per position (`termKey`),
@@ -48,7 +50,8 @@ import type {
   SyncSqliteHandleFactory,
 } from "@/sqlite/any-sync-sqlite-handle.ts";
 import { rollbackAfter } from "@/sqlite/rollback-after.ts";
-import { termKey } from "@/sqlite/term/term-key.ts";
+import { ensureSqliteQuadsTable } from "@/sqlite/rdfjs-store/sqlite-quads-table.ts";
+import { termKey } from "@wazootech/sparql-engine/term";
 import { createNodeSqliteHandle } from "@/sqlite/node-sqlite-handle.ts";
 import { MemoryStream } from "@/sqlite/rdfjs-store/memory-stream.ts";
 import {
@@ -192,24 +195,7 @@ export class SqliteStore implements rdfjs.Store<rdfjs.Quad> {
       options.db ??
       options.createHandle?.(options.path) ??
       createNodeSqliteHandle(options.path);
-    // busy_timeout goes first: switching to WAL takes an exclusive lock, and
-    // without a timeout already set, a second process opening the same new
-    // database fails at once with "database is locked" instead of waiting.
-    this.db.exec(
-      "PRAGMA busy_timeout = 5000;" +
-        "PRAGMA journal_mode = WAL;" +
-        "CREATE TABLE IF NOT EXISTS quads (" +
-        "  skey TEXT NOT NULL," +
-        "  pkey TEXT NOT NULL," +
-        "  okey TEXT NOT NULL," +
-        "  gkey TEXT NOT NULL," +
-        "  payload TEXT NOT NULL," +
-        "  PRIMARY KEY (skey, pkey, okey, gkey)" +
-        ") STRICT;" +
-        "CREATE INDEX IF NOT EXISTS idx_quads_pkey ON quads (pkey);" +
-        "CREATE INDEX IF NOT EXISTS idx_quads_okey ON quads (okey);" +
-        "CREATE INDEX IF NOT EXISTS idx_quads_gkey ON quads (gkey);",
-    );
+    ensureSqliteQuadsTable(this.db);
   }
 
   /** createTransaction returns a fresh transaction over this store. */

@@ -51,6 +51,7 @@ import {
 } from "@/postgres/rdfjs-store/quad-record.ts";
 import { quadKey, splitQuadKey } from "@/postgres/rdfjs-store/quad-key.ts";
 import { PgQuadStream } from "@/postgres/rdfjs-store/pg-quad-stream.ts";
+import { ensurePostgresQuadsTable } from "@/postgres/rdfjs-store/postgres-quads-table.ts";
 import { storageKey } from "@/postgres/term/nul-escape.ts";
 
 /**
@@ -156,30 +157,12 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
   }
 
   /**
-   * ensureSchema creates the quads table and its secondary indexes
-   * (idempotent) and seeds the live count. Called by the SDK factory; safe
-   * to call again.
+   * ensureSchema creates the quads table and its secondary indexes, re-keys a
+   * table written by an older version (see ensurePostgresQuadsTable), and
+   * seeds the live count. Called by the SDK factory; safe to call again.
    */
   public async ensureSchema(): Promise<void> {
-    await this.sql.unsafe(
-      `CREATE TABLE IF NOT EXISTS ${this.tableName} (` +
-        "skey TEXT NOT NULL," +
-        "pkey TEXT NOT NULL," +
-        "okey TEXT NOT NULL," +
-        "gkey TEXT NOT NULL," +
-        "payload JSONB NOT NULL," +
-        "PRIMARY KEY (skey, pkey, okey, gkey)" +
-        ")",
-    );
-    await this.sql.unsafe(
-      `CREATE INDEX IF NOT EXISTS idx_${this.tableName}_pkey ON ${this.tableName} (pkey)`,
-    );
-    await this.sql.unsafe(
-      `CREATE INDEX IF NOT EXISTS idx_${this.tableName}_okey ON ${this.tableName} (okey)`,
-    );
-    await this.sql.unsafe(
-      `CREATE INDEX IF NOT EXISTS idx_${this.tableName}_gkey ON ${this.tableName} (gkey)`,
-    );
+    await ensurePostgresQuadsTable(this.sql, this.tableName);
     await this.refreshCount();
   }
 

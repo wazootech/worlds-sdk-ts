@@ -1,16 +1,7 @@
 import type * as rdfjs from "@rdfjs/types";
+import { termKey } from "@wazootech/sparql-engine/term";
 
-/** termKey identifies a term by its type and value, datatype, language and direction included. */
-export function termKey(term: rdfjs.Term): string {
-  switch (term.termType) {
-    case "Literal":
-      return `"${term.datatype.value} ${term.language} ${term.direction ?? ""} ${term.value}`;
-    case "Quad":
-      return `<<${tripleKey(term)}`;
-    default:
-      return `${term.termType[0]}${term.value}`;
-  }
-}
+export { termKey };
 
 /** tripleKey identifies a quad without its graph. */
 export function tripleKey(quad: rdfjs.BaseQuad): string {

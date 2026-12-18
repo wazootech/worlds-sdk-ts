@@ -42,7 +42,7 @@ jobs:
           packages/indexeddb/src/indexeddb/search-index/idb-chunk-store.ts 181
           packages/indexeddb/src/indexeddb/search-index/js-search-engine.ts 138
           packages/postgres/src/postgres/rdfjs-store/pg-quad-stream.ts 203
-          packages/postgres/src/postgres/rdfjs-store/postgres-rdfjs-store.ts 293
+          packages/postgres/src/postgres/rdfjs-store/postgres-rdfjs-store.ts 275
           packages/postgres/src/postgres/search-index/postgres-search-index.test.ts 499
           packages/postgres/src/postgres/search-index/postgres-search-index.ts 124
           packages/cloudflare/src/cloudflare/rdfjs-store/d1-quad-stream.ts 203
@@ -50,7 +50,7 @@ jobs:
           packages/sqlite/src/sqlite/commit-core/sql-commit.fake.ts 171
           packages/sqlite/src/sqlite/quad-store/sqlite-quad-query-builder.ts 164
           packages/sqlite/src/sqlite/rdfjs-store/memory-stream.ts 200
-          packages/sqlite/src/sqlite/rdfjs-store/sqlite-store.ts 224
+          packages/sqlite/src/sqlite/rdfjs-store/sqlite-store.ts 210
           packages/sqlite/src/sqlite/runtime-portability/sqlite-runtime-portability-suite.ts 266
           packages/sqlite/src/sqlite/search-index/sqlite-search-index.test.ts 373
           packages/sqlite/src/sqlite/search-index/sqlite-search-index.ts 130

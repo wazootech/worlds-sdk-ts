@@ -52,14 +52,14 @@ export function assertNoImport(
   entries: string[],
   forbidden: (specifier: string) => boolean,
 ): void {
-  // A line that starts with `*` or `//` is a comment, and a quoted `"from"` is
-  // a string.
-  const imports =
-    /^(?!\s*(?:\*|\/\/)).*?(?<![\w"'.])(?:from|import\s*\(?)\s*["']([^"'\s,]+)["']/gm;
+  // A quoted `"from"` is a string, not an import.
+  const imports = /(?<![\w"'.])(?:from|import\s*\(?)\s*["']([^"'\s,]+)["']/g;
   const files = new Set(entries);
   for (const file of files) {
     const source = readFileSync(join(installed, "dist", file), "utf8");
-    for (const [, from = ""] of source.matchAll(imports)) {
+    // A line that starts with `*` or `//` is a comment, such as an example.
+    const code = source.replaceAll(/^\s*(?:\*|\/\/).*$/gm, "");
+    for (const [, from = ""] of code.matchAll(imports)) {
       if (from.startsWith(".")) {
         files.add(join(dirname(file), from).replaceAll("\\", "/"));
       } else if (forbidden(from)) {

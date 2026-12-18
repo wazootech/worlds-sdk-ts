@@ -1,4 +1,4 @@
-import { buildSearchResultId } from "@wazootech/worlds-sqlite/sql-core";
+import { buildSearchResultId } from "@wazootech/worlds-sdk/search-index";
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import type { VectorSearchIndex } from "@/cloudflare/search-index/vector-search/vector-search-index.ts";
 

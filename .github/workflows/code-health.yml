@@ -40,7 +40,7 @@ jobs:
           packages/indexeddb/src/indexeddb/rdfjs-store/idb-stream.ts 242
           packages/indexeddb/src/indexeddb/rdfjs-store/indexeddb-store.ts 332
           packages/indexeddb/src/indexeddb/search-index/idb-chunk-store.ts 181
-          packages/indexeddb/src/indexeddb/search-index/js-search-engine.ts 214
+          packages/indexeddb/src/indexeddb/search-index/js-search-engine.ts 138
           packages/postgres/src/postgres/rdfjs-store/pg-quad-stream.ts 203
           packages/postgres/src/postgres/rdfjs-store/postgres-rdfjs-store.ts 293
           packages/postgres/src/postgres/search-index/postgres-search-index.test.ts 499

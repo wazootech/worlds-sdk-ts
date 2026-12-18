@@ -21,6 +21,10 @@ test("cosineSimilarity is 1 for identical vectors and 0 for orthogonal ones", ()
   assert.deepStrictEqual(cosineSimilarity([1, 0], [0, 1]), 0);
 });
 
+test("cosineSimilarity throws on embeddings of different lengths", () => {
+  assert.throws(() => cosineSimilarity([1, 0], [1, 0, 1]), /2 and 3/);
+});
+
 test("resolve generates a stable ID and absorbs the same name", async () => {
   const resolver = new EntityResolver(undefined, {
     canonicalIdGenerator: () => "urn:entity:test-001",

@@ -53,8 +53,8 @@ test("cosineSimilarity - zero vector returns 0.0", () => {
   assert.deepStrictEqual(cosineSimilarity([0, 0], [1, 2]), 0.0);
 });
 
-test("cosineSimilarity - different length vectors returns 0.0", () => {
-  assert.deepStrictEqual(cosineSimilarity([1, 2], [1, 2, 3]), 0.0);
+test("cosineSimilarity - different length vectors throw", () => {
+  assert.throws(() => cosineSimilarity([1, 2], [1, 2, 3]));
 });
 
 function makeChunk(
@@ -152,4 +152,18 @@ test("searchVector - returns empty for empty query vector", () => {
   ];
   const results = searchVector([], chunks, 10);
   assert.deepStrictEqual(results.length, 0);
+});
+
+test("searchVector - skips chunks embedded at another width", () => {
+  const chunks = [
+    makeChunk(1, "q1", "urn:s1", "urn:p", "urn:g", "text1", [1, 0]),
+    makeChunk(2, "q2", "urn:s2", "urn:p", "urn:g", "text2", [1, 0, 0]),
+  ];
+  const results = searchVector([1, 0], chunks, 10);
+  assert.deepStrictEqual(results.length, 1);
+  assert.deepStrictEqual(results[0]!.subject, "urn:s1");
+});
+
+test("tokenize - keeps every word when all of them are stopwords", () => {
+  assert.deepStrictEqual(tokenize("what is the"), ["what", "is", "the"]);
 });

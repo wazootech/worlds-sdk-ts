@@ -1,4 +1,7 @@
-import type { SearchRequest } from "@wazootech/worlds-sdk/search-index";
+import {
+  DEFAULT_RRF_K,
+  type SearchRequest,
+} from "@wazootech/worlds-sdk/search-index";
 import { blobTextColumn } from "@/libsql/libsql-text-column.ts";
 import {
   buildIncludeExcludeFilterClauses,
@@ -112,8 +115,8 @@ export class LibsqlSearchQueryBuilder {
       return finalSearchSql(
         `vec_matches AS (${vec.sql}), fts_matches AS (${fts.sql})`,
         `(
-            COALESCE(1.0 / (60 + fts_matches.rank_number), 0.0) * 1.0 +
-            COALESCE(1.0 / (60 + vec_matches.rank_number), 0.0) * 1.0
+            COALESCE(1.0 / (${DEFAULT_RRF_K} + fts_matches.rank_number), 0.0) * 1.0 +
+            COALESCE(1.0 / (${DEFAULT_RRF_K} + vec_matches.rank_number), 0.0) * 1.0
           )`,
         `fts_matches
           FULL OUTER JOIN vec_matches ON vec_matches.rowid = fts_matches.rowid
@@ -128,7 +131,7 @@ export class LibsqlSearchQueryBuilder {
     if (single) {
       return finalSearchSql(
         `${single.name} AS (${single.part.sql})`,
-        `COALESCE(1.0 / (60 + ${single.name}.rank_number), 0.0)`,
+        `COALESCE(1.0 / (${DEFAULT_RRF_K} + ${single.name}.rank_number), 0.0)`,
         `${single.name} JOIN chunks ON chunks.id = ${single.name}.rowid`,
         [...single.part.args, limit],
       );

@@ -1,7 +1,5 @@
+import { DEFAULT_RRF_K } from "@wazootech/worlds-sdk/search-index";
 import type { SqlStatement } from "@wazootech/worlds-sqlite/sql-core";
-
-/** RRF constant shared with the generic keyword plan (1 / (60 + rank)). */
-const RRF_K = 60;
 
 /**
  * buildWorldScopedKeywordStatement builds the keyword FTS5 query for a
@@ -40,7 +38,7 @@ export function buildWorldScopedKeywordStatement(options: {
       )
       SELECT
         subject, predicate, graph, value,
-        COALESCE(1.0 / (${RRF_K} + row_number() OVER (ORDER BY fts_rank)), 0.0) AS combined_rank
+        COALESCE(1.0 / (${DEFAULT_RRF_K} + row_number() OVER (ORDER BY fts_rank)), 0.0) AS combined_rank
       FROM scoped
       ORDER BY combined_rank DESC
     `,

@@ -1,12 +1,12 @@
 import type { QuadFilter } from "@wazootech/worlds-sdk/quad-store";
-import type { SearchRequest } from "@wazootech/worlds-sdk/search-index";
+import {
+  DEFAULT_RRF_K,
+  type SearchRequest,
+} from "@wazootech/worlds-sdk/search-index";
 import { replaceNul } from "@/postgres/term/nul-escape.ts";
 
 /** Default search result limit for the hybrid path (mirrors @wazootech/worlds-libsql). */
 const DEFAULT_HYBRID_TOP_K = 100;
-
-/** RRF rank-offset constant, consistent with @wazootech/worlds-libsql's 1/(60 + rank). */
-const RRF_K = 60;
 
 /** HybridQueryOptions names the chunks table and the inputs of one search. */
 export interface HybridQueryOptions {
@@ -116,7 +116,9 @@ export function buildHybridQuery(
 
   const names = branches.map((branch) => branch.name);
   const rank = names
-    .map((name) => `COALESCE(1.0 / (${RRF_K} + ${name}.rank_number), 0.0)`)
+    .map(
+      (name) => `COALESCE(1.0 / (${DEFAULT_RRF_K} + ${name}.rank_number), 0.0)`,
+    )
     .join(" + ");
   const from =
     names.length === 2

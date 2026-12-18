@@ -1,12 +1,12 @@
 import type { QuadFilter } from "@wazootech/worlds-sdk";
+import { DEFAULT_RRF_K } from "@wazootech/worlds-sdk/search-index";
 import type { SqlStatement } from "./sql-statement.ts";
 
 /**
- * RRF_FUSION_K is the reciprocal rank fusion constant shared by every
- * keyword/vector rank formula emitted by sql-core (k = 60 per the hybrid
- * search plan).
+ * RRF_FUSION_K is the reciprocal rank fusion constant in every rank formula
+ * sql-core emits: the SDK's DEFAULT_RRF_K, shared by every store.
  */
-export const RRF_FUSION_K = 60;
+export const RRF_FUSION_K = DEFAULT_RRF_K;
 
 /** ColumnMapping maps QuadFilter dimensions to SQL column names. */
 export interface ColumnMapping {

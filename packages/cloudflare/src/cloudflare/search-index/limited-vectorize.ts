@@ -1,4 +1,4 @@
-import { cosineSimilarity } from "./cosine-similarity.ts";
+import { cosineSimilarity } from "@wazootech/worlds-sdk/search-index";
 import type { VectorizeIndexLike } from "./vector-search/mod.ts";
 
 type Stored = Parameters<VectorizeIndexLike["upsert"]>[0][number];

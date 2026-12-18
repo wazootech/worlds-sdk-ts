@@ -75,16 +75,11 @@ test("a stored row reads its direction only with a language and a known directio
 
 test("matching a language literal tells directions apart", () => {
   const directional = whereFor(rtl);
-  assert.deepStrictEqual(
-    directional.conditions.includes("o_direction = ?"),
-    true,
-  );
-  assert.deepStrictEqual(directional.args.includes("rtl"), true);
+  assert.deepStrictEqual(directional.conditions[3], "o_direction IS ?");
+  assert.deepStrictEqual(directional.args[3], "rtl");
   const plain = whereFor(literal("x", "ar"));
-  assert.deepStrictEqual(
-    plain.conditions.includes("o_direction IS NULL"),
-    true,
-  );
+  assert.deepStrictEqual(plain.conditions[3], "o_direction IS ?");
+  assert.deepStrictEqual(plain.args[3], null);
   const untagged = whereFor(literal("x"));
   assert.deepStrictEqual(
     untagged.conditions.some((condition) => condition.includes("o_direction")),

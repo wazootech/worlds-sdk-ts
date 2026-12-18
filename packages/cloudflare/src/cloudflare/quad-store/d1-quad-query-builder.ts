@@ -7,11 +7,7 @@ export {
   DEFAULT_D1_MATCH_PAGE_SIZE,
   generatePlaceholders,
 } from "./d1-quad-sql-types.ts";
-export type {
-  D1QuadPattern,
-  D1QuadPatternWhereClause,
-  InsertQuadRow,
-} from "./d1-quad-sql-types.ts";
+export type { D1QuadPattern, InsertQuadRow } from "./d1-quad-sql-types.ts";
 export {
   buildDeleteAllDerivedQuads,
   buildDeleteDerivedQuadsByQuadIds,

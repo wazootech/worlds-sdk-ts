@@ -1,8 +1,13 @@
 import {
+  buildQuadRowCountQuery,
+  buildQuadRowMatchQuery,
+  type QuadRowQuery,
+} from "@wazootech/worlds-sqlite/sql-core";
+import {
   type D1QuadPattern,
   generatePlaceholders,
 } from "./d1-quad-sql-types.ts";
-import { buildD1QuadPatternWhereClause } from "./d1-quad-where-sql.ts";
+import { D1_QUAD_COLUMNS, d1WorldScope } from "./d1-quad-where-sql.ts";
 
 /** buildSelectExistingQuadIds finds stored ids; `assertedOnly` ignores inferred rows. */
 export function buildSelectExistingQuadIds(
@@ -56,58 +61,35 @@ export function buildSelectAssertedQuadsPage(
   }
   args.push(String(Math.max(1, Math.floor(pageOptions.limit))));
   return {
-    sql: `SELECT quad_id AS id, s, s_type, p, o, o_type, o_datatype, o_lang, o_direction, g, g_type FROM quads WHERE ${conditions.join(
+    sql: `SELECT ${D1_QUAD_COLUMNS.select} FROM quads WHERE ${conditions.join(
       " AND ",
     )} ORDER BY quad_id ASC LIMIT ?`,
     args,
   };
 }
 
+/** buildMatchQuadsQuery reads one page of the quads matching a pattern, in id order. */
 export function buildMatchQuadsQuery(
   pattern: D1QuadPattern,
   pageOptions?: { afterQuadId?: string; limit?: number },
   worldId?: string,
-): { sql: string; args: (string | null)[] } {
-  const { conditions, args } = buildD1QuadPatternWhereClause(pattern);
-  if (worldId) {
-    conditions.push("world_id = ?");
-    args.push(worldId);
-  }
-
-  if (pageOptions?.afterQuadId) {
-    conditions.push("quad_id > ?");
-    args.push(pageOptions.afterQuadId);
-  }
-
-  const whereClause =
-    conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-
-  let limitClause = "";
-  if (pageOptions?.limit != null) {
-    limitClause = " LIMIT ?";
-    args.push(String(Math.max(1, Math.floor(pageOptions.limit))));
-  }
-
-  return {
-    sql: `SELECT quad_id AS id, s, s_type, p, o, o_type, o_datatype, o_lang, o_direction, g, g_type FROM quads ${whereClause} ORDER BY quad_id ASC${limitClause}`,
-    args,
-  };
+): QuadRowQuery {
+  return buildQuadRowMatchQuery(
+    pattern,
+    D1_QUAD_COLUMNS,
+    pageOptions,
+    d1WorldScope(worldId),
+  );
 }
 
+/** buildCountQuadsQuery counts the quads matching a pattern in a world. */
 export function buildCountQuadsQuery(
   pattern: D1QuadPattern,
   worldId?: string,
-): { sql: string; args: (string | null)[] } {
-  const { conditions, args } = buildD1QuadPatternWhereClause(pattern);
-  if (worldId) {
-    conditions.push("world_id = ?");
-    args.push(worldId);
-  }
-  const whereClause =
-    conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-
-  return {
-    sql: `SELECT COUNT(*) AS count FROM quads ${whereClause}`,
-    args,
-  };
+): QuadRowQuery {
+  return buildQuadRowCountQuery(
+    pattern,
+    D1_QUAD_COLUMNS,
+    d1WorldScope(worldId),
+  );
 }

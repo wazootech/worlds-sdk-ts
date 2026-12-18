@@ -34,7 +34,6 @@ jobs:
           packages/libsql/benchmarks/shared/perf-db-cache.ts 175
           packages/libsql/benchmarks/shared/sparql-perf-shared.ts 190
           packages/libsql/src/libsql/commit-patch-to-libsql.test.ts 304
-          packages/libsql/src/libsql/quad-store/libsql-quad-query-builder.ts 137
           packages/libsql/src/libsql/rdfjs-store/libsql-rdfjs-store.test.ts 394
           packages/libsql/src/libsql/search-index/libsql-search-index.test.ts 351
           packages/libsql/src/libsql/search-index/libsql-search-query-builder.ts 135

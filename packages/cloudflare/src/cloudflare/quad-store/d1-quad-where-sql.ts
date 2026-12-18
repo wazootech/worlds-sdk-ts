@@ -1,73 +1,28 @@
-import type * as rdfjs from "@rdfjs/types";
 import {
-  type D1QuadPattern,
-  type D1QuadPatternWhereClause,
-  rdfLangStringIri,
-  xsdStringIri,
-} from "./d1-quad-sql-types.ts";
-import { encodeTripleTerm } from "@wazootech/worlds-sdk/quad-store";
+  buildQuadRowPatternWhere,
+  type QuadRowColumns,
+  type QuadRowWhere,
+} from "@wazootech/worlds-sqlite/sql-core";
+import type { D1QuadPattern } from "./d1-quad-sql-types.ts";
 
+/** D1_QUAD_COLUMNS names D1's quads columns for the shared sql-core builders. */
+export const D1_QUAD_COLUMNS: QuadRowColumns = {
+  id: "quad_id",
+  direction: "o_direction",
+  select:
+    "quad_id AS id, s, s_type, p, o, o_type, o_datatype, o_lang, o_direction, g, g_type",
+};
+
+/** buildD1QuadPatternWhereClause turns a quad pattern into conditions on D1's quads columns. */
 export function buildD1QuadPatternWhereClause(
   pattern: D1QuadPattern,
-): D1QuadPatternWhereClause {
-  const conditions: string[] = [];
-  const args: (string | null)[] = [];
-
-  appendTermCondition(conditions, args, "s", "s_type", pattern.subject);
-  appendTermCondition(conditions, args, "o", "o_type", pattern.object);
-
-  if (pattern.predicate) {
-    conditions.push("p = ?");
-    args.push(pattern.predicate.value);
-  }
-
-  appendTermCondition(conditions, args, "g", "g_type", pattern.graph);
-
-  return { conditions, args };
+): QuadRowWhere {
+  return buildQuadRowPatternWhere(pattern, D1_QUAD_COLUMNS);
 }
 
-function appendTermCondition(
-  conditions: string[],
-  args: (string | null)[],
-  valueColumn: string,
-  typeColumn: string,
-  term: rdfjs.Term | null,
-): void {
-  if (!term) return;
-
-  conditions.push(`${valueColumn} = ?`);
-  args.push(term.termType === "Quad" ? encodeTripleTerm(term) : term.value);
-
-  conditions.push(`${typeColumn} = ?`);
-  args.push(term.termType);
-
-  if (term.termType === "Literal") {
-    const literalTerm = term as rdfjs.Literal;
-    if (literalTerm.language) {
-      conditions.push(`o_lang = ?`);
-      args.push(literalTerm.language);
-      // "x"@ar and "x"@ar--rtl are different literals.
-      if (literalTerm.direction) {
-        conditions.push(`o_direction = ?`);
-        args.push(literalTerm.direction);
-      } else {
-        conditions.push(`o_direction IS NULL`);
-      }
-    }
-    if (literalTerm.datatype) {
-      const datatypeValue = literalTerm.datatype.value;
-      if (datatypeValue === xsdStringIri) {
-        conditions.push(
-          `(o_datatype IS NULL OR o_datatype = '' OR o_datatype = '${xsdStringIri}')`,
-        );
-      } else if (datatypeValue === rdfLangStringIri) {
-        conditions.push(
-          `(o_datatype IS NULL OR o_datatype = '' OR o_datatype = '${rdfLangStringIri}')`,
-        );
-      } else {
-        conditions.push(`o_datatype = ?`);
-        args.push(datatypeValue);
-      }
-    }
-  }
+/** d1WorldScope limits a query to one world's rows, or to none when worldId is unset. */
+export function d1WorldScope(worldId?: string): QuadRowWhere | undefined {
+  return worldId
+    ? { conditions: ["world_id = ?"], args: [worldId] }
+    : undefined;
 }

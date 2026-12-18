@@ -9,16 +9,17 @@ import { hashQuad } from "@wazootech/worlds-sdk/quad-store";
 
 /** QuadMatcher is the part of a quad store a provenance query reads quads with. */
 export interface QuadMatcher {
-  getQuads(
+  matchPages(
     subject?: rdfjs.Term | null,
     predicate?: rdfjs.Term | null,
     object?: rdfjs.Term | null,
-  ): Promise<rdfjs.Quad[]>;
+  ): AsyncIterable<rdfjs.Quad>;
 }
 
 /**
  * queryProvenance pairs each quad matching the pattern, up to the request's
  * limit, with its records and correction history, as RdfjsQuadStore does.
+ * It stops reading at the limit.
  * Quads written before provenance was on come back with no records.
  */
 export async function queryProvenance(
@@ -26,13 +27,14 @@ export async function queryProvenance(
   provenanceStore: ProvenanceStore,
   request: ProvenanceQueryRequest,
 ): Promise<ProvenanceQueryResponse> {
-  const quads = await store.getQuads(
+  const limit = request.limit ?? Infinity;
+  const quads = store.matchPages(
     request.subject ?? null,
     request.predicate ?? null,
     request.object ?? null,
   );
   const results: ProvenanceQueryResult[] = [];
-  for (const quad of quads.slice(0, request.limit)) {
+  for await (const quad of quads) {
     const quadId = hashQuad(quad);
     results.push({
       quadId,
@@ -40,6 +42,7 @@ export async function queryProvenance(
       records: await provenanceStore.list({ quadId }),
       history: await provenanceStore.history(quadId),
     });
+    if (results.length >= limit) break;
   }
   return { results };
 }

@@ -62,6 +62,7 @@ export interface PostgresQuadStoreOptions {
 export class PostgresQuadStore implements QuadStoreInterface, HistoryHandler {
   private readonly store: PostgresRdfjsStore;
   private readonly history?: PostgresHistory;
+  private schema?: Promise<void>;
 
   /** provenanceStore reads the world's records; absent with provenance off. */
   public readonly provenanceStore?: PostgresProvenanceStore;
@@ -91,7 +92,7 @@ export class PostgresQuadStore implements QuadStoreInterface, HistoryHandler {
    * sources (N-Quads, Turtle, TriG) are parsed with the SDK's shared parser.
    */
   async import(request: ImportRequest): Promise<CommitResult> {
-    await this.store.ensureSchema();
+    await this.ready();
     const quads = await materializeImportQuads(request.source);
     return await this.store.commitPatch(
       { insertions: quads, deletions: [] },
@@ -112,39 +113,53 @@ export class PostgresQuadStore implements QuadStoreInterface, HistoryHandler {
     if (!this.provenanceStore) {
       throw new Error("Provenance is not configured.");
     }
+    await this.ready();
     return await queryProvenance(this.store, this.provenanceStore, request);
   }
 
   /** startHistory turns history on from now; see HistoryHandler. */
   async startHistory(): Promise<HistoryStart> {
-    return await this.withHistory().startHistory();
+    return await (await this.withHistory()).startHistory();
   }
 
   /** stopHistory turns history off; see HistoryHandler. */
   async stopHistory(): Promise<void> {
-    await this.withHistory().stopHistory();
+    await (await this.withHistory()).stopHistory();
   }
 
   /** historyStart returns the start mark, or null while history is off. */
   async historyStart(): Promise<HistoryStart | null> {
-    return await this.withHistory().historyStart();
+    return await (await this.withHistory()).historyStart();
   }
 
   /** stateAt reads one past state; see HistoryHandler. */
   async stateAt(request: HistoryRequest): Promise<HistoryResponse> {
-    return await this.withHistory().stateAt(request);
+    return await (await this.withHistory()).stateAt(request);
   }
 
   /** erase takes facts out for good; see HistoryHandler. */
   async erase(request: EraseRequest): Promise<void> {
-    await this.withHistory().erase(request);
+    await (await this.withHistory()).erase(request);
   }
 
-  /** withHistory returns the history, or throws when provenance is off. */
-  private withHistory(): PostgresHistory {
+  /**
+   * withHistory returns the history once the tables exist, or throws when
+   * provenance is off.
+   */
+  private async withHistory(): Promise<PostgresHistory> {
     if (!this.history) {
       throw new Error("History is not configured: turn on provenance.");
     }
+    await this.ready();
     return this.history;
+  }
+
+  /** ready creates the tables on first use; a failed attempt is tried again. */
+  private async ready(): Promise<void> {
+    this.schema ??= this.store.ensureSchema().catch((error: unknown) => {
+      this.schema = undefined;
+      throw error;
+    });
+    await this.schema;
   }
 }

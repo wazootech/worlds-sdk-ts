@@ -8,7 +8,9 @@ import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { DataFactory } from "@wazootech/sparql-engine";
 import { FakeEmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
+import { PostgresQuadStore } from "@/postgres/quad-store/postgres-quad-store.ts";
 import { createPostgresWorldsSdk } from "@/postgres/sdk/create-postgres-sdk.ts";
+import { queryProvenance } from "./query-provenance.ts";
 import { createPGliteSql } from "@/postgres/sql/pglite-adapter.ts";
 import type { PostgresSql } from "@/postgres/sql/postgres-sql.ts";
 import { rejected } from "@/postgres/testing/assertions.ts";
@@ -164,4 +166,59 @@ test("without provenance, the SDK refuses provenance and history", async () => {
   } finally {
     await sql.end();
   }
+});
+
+test("a new quad store keeps history before its first import", async () => {
+  const sql = await createPGliteSql();
+  try {
+    const quadStore = new PostgresQuadStore({
+      sql,
+      provenance: { enabled: true },
+    });
+    const start = await quadStore.startHistory();
+    assert.deepStrictEqual(await quadStore.historyStart(), start);
+  } finally {
+    await sql.end();
+  }
+});
+
+test("addQuad and removeQuad are recorded like any commit", async () => {
+  const { store, subject } = await database.world();
+  await subject.startHistory();
+  store.addQuad(fact("a"));
+  await store.flush();
+  const [added] = await subject.records();
+  store.removeQuad(fact("a"));
+  await store.flush();
+  const types = (await subject.records()).map((record) => record.type);
+  assert.deepStrictEqual(types, ["write", "remove"]);
+  const past = await subject.stateAt({ commitId: added!.commitId! });
+  assert.deepStrictEqual(
+    past.quads.map((q) => q.subject.value),
+    ["urn:t:a"],
+  );
+});
+
+test("a provenance query stops reading at its limit", async () => {
+  const { store, quadStore } = await database.world();
+  await store.applyPatch({
+    insertions: [fact("a"), fact("b"), fact("c")],
+    deletions: [],
+  });
+  let read = 0;
+  const counting = {
+    matchPages: async function* () {
+      for await (const quad of store.matchPages()) {
+        read++;
+        yield quad;
+      }
+    },
+  };
+  const { results } = await queryProvenance(
+    counting,
+    quadStore.provenanceStore!,
+    { limit: 1 },
+  );
+  assert.strictEqual(results.length, 1);
+  assert.strictEqual(read, 1);
 });

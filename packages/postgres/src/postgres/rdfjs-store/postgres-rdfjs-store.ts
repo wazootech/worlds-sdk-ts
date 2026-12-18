@@ -49,9 +49,8 @@ import type { PostgresSql } from "@/postgres/sql/postgres-sql.ts";
 import {
   fromQuadRow,
   type QuadRow,
-  toQuadRow,
 } from "@/postgres/rdfjs-store/quad-record.ts";
-import { quadKey, splitQuadKey } from "@/postgres/rdfjs-store/quad-key.ts";
+import { quadKey } from "@/postgres/rdfjs-store/quad-key.ts";
 import { ensurePostgresQuadsTable } from "@/postgres/rdfjs-store/postgres-quads-table.ts";
 import { storageKey } from "@/postgres/term/nul-escape.ts";
 import {
@@ -233,30 +232,15 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
         : (quadOrSubject as rdfjs.Quad);
     // SQL writes are asynchronous; the rdfjs.Store interface types addQuad
     // as synchronous, so the write is queued and the caller can await it
-    // via flush() or a later read. The SDK and engine never use this path
-    // (they route through applyPatch / createTransaction).
-    void this.enqueueWrite(async () => {
-      const row = toQuadRow(quad);
-      await this.sql.unsafe(
-        `INSERT INTO ${this.tableName} (skey, pkey, okey, gkey, payload) ` +
-          "VALUES ($1, $2, $3, $4, $5::jsonb) " +
-          "ON CONFLICT (skey, pkey, okey, gkey) " +
-          "DO UPDATE SET payload = EXCLUDED.payload",
-        [row.skey, row.pkey, row.okey, row.gkey, row.payload],
-      );
-    });
+    // via flush() or a later read. It is a commit like any other, so search
+    // chunks and provenance stay in step.
+    void this.applyPatch({ insertions: [quad], deletions: [] });
     return this;
   }
 
+  /** removeQuad queues the quad's removal as a commit; see addQuad. */
   public removeQuad(quad: rdfjs.Quad): this {
-    const [skey, pkey, okey, gkey] = splitQuadKey(quadKey(quad));
-    void this.enqueueWrite(async () => {
-      await this.sql.unsafe(
-        `DELETE FROM ${this.tableName} ` +
-          "WHERE skey = $1 AND pkey = $2 AND okey = $3 AND gkey = $4",
-        [skey, pkey, okey, gkey],
-      );
-    });
+    void this.applyPatch({ insertions: [], deletions: [quad] });
     return this;
   }
 
@@ -300,7 +284,7 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
    * over the ordered key columns, so no quads are skipped or duplicated
    * across page boundaries.
    */
-  private async *matchPages(
+  public async *matchPages(
     subject?: rdfjs.Term | null,
     predicate?: rdfjs.Term | null,
     object?: rdfjs.Term | null,

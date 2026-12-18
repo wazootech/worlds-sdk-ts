@@ -16,6 +16,7 @@ import {
   buildWriteRecords,
 } from "./commit-records-sql.ts";
 import type { CommitScope, QuadsTableShape } from "./commit-sql-parts.ts";
+import { buildKeepRemovedQuads } from "./history-sql.ts";
 import { buildUndoRecords } from "./undo-records-sql.ts";
 
 /** SqlProvenancePlan is the provenance one commit writes alongside its quads. */
@@ -53,6 +54,25 @@ export interface PlanSqlProvenanceOptions extends QuadFilter {
 
   /** keyOf is the identity `lookupExisting` takes (default the content hash). */
   keyOf?: (quad: rdfjs.Quad, hash: string) => string;
+
+  /** keepColumns, given, keeps the removed rows' text for history (see buildKeepRemovedQuads). */
+  keepColumns?: readonly string[];
+}
+
+/**
+ * ProvenanceOptions turns on durable provenance for one world. Off by default:
+ * without it no record is written and the `provenance` table is not created.
+ */
+export interface ProvenanceOptions {
+  /** enabled opts the world in. `{ enabled: false }` is the same as omitting it. */
+  enabled: boolean;
+
+  /**
+   * history set to false leaves the correction chains out of provenance queries:
+   * `history` comes back empty, and `records` is unchanged. A chain grows with
+   * every correction of a value, so set it when you only need the records.
+   */
+  history?: boolean;
 }
 
 /** valuesOf names the statement a quad makes; a correction changes only the object. */
@@ -112,10 +132,12 @@ export async function planSqlProvenance(
   };
   const ids = [...inserted.keys()];
   const leaving = replacing ? "world" : [...deleted.keys()];
+  const keep = options.keepColumns;
   return {
     records: [
       ...buildRemoveRecords(leaving, ids, scope),
       ...buildWriteRecords(added, replacing ? "world" : replaceable, scope),
+      ...(keep ? [buildKeepRemovedQuads(keep, scope)] : []),
     ],
     lookupExisting,
     ...((leaving === "world" || leaving.length > 0 || ids.length > 0) && {

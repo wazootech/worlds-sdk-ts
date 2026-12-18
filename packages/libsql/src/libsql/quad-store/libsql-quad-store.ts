@@ -1,5 +1,6 @@
 import type * as rdfjs from "@rdfjs/types";
 import type {
+  CommitResult,
   ExportRequest,
   ExportResponse,
   ImportRequest,
@@ -55,9 +56,10 @@ export class LibsqlQuadStore implements QuadStoreInterface {
    * import merges or replaces the underlying store with provided RDF source data.
    *
    * @param request The payload defining the ingestion source and overwrite mode.
+   * @returns The commit's ID when provenance is on and the import changed something.
    */
-  public async import(request: ImportRequest): Promise<void> {
-    await importViaTransaction(request, {
+  public async import(request: ImportRequest): Promise<CommitResult> {
+    return await importViaTransaction(request, {
       createTransaction: () => this.createTransaction(),
     });
   }

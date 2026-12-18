@@ -2,6 +2,9 @@ import type { QuadFilter } from "@wazootech/worlds-sdk/quad-store";
 import type { SearchIndexOnImport } from "@wazootech/worlds-sdk/search-index";
 import type { EmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
 import type { TextSplitterInterface } from "@wazootech/worlds-sdk/search-index/quad-chunker";
+import type { ProvenanceOptions } from "@wazootech/worlds-sqlite/sql-core";
+
+export type { ProvenanceOptions };
 
 /**
  * InferenceOptions turns on OWL 2 RL materialization for one world. Off by
@@ -49,22 +52,6 @@ export interface InferenceOptions {
    * step takes less than a microsecond.
    */
   maxWork?: number;
-}
-
-/**
- * ProvenanceOptions turns on durable provenance for one world. Off by default:
- * without it no record is written and the `provenance` table is not created.
- */
-export interface ProvenanceOptions {
-  /** enabled opts the world in. `{ enabled: false }` is the same as omitting it. */
-  enabled: boolean;
-
-  /**
-   * history set to false leaves the correction chains out of provenance queries:
-   * `history` comes back empty, and `records` is unchanged. A chain grows with
-   * every correction of a value, so set it when you only need the records.
-   */
-  history?: boolean;
 }
 
 /**

@@ -13,9 +13,17 @@ export type { CommitScope, QuadsTableShape } from "./commit-sql-parts.ts";
 export { planSqlProvenance } from "./plan-sql-provenance.ts";
 export type {
   PlanSqlProvenanceOptions,
+  ProvenanceOptions,
   QuadPosition,
   SqlProvenancePlan,
 } from "./plan-sql-provenance.ts";
+export {
+  buildEraseRecords,
+  buildHistoryTables,
+  buildKeepRemovedQuads,
+} from "./history-sql.ts";
+export { SqlHistory } from "./sql-history.ts";
+export type { SqlHistoryOptions } from "./sql-history.ts";
 export { withProvenance } from "./with-provenance.ts";
 export { SqlProvenanceStore } from "./sql-provenance-store.ts";
 export type {

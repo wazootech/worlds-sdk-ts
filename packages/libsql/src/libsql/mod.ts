@@ -12,3 +12,5 @@ export {
 } from "./search-index/mod.ts";
 export { LibsqlQuadStore } from "./quad-store/mod.ts";
 export type { LibsqlQuadStoreOptions } from "./quad-store/mod.ts";
+export { createLibsqlProvenance } from "./provenance/libsql-provenance.ts";
+export type { LibsqlProvenanceOptions } from "./provenance/libsql-provenance.ts";

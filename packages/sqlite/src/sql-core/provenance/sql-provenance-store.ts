@@ -36,7 +36,7 @@ export interface SqlProvenanceStoreOptions {
 }
 
 /** recordFromRow maps a `provenance` row to the SDK's record, omitting empty fields. */
-function recordFromRow(row: Record<string, unknown>): ProvenanceRecord {
+export function recordFromRow(row: Record<string, unknown>): ProvenanceRecord {
   return {
     quadId: String(row.quad_id),
     recordedAt: String(row.recorded_at),

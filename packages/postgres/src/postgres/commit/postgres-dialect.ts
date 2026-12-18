@@ -1,5 +1,6 @@
 import type { SqlDialect } from "@wazootech/worlds-sqlite/sql-core";
-import { toQuadRecord, toQuadRow } from "@/postgres/rdfjs-store/quad-record.ts";
+import { toQuadRecord } from "@wazootech/worlds-sdk/quad-store";
+import { toQuadRow } from "@/postgres/rdfjs-store/quad-record.ts";
 import { quadKey, splitQuadKey } from "@/postgres/rdfjs-store/quad-key.ts";
 import {
   buildChunkRowStatements,

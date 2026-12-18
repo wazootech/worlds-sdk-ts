@@ -141,7 +141,7 @@ test("createIndexeddbWorldsSdk records imports and SPARQL updates durably", asyn
   );
 });
 
-test("a version 3 database upgrades in place and keeps its quads", async () => {
+test("a version 3 database upgrades in place and keeps its quads and chunks", async () => {
   const dbName = `prov-${crypto.randomUUID()}`;
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open(dbName, 3);
@@ -153,12 +153,23 @@ test("a version 3 database upgrades in place and keeps its quads", async () => {
         quads.createIndex(name, name);
       }
       quads.put(toQuadRow(fact("old")));
+      const chunks = request.result.createObjectStore("search_chunks", {
+        keyPath: "id",
+        autoIncrement: true,
+      });
+      chunks.createIndex("quad_id", "quad_id");
+      chunks.put({ quad_id: "q", subject: "s", predicate: "p", graph: "" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
   db.close();
   const { store, subject } = await createSubject(dbName);
+  const chunks = await new IdbChunkStore({ dbName }).getAllChunks();
+  assert.deepStrictEqual(
+    chunks.map((chunk) => chunk.quad_id),
+    ["q"],
+  );
   await subject.commit({ insertions: [fact("new")], deletions: [] });
   const stored = await store.getQuads();
   assert.deepStrictEqual(stored.map((q) => q.object.value).sort(), [

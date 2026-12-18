@@ -8,7 +8,7 @@
   <a href="https://www.npmjs.com/package/@wazootech/worlds-libsql"><img src="https://img.shields.io/npm/v/@wazootech/worlds-libsql" alt="npm" /></a>
   <a href="https://www.npmjs.com/package/@wazootech/worlds-libsql"><img src="https://img.shields.io/npm/dm/%40wazootech%2Fworlds-libsql" alt="npm downloads" /></a>
   <a href="https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql"><img src="https://img.shields.io/badge/GitHub-black?logo=github" alt="GitHub" /></a>
-  <a href="https://deepwiki.com/wazootech/worlds-libsql"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
+  <a href="https://deepwiki.com/wazootech/worlds-sdk-ts"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
 </p>
 
 Standalone LibSQL package extracted from
@@ -162,7 +162,7 @@ must all be on your PATH. CI runs that on Linux and Windows.
 
 This package releases with the rest of the Worlds core at one shared version;
 see [Releases](../sdk/README.md#releases).
-Versions before 0.16.0 were published from the old `wazootech/worlds-libsql` repository.
+Versions before 0.16.0 were published from the old `wazootech-archive/worlds-libsql` repository.
 
 ## License
 

@@ -9,8 +9,8 @@ deployments: **D1** first, with optional **Vectorize** (semantic search) and
 **Workers AI** (embeddings) integrations.
 
 Part of the Worlds durable-backend family alongside
-[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql) and
-[`@wazootech/worlds-postgres`](https://github.com/wazootech/worlds-postgres). The
+[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql) and
+[`@wazootech/worlds-postgres`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/postgres). The
 provider-strategy vocabulary is backend-internal (per the de-escalated seam
 decision,
 [worlds-sdk-ts#170](https://github.com/wazootech/worlds-sdk-ts/issues/170));
@@ -26,14 +26,14 @@ and the shared parity suite (against `@wazootech/worlds-sdk/memory`'s
 Vectorize: pass `vectorize` and an `embeddingService`. An embedding service for
 Workers AI remains planned. The phased plan is
 tracked in
-[worlds-cloudflare#7](https://github.com/wazootech/worlds-cloudflare/issues/7).
+[worlds-cloudflare#7](https://github.com/wazootech-archive/worlds-cloudflare/issues/7).
 
 **World scoping with Vectorize.** One Vectorize index is shared by every world,
 so `createCloudflareWorldsSdk` requires `worldId` whenever `vectorize` is set
 and throws otherwise. Every vector is stored with `world_id` metadata, every
 vector query is filtered on it, and vector ids are namespaced per world, so
 identical triple text in two worlds never shares a vector
-([worlds-cloudflare#41](https://github.com/wazootech/worlds-cloudflare/issues/41)).
+([worlds-cloudflare#41](https://github.com/wazootech-archive/worlds-cloudflare/issues/41)).
 
 **Filters and semantic search.** Vectorize can only filter on `world_id`. When a
 search's `include` and `exclude` leave at most 100 chunks of text, the search
@@ -42,7 +42,7 @@ Otherwise it filters the nearest `candidateCount` chunks of the whole world, and
 can miss matches. It also does that when no criterion finds the facts within
 5,000 quads, or when the `vectorize` binding has no `getByIds`. Keyword matches
 are always filtered first
-([worlds-cloudflare#122](https://github.com/wazootech/worlds-cloudflare/issues/122)).
+([worlds-cloudflare#122](https://github.com/wazootech-archive/worlds-cloudflare/issues/122)).
 
 **Vector sync is reported, not swallowed.** A failed vector upsert or
 stale-vector delete never fails an import (D1 is the source of truth and keyword
@@ -51,7 +51,7 @@ and counted. `CloudflareSearchIndex.reindex()` returns `vectorSync`
 (`attempted`, `upserted`, `failedUpserts`, `staleDeleteFailures`, `errors`;
 `embeddingFailures` is always 0, kept so report schemas keep parsing), and
 rerunning reindex repairs the drift
-([worlds-cloudflare#40](https://github.com/wazootech/worlds-cloudflare/issues/40)).
+([worlds-cloudflare#40](https://github.com/wazootech-archive/worlds-cloudflare/issues/40)).
 
 **An embedding failure throws.** Like every `worlds-*` backend, a commit or
 reindex whose embedding service fails (or returns vectors of the wrong length)
@@ -479,7 +479,7 @@ account. CI runs both on Linux, and the package check on Windows too.
 
 This package releases with the rest of the Worlds core at one shared version;
 see [Releases](../sdk/README.md#releases).
-Versions before 0.16.0 were published from the old `wazootech/worlds-cloudflare` repository.
+Versions before 0.16.0 were published from the old `wazootech-archive/worlds-cloudflare` repository.
 
 ## License
 

@@ -39,7 +39,7 @@ multi-operation update (`INSERT DATA {…}; DELETE WHERE {…}`) is already
 all-or-nothing at the engine level. `SqliteStore` is the durable implementation
 of that interface.
 
-## [`SqliteStore`](https://github.com/wazootech/worlds-sqlite/blob/main/src/sqlite/rdfjs-store/sqlite-store.ts)
+## [`SqliteStore`](https://github.com/wazootech/worlds-sdk-ts/blob/main/packages/sqlite/src/sqlite/rdfjs-store/sqlite-store.ts)
 
 `SqliteStore` (`src/sqlite/rdfjs-store/sqlite-store.ts`) is an RDF/JS Store +
 transaction factory backed by Deno/Node's built-in `node:sqlite`

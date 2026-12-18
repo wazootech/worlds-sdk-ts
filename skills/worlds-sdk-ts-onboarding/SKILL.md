@@ -48,7 +48,7 @@ they are ready to proceed.
 ### Durable edge persistence
 
 - Explain that the durable LibSQL backend lives in a separate package:
-  [`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql). The Deno KV
+  [`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql). The Deno KV
   backend (`@worlds/denokv`) is
   [archived](https://github.com/wazootech-archive/worlds-denokv).
 - Explain selective/grounded SPARQL query shapes vs full-scan queries.

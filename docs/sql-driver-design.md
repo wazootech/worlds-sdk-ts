@@ -11,7 +11,7 @@ Layer 1 shared the pure logic (`preparePatch`, `selectNovelQuads`,
 `planSearchIndexing`, `chunkAndEmbedQuads`, `runCommitConformanceSuite`). Layer
 2 gives the SQL backends one commit sequence with one failure policy instead of
 four copies. It was designed from the code of `worlds-libsql` (the reference,
-including [#66](https://github.com/wazootech/worlds-libsql/pull/66)),
+including [#66](https://github.com/wazootech-archive/worlds-libsql/pull/66)),
 `worlds-sqlite`, `worlds-cloudflare` (D1) and `worlds-postgres` on 2026-11-19,
 and every backend has since adopted it. This document now records what was built
 and, for each difference between backends, whether it was removed or kept and
@@ -33,20 +33,20 @@ not.
 
 - The core is `@wazootech/worlds-sqlite/sql-core` (`commitSqlPatch`,
   `rebuildSqlSearchIndex`), built in
-  [worlds-sqlite#57](https://github.com/wazootech/worlds-sqlite/pull/57) and
+  [worlds-sqlite#57](https://github.com/wazootech-archive/worlds-sqlite/pull/57) and
   published in `@wazootech/worlds-sqlite` 0.7.4. It is held to the existing
   `sql-core:purity` gate: it imports `@wazootech/worlds-sdk` and `@rdfjs/types` only,
   never a driver.
-- Consumers: sqlite ([#59](https://github.com/wazootech/worlds-sqlite/pull/59)),
-  libsql ([#70](https://github.com/wazootech/worlds-libsql/pull/70)), D1
-  ([#91](https://github.com/wazootech/worlds-cloudflare/pull/91)) and Postgres
-  ([#54](https://github.com/wazootech/worlds-postgres/pull/54)). Postgres
+- Consumers: sqlite ([#59](https://github.com/wazootech-archive/worlds-sqlite/pull/59)),
+  libsql ([#70](https://github.com/wazootech-archive/worlds-libsql/pull/70)), D1
+  ([#91](https://github.com/wazootech-archive/worlds-cloudflare/pull/91)) and Postgres
+  ([#54](https://github.com/wazootech-archive/worlds-postgres/pull/54)). Postgres
   reversed its earlier "layer 1 only" decision there (it had been deliberately
   outside `sql-core`;
-  [#53](https://github.com/wazootech/worlds-postgres/issues/53)).
+  [#53](https://github.com/wazootech-archive/worlds-postgres/issues/53)).
 - IndexedDB has no SQL, so it consumes the layer 1 helpers and gets the same
   semantics in one IndexedDB transaction
-  ([worlds-indexeddb#36](https://github.com/wazootech/worlds-indexeddb/pull/36)).
+  ([worlds-indexeddb#36](https://github.com/wazootech-archive/worlds-indexeddb/pull/36)).
 - Every backend pins `@wazootech/worlds-sdk` `^0.9.1`, and the three SQL consumers other
   than sqlite pin `@wazootech/worlds-sqlite` `^0.7.4`, so the sdk pins that were far apart
   on 2026-11-19 have converged.

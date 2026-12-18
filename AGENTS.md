@@ -17,17 +17,17 @@ release together at one version (a Changesets `fixed` group, see
   `examples/`, `tsconfig.json` and `package.json` in the sections below are
   relative to this folder.
 - `packages/libsql`: `@wazootech/worlds-libsql`, moved in from
-  `wazootech/worlds-libsql` with its history. It has its own
+  `wazootech-archive/worlds-libsql` with its history. It has its own
   [`AGENTS.md`](packages/libsql/AGENTS.md).
-- `packages/tools`: `@wazootech/tools`, moved in from `wazootech/wazoo-tools`
+- `packages/tools`: `@wazootech/tools`, moved in from `wazootech-archive/wazoo-tools`
   with its history. It has its own [`AGENTS.md`](packages/tools/AGENTS.md).
-- `packages/indexeddb`: `@wazootech/worlds-indexeddb`, moved in from `wazootech/worlds-indexeddb`
+- `packages/indexeddb`: `@wazootech/worlds-indexeddb`, moved in from `wazootech-archive/worlds-indexeddb`
   with its history.
-- `packages/postgres`: `@wazootech/worlds-postgres`, moved in from `wazootech/worlds-postgres`
+- `packages/postgres`: `@wazootech/worlds-postgres`, moved in from `wazootech-archive/worlds-postgres`
   with its history. It has its own [`AGENTS.md`](packages/postgres/AGENTS.md).
-- `packages/cloudflare`: `@wazootech/worlds-cloudflare`, moved in from `wazootech/worlds-cloudflare`
+- `packages/cloudflare`: `@wazootech/worlds-cloudflare`, moved in from `wazootech-archive/worlds-cloudflare`
   with its history. It has its own [`AGENTS.md`](packages/cloudflare/AGENTS.md).
-- `packages/sqlite`: `@wazootech/worlds-sqlite`, moved in from `wazootech/worlds-sqlite`
+- `packages/sqlite`: `@wazootech/worlds-sqlite`, moved in from `wazootech-archive/worlds-sqlite`
   with its history. It has its own [`AGENTS.md`](packages/sqlite/AGENTS.md).
 
 Every package releases at one shared version (a Changesets `fixed` group), and
@@ -81,7 +81,7 @@ the engine's zero-dependency `MemoryStore` for local development and tests.
 
 **In-memory RDF/JS** (`RdfjsQuadStore` over the engine's `MemoryStore`) is the
 intentional local-dev and test topology in this package. Durable backends
-([`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql)) wire hexastore
+([`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql)) wire hexastore
 `*RdfjsStore` implementations and read durable indexes directly with no
 per-query in-memory mirror. Historical **libsql-n3** (hydrate durable quads into
 an N3 store, then query) was removed; see [CHANGELOG.md](packages/sdk/CHANGELOG.md) and
@@ -221,13 +221,13 @@ subpath: update it when you add or remove one on purpose. Mirror the file path
 under `@/client/...` for in-repo imports. Shared topology-agnostic patch buffering
 is exported from `@wazootech/worlds-sdk/quad-store`. Durable adapter `*RdfjsStore`
 implementations live in the external
-[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql) repository.
+[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql) repository.
 
 ### Packaging and dependencies
 
 This package ships only the core client abstractions and the in-memory RDF/JS
 backend. Durable backends (LibSQL/Turso) are published as separate npm packages:
-[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql). The Deno KV
+[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql). The Deno KV
 backend (`@worlds/denokv`) is
 [archived](https://github.com/wazootech-archive/worlds-denokv).
 
@@ -327,7 +327,7 @@ green-passing integration pipeline runs:
   pull requests.
 
 - **Local benchmarks only:** Benchmark suites live in the adapter repo
-  ([`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql)) and in
+  ([`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql)) and in
   [discussion #69](https://github.com/wazootech/worlds-sdk-ts/discussions/69).
   There is no CI benchmark regression gate in this repo.
 
@@ -362,7 +362,7 @@ Advanced assembly uses explicit
 stores.
 
 > These conventions apply to the durable adapter repo
-> ([`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-libsql)). This package
+> ([`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql)). This package
 > only ships the in-memory `RdfjsQuadStore` and `RdfjsSearchIndex`.
 
 ## Architecture

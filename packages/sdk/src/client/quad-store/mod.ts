@@ -9,6 +9,7 @@ export * from "./hexastore-indexes.ts";
 export * from "./quad-row-reader.ts";
 export * from "./term.ts";
 export * from "./quad.ts";
+export * from "./quad-record.ts";
 export * from "./rdf-formats.ts";
 export {
   collectQuadsFromStream,

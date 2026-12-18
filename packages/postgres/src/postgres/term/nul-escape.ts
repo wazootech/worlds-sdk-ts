@@ -24,19 +24,9 @@ export function hasNul(value: string): boolean {
   return value.includes(NUL);
 }
 
-/**
- * escapeNul percent-escapes `%` and U+0000, so the result holds no U+0000 and
- * unescapeNul restores the value exactly.
- */
-export function escapeNul(value: string): string {
+/** escapeNul percent-escapes `%` and U+0000, so the result holds no U+0000. */
+function escapeNul(value: string): string {
   return value.replaceAll("%", "%25").replaceAll(NUL, "%00");
-}
-
-/** unescapeNul reverses escapeNul. */
-export function unescapeNul(value: string): string {
-  return value.replace(/%(25|00)/g, (_match, code: string) =>
-    code === "25" ? "%" : NUL,
-  );
 }
 
 /**

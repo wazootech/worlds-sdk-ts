@@ -444,7 +444,7 @@ merge unrelated blank nodes in stored data.
 | `.`              | Root barrel: `createCloudflareWorldsSdk`, `D1RdfjsStore`, `D1QuadStore`   |
 | `./quad-store`   | `D1QuadStore` (import/export/transaction over D1)                         |
 | `./search-index` | `CloudflareSearchIndex`, `D1SearchIndexProjector`, `D1SearchQueryBuilder` |
-| `./rdfjs-store`  | `D1RdfjsStore` (RDF/JS Store over D1), `D1QuadStream`                     |
+| `./rdfjs-store`  | `D1RdfjsStore` (RDF/JS Store over D1)                                     |
 | `./schema`       | `D1SchemaBuilder` (idempotent D1 DDL: quads, chunks, FTS5 + triggers)     |
 
 ## Local examples

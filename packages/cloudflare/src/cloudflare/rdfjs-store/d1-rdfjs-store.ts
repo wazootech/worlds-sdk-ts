@@ -4,6 +4,7 @@ import type {
   Patch,
   TransactionContext,
 } from "@wazootech/worlds-sdk/quad-store";
+import { AsyncQuadStream } from "@wazootech/worlds-sdk/rdfjs";
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import { DEFAULT_D1_MATCH_PAGE_SIZE } from "@/cloudflare/quad-store/d1-quad-query-builder.ts";
 import {
@@ -11,7 +12,6 @@ import {
   effectiveLookupChunkSize,
 } from "@/cloudflare/d1/d1-batch-executor.ts";
 import { D1SchemaBuilder } from "@/cloudflare/schema/d1-schema-builder.ts";
-import { D1QuadStream } from "./d1-quad-stream.ts";
 import { D1TransactionImpl } from "./d1-rdfjs-transaction.ts";
 import type { D1Transaction } from "./d1-rdfjs-transaction.ts";
 import {
@@ -237,8 +237,8 @@ export class D1RdfjsStore implements rdfjs.Store<rdfjs.Quad> {
     predicate?: rdfjs.Term | null,
     object?: rdfjs.Term | null,
     graph?: rdfjs.Term | null,
-  ): D1QuadStream {
-    return new D1QuadStream(() =>
+  ): AsyncQuadStream {
+    return new AsyncQuadStream(() =>
       matchD1Pages(
         this.connection,
         this.matchPageSize,
@@ -287,14 +287,14 @@ export class D1RdfjsStore implements rdfjs.Store<rdfjs.Quad> {
     predicate?: rdfjs.Term | null,
     object?: rdfjs.Term | null,
     graph?: rdfjs.Term | null,
-  ): D1QuadStream {
-    return new D1QuadStream(() =>
+  ): AsyncQuadStream {
+    return new AsyncQuadStream(() =>
       removeMatchedQuads(this, subject, predicate, object, graph),
     );
   }
 
   /** deleteGraph removes every quad in the named graph. */
-  public deleteGraph(graph: rdfjs.Quad_Graph | string): D1QuadStream {
+  public deleteGraph(graph: rdfjs.Quad_Graph | string): AsyncQuadStream {
     const graphTerm =
       typeof graph === "string" ? DataFactory.namedNode(graph) : graph;
     return this.removeMatches(null, null, null, graphTerm);

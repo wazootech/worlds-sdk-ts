@@ -42,16 +42,14 @@
  */
 import type * as rdfjs from "@rdfjs/types";
 import { DataFactory } from "@wazootech/sparql-engine";
+import { quadKey, toQuadRow } from "@/indexeddb/rdfjs-store/quad-record.ts";
+import type { AsyncQuadStream } from "@wazootech/worlds-sdk/rdfjs";
 import {
-  fromQuadRow,
-  quadKey,
-  type QuadRow,
-  toQuadRow,
-} from "@/indexeddb/rdfjs-store/quad-record.ts";
-import { IdbQuadStream } from "@/indexeddb/rdfjs-store/idb-stream.ts";
+  boundPositions,
+  cursorQuadStream,
+} from "@/indexeddb/rdfjs-store/idb-cursor-quads.ts";
 import { type ChunkWrite, writeChunks } from "./chunk-write.ts";
 import { DB_VERSION, upgradeSchema } from "@/indexeddb/schema.ts";
-import { sameRdfTerm, termKey } from "@wazootech/sparql-engine/term";
 import type { Patch } from "@wazootech/worlds-sdk";
 import {
   type IndexeddbTransaction,
@@ -345,41 +343,11 @@ export class IndexeddbStore implements rdfjs.Store<rdfjs.Quad> {
     predicate?: rdfjs.Term | null,
     object?: rdfjs.Term | null,
     graph?: rdfjs.Term | null,
-  ): IdbQuadStream {
-    const bound: Array<{ index: string; key: string; term: rdfjs.Term }> = [];
-    const bind = (index: string, term: rdfjs.Term | null | undefined): void => {
-      if (term != null) {
-        bound.push({ index, key: termKey(term), term });
-      }
-    };
-    bind("skey", subject);
-    bind("pkey", predicate);
-    bind("okey", object);
-    bind("gkey", graph);
-
-    const remaining = bound.map(({ index, term }) => ({ index, term }));
-    const selection = bound.map(({ index, key }) => ({ index, key }));
-
-    return new IdbQuadStream(
-      async () => {
-        const db = await this.openDb();
-        return this.openMatchCursor(db, selection, false);
-      },
-      {
-        accept: (quad) =>
-          remaining.every(({ index, term }) => {
-            const actual =
-              index === "skey"
-                ? quad.subject
-                : index === "pkey"
-                  ? quad.predicate
-                  : index === "okey"
-                    ? quad.object
-                    : quad.graph;
-            return sameRdfTerm(actual, term);
-          }),
-        decode: (value) => fromQuadRow(value as QuadRow),
-      },
+  ): AsyncQuadStream {
+    const bound = boundPositions([subject, predicate, object, graph]);
+    return cursorQuadStream(
+      async () => this.openMatchCursor(await this.openDb(), bound, false),
+      bound,
     );
   }
 
@@ -420,43 +388,12 @@ export class IndexeddbStore implements rdfjs.Store<rdfjs.Quad> {
     predicate?: rdfjs.Term | null,
     object?: rdfjs.Term | null,
     graph?: rdfjs.Term | null,
-  ): IdbQuadStream {
-    const bound: Array<{ index: string; key: string; term: rdfjs.Term }> = [];
-    const bind = (index: string, term: rdfjs.Term | null | undefined): void => {
-      if (term != null) {
-        bound.push({ index, key: termKey(term), term });
-      }
-    };
-    bind("skey", subject);
-    bind("pkey", predicate);
-    bind("okey", object);
-    bind("gkey", graph);
-    const remaining = bound.map(({ index, term }) => ({ index, term }));
-    const selection = bound.map(({ index, key }) => ({ index, key }));
-
-    const stream = new IdbQuadStream(
-      async () => {
-        const db = await this.openDb();
-        return this.openMatchCursor(db, selection, true);
-      },
-      {
-        accept: (quad) =>
-          remaining.every(({ index, term }) => {
-            const actual =
-              index === "skey"
-                ? quad.subject
-                : index === "pkey"
-                  ? quad.predicate
-                  : index === "okey"
-                    ? quad.object
-                    : quad.graph;
-            return sameRdfTerm(actual, term);
-          }),
-        onRecord: (cursor) => {
-          cursor.delete();
-        },
-        decode: (value) => fromQuadRow(value as QuadRow),
-      },
+  ): AsyncQuadStream {
+    const bound = boundPositions([subject, predicate, object, graph]);
+    const stream = cursorQuadStream(
+      async () => this.openMatchCursor(await this.openDb(), bound, true),
+      bound,
+      (cursor) => cursor.delete(),
     );
     // The live count refreshes once the deletion cursor completes.
     stream.on("end", () => {
@@ -466,7 +403,7 @@ export class IndexeddbStore implements rdfjs.Store<rdfjs.Quad> {
   }
 
   /** deleteGraph removes every quad in the named graph. */
-  public deleteGraph(graph: rdfjs.Quad_Graph | string): IdbQuadStream {
+  public deleteGraph(graph: rdfjs.Quad_Graph | string): AsyncQuadStream {
     const graphTerm =
       typeof graph === "string" ? DataFactory.namedNode(graph) : graph;
     return this.removeMatches(null, null, null, graphTerm);

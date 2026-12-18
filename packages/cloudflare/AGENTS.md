@@ -22,10 +22,6 @@ this repo's specifics:
   score, and don't run it in CI.
 - Install with `bun install --frozen-lockfile --ignore-scripts` at the root.
 - Type checking is strict; do not weaken it.
-- The single `typescript/no-explicit-any` override for
-  `src/cloudflare/rdfjs-store/d1-quad-stream.ts` in the root `.oxlintrc.json` covers a
-  commented EventEmitter listener type; keep its explanatory comment and add no
-  new `any` without one.
 - Tests run on miniflare (D1 and Vectorize emulation); never point them or
   `scripts/verify-vectorize.ts` at a real Cloudflare account from CI.
 - Actions in the root `.github/workflows/` are pinned to full commit SHAs. Bun is the
@@ -36,8 +32,8 @@ this repo's specifics:
 - `code-health.yml` enforces the file-length limit (120 lines of code per source
   file, 300 per test; blank, comment, and import lines excluded) and fails the
   build on a violation. The only exceptions are an explicit, commented allowlist
-  in the workflow that may only shrink (`d1-quad-stream.ts`,
-  `d1-rdfjs-store.ts`). The TODO/FIXME-without-issue check stays warn-only.
+  in the workflow that may only shrink (`d1-rdfjs-store.ts`). The
+  TODO/FIXME-without-issue check stays warn-only.
 - `.github/CODEOWNERS` and `renovate.json` are present; Renovate only acts where
   the org has the Renovate GitHub App installed.
 

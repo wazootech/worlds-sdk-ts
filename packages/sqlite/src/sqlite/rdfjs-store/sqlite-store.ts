@@ -45,6 +45,7 @@
  */
 import type * as rdfjs from "@rdfjs/types";
 import { DataFactory } from "@wazootech/sparql-engine";
+import { AsyncQuadStream } from "@wazootech/worlds-sdk/rdfjs";
 import type {
   AnySyncSqliteHandle,
   SyncSqliteHandleFactory,
@@ -53,7 +54,6 @@ import { rollbackAfter } from "@/sqlite/rollback-after.ts";
 import { ensureSqliteQuadsTable } from "@/sqlite/rdfjs-store/sqlite-quads-table.ts";
 import { termKey } from "@wazootech/sparql-engine/term";
 import { createNodeSqliteHandle } from "@/sqlite/node-sqlite-handle.ts";
-import { MemoryStream } from "@/sqlite/rdfjs-store/memory-stream.ts";
 import {
   quadFromPayloadJson,
   quadToPayloadJson,
@@ -256,8 +256,8 @@ export class SqliteStore implements rdfjs.Store<rdfjs.Quad> {
     predicate: rdfjs.Term | null = null,
     object: rdfjs.Term | null = null,
     graph: rdfjs.Term | null = null,
-  ): MemoryStream {
-    return new MemoryStream(
+  ): AsyncQuadStream {
+    return new AsyncQuadStream(() =>
       this.iterateQuads({ subject, predicate, object, graph }),
     );
   }
@@ -325,7 +325,7 @@ export class SqliteStore implements rdfjs.Store<rdfjs.Quad> {
     predicate: rdfjs.Term | null = null,
     object: rdfjs.Term | null = null,
     graph: rdfjs.Term | null = null,
-  ): MemoryStream {
+  ): AsyncQuadStream {
     const { conditions, args } = buildSqliteQuadPatternWhereClause({
       subject,
       predicate,
@@ -336,10 +336,10 @@ export class SqliteStore implements rdfjs.Store<rdfjs.Quad> {
     const rows = this.db
       .prepare(`DELETE FROM quads${where} RETURNING payload`)
       .all(...args) as Array<{ payload: string }>;
-    return new MemoryStream(quadsFromRows(rows));
+    return new AsyncQuadStream(() => quadsFromRows(rows));
   }
 
-  public deleteGraph(graph: rdfjs.Quad_Graph | string): MemoryStream {
+  public deleteGraph(graph: rdfjs.Quad_Graph | string): AsyncQuadStream {
     const graphTerm =
       typeof graph === "string" ? DataFactory.namedNode(graph) : graph;
     return this.removeMatches(null, null, null, graphTerm);

@@ -39,6 +39,7 @@ import type {
   Patch,
   TransactionContext,
 } from "@wazootech/worlds-sdk/quad-store";
+import { AsyncQuadStream } from "@wazootech/worlds-sdk/rdfjs";
 import {
   createPostgresCommit,
   type PostgresCommitSearchOptions,
@@ -50,7 +51,6 @@ import {
   toQuadRow,
 } from "@/postgres/rdfjs-store/quad-record.ts";
 import { quadKey, splitQuadKey } from "@/postgres/rdfjs-store/quad-key.ts";
-import { PgQuadStream } from "@/postgres/rdfjs-store/pg-quad-stream.ts";
 import { ensurePostgresQuadsTable } from "@/postgres/rdfjs-store/postgres-quads-table.ts";
 import { storageKey } from "@/postgres/term/nul-escape.ts";
 
@@ -360,8 +360,8 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
     predicate?: rdfjs.Term | null,
     object?: rdfjs.Term | null,
     graph?: rdfjs.Term | null,
-  ): PgQuadStream {
-    return new PgQuadStream(() =>
+  ): AsyncQuadStream {
+    return new AsyncQuadStream(() =>
       this.matchPages(subject, predicate, object, graph),
     );
   }
@@ -407,8 +407,8 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
     predicate?: rdfjs.Term | null,
     object?: rdfjs.Term | null,
     graph?: rdfjs.Term | null,
-  ): PgQuadStream {
-    return new PgQuadStream(() =>
+  ): AsyncQuadStream {
+    return new AsyncQuadStream(() =>
       this.removeMatchesGenerator(subject, predicate, object, graph),
     );
   }
@@ -434,7 +434,7 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
   }
 
   /** deleteGraph removes every quad in the named graph. */
-  public deleteGraph(graph: rdfjs.Quad_Graph | string): PgQuadStream {
+  public deleteGraph(graph: rdfjs.Quad_Graph | string): AsyncQuadStream {
     const graphTerm =
       typeof graph === "string" ? DataFactory.namedNode(graph) : graph;
     return this.removeMatches(null, null, null, graphTerm);

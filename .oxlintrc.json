@@ -9,30 +9,5 @@
       { "ts-expect-error": "allow-with-description", "ts-ignore": true }
     ]
   },
-  "ignorePatterns": ["node_modules", "packages/*/benchmarks/.cache"],
-  "overrides": [
-    {
-      // D1QuadStream mirrors Node's EventEmitter listener typing, as idb-stream.ts does.
-      "files": [
-        "packages/cloudflare/src/cloudflare/rdfjs-store/d1-quad-stream.ts"
-      ],
-      "rules": { "typescript/no-explicit-any": "off" }
-    },
-    {
-      // PgQuadStream mirrors Node's EventEmitter listener typing, as idb-stream.ts does.
-      "files": ["packages/postgres/src/postgres/rdfjs-store/pg-quad-stream.ts"],
-      "rules": { "typescript/no-explicit-any": "off" }
-    },
-    {
-      // IdbQuadStream mirrors Node's EventEmitter: its listener type is
-      // any-parameterized so the typed overloads stay compatible with the
-      // implementation, and emit() iterates a copy of the listener list so a
-      // listener that unsubscribes itself cannot skip its neighbour.
-      "files": ["packages/indexeddb/src/indexeddb/rdfjs-store/idb-stream.ts"],
-      "rules": {
-        "typescript/no-explicit-any": "off",
-        "unicorn/no-useless-spread": "off"
-      }
-    }
-  ]
+  "ignorePatterns": ["node_modules", "packages/*/benchmarks/.cache"]
 }

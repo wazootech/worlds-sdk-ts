@@ -21,7 +21,7 @@ first, because this package imports the SDK's built files.
   from the repository root.
   `bun fmt` and `bun check` run a same-named `package.json` script if one
   exists, so the scripts call `bun fmt --no-script` and `bun check --no-script`.
-- After writing tests, run `bun run mutation --mutate src/libsql/libsql-quad-row.ts`
+- After writing tests, run `bun run mutation --mutate src/libsql/libsql-text-column.ts`
   on the source files they cover, one by one or with commas. Add `:10-40` to a path
   to check only those lines. Stryker changes the code in small ways and lists each
   change that no test noticed ("Survived"). Read that list: each one is a gap in the

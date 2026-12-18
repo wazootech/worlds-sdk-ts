@@ -1,5 +1,8 @@
 import type { D1QuadPattern } from "./d1-quad-sql-types.ts";
-import { buildD1QuadPatternWhereClause } from "./d1-quad-where-sql.ts";
+import {
+  buildD1QuadPatternWhereClause,
+  D1_QUAD_COLUMNS,
+} from "./d1-quad-where-sql.ts";
 
 /** TEXT_COLUMNS hold the text of a quad, which can be any length. */
 const TEXT_COLUMNS = [
@@ -78,7 +81,7 @@ export function buildSelectQuadsById(
   worldId?: string,
 ): { sql: string; args: string[] } {
   return {
-    sql: `SELECT quad_id AS id, s, s_type, p, o, o_type, o_datatype, o_lang, o_direction, g, g_type FROM json_each(?) AS ids CROSS JOIN quads ON quad_id = ids.value${
+    sql: `SELECT ${D1_QUAD_COLUMNS.select} FROM json_each(?) AS ids CROSS JOIN quads ON quad_id = ids.value${
       worldId ? " AND world_id = ?" : ""
     }`,
     args: [JSON.stringify(quadIds), ...(worldId ? [worldId] : [])],

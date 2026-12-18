@@ -1,25 +1,7 @@
-import type * as rdfjs from "@rdfjs/types";
+import type { QuadRowPattern } from "@wazootech/worlds-sqlite/sql-core";
 
-export const rdfLangStringIri =
-  "http://www.w3.org/1999/02/22-rdf-syntax-ns#langString";
-
-export const xsdStringIri = "http://www.w3.org/2001/XMLSchema#string";
-
-export interface D1QuadPattern {
-  subject: rdfjs.Term | null;
-
-  predicate: rdfjs.Term | null;
-
-  object: rdfjs.Term | null;
-
-  graph: rdfjs.Term | null;
-}
-
-export interface D1QuadPatternWhereClause {
-  conditions: string[];
-
-  args: (string | null)[];
-}
+/** D1QuadPattern is a quad pattern; a null position matches any term. */
+export type D1QuadPattern = QuadRowPattern;
 
 export const DEFAULT_D1_MATCH_PAGE_SIZE = 1000;
 

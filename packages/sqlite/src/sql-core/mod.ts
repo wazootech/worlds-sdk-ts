@@ -7,7 +7,9 @@
  *
  * Non-goals: quad storage layout (term-key hexastore vs column-per-position
  * rows) and vector search dialect (vec0 vs native libsql vectors) stay in
- * their respective backend packages by design.
+ * their respective backend packages by design. The one exception is the
+ * pattern, match and count SQL for column-per-position rows (`quad-row-sql`),
+ * which libsql and D1 share through a column map instead of keeping copies.
  */
 
 export {
@@ -28,6 +30,18 @@ export type {
   BuildKeywordFtsStatementOptions,
   ColumnMapping,
 } from "./keyword-fts-plan.ts";
+export {
+  buildQuadRowCountQuery,
+  buildQuadRowMatchQuery,
+  buildQuadRowPatternWhere,
+} from "./quad-row-sql.ts";
+export type {
+  QuadRowColumns,
+  QuadRowPage,
+  QuadRowPattern,
+  QuadRowQuery,
+  QuadRowWhere,
+} from "./quad-row-sql.ts";
 export { buildSearchResultId } from "./search-result-id.ts";
 export type { BuildSearchResultIdOptions } from "./search-result-id.ts";
 export type { SqlBindValue, SqlStatement } from "./sql-statement.ts";

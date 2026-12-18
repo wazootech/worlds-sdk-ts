@@ -1,12 +1,21 @@
+import {
+  buildQuadRowCountQuery,
+  buildQuadRowMatchQuery,
+  type QuadRowColumns,
+  type QuadRowPattern,
+  type QuadRowQuery,
+} from "@wazootech/worlds-sqlite/sql-core";
 import { blobTextColumn } from "../libsql-text-column.ts";
-import { buildLibsqlQuadPatternWhereClause } from "./libsql-quad-pattern-where.ts";
-import type { LibsqlQuadPattern } from "./libsql-quad-pattern-where.ts";
 
-export { buildLibsqlQuadPatternWhereClause } from "./libsql-quad-pattern-where.ts";
-export type {
-  LibsqlQuadPattern,
-  LibsqlQuadPatternWhereClause,
-} from "./libsql-quad-pattern-where.ts";
+/** LibsqlQuadPattern is a quad pattern; a null position matches any term. */
+export type LibsqlQuadPattern = QuadRowPattern;
+
+/** LIBSQL_QUAD_COLUMNS names libsql's quads columns for the shared sql-core builders. */
+const LIBSQL_QUAD_COLUMNS: QuadRowColumns = {
+  id: "id",
+  direction: "o_dir",
+  select: `id, ${blobTextColumn("s")}, s_type, ${blobTextColumn("p")}, ${blobTextColumn("o")}, o_type, o_datatype, o_lang, o_dir, ${blobTextColumn("g")}, g_type`,
+};
 
 export const DEFAULT_LIBSQL_MATCH_PAGE_SIZE = 1000;
 
@@ -65,44 +74,17 @@ export function buildSelectExistingQuadIds(quadIds: string[]): {
   };
 }
 
+/** buildMatchQuadsQuery reads one page of the quads matching a pattern, in id order. */
 export function buildMatchQuadsQuery(
   pattern: LibsqlQuadPattern,
   pageOptions?: { afterQuadId?: string; limit?: number },
-): { sql: string; args: (string | null)[] } {
-  const { conditions, args } = buildLibsqlQuadPatternWhereClause(pattern);
-
-  if (pageOptions?.afterQuadId) {
-    conditions.push("id > ?");
-    args.push(pageOptions.afterQuadId);
-  }
-
-  const whereClause =
-    conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-
-  let limitClause = "";
-  if (pageOptions?.limit != null) {
-    limitClause = " LIMIT ?";
-    args.push(String(Math.max(1, Math.floor(pageOptions.limit))));
-  }
-
-  return {
-    sql: `SELECT id, ${blobTextColumn("s")}, s_type, ${blobTextColumn("p")}, ${blobTextColumn("o")}, o_type, o_datatype, o_lang, o_dir, ${blobTextColumn("g")}, g_type FROM quads ${whereClause} ORDER BY id ASC${limitClause}`,
-    args,
-  };
+): QuadRowQuery {
+  return buildQuadRowMatchQuery(pattern, LIBSQL_QUAD_COLUMNS, pageOptions);
 }
 
-export function buildCountQuadsQuery(pattern: LibsqlQuadPattern): {
-  sql: string;
-  args: (string | null)[];
-} {
-  const { conditions, args } = buildLibsqlQuadPatternWhereClause(pattern);
-  const whereClause =
-    conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-
-  return {
-    sql: `SELECT COUNT(*) AS count FROM quads ${whereClause}`,
-    args,
-  };
+/** buildCountQuadsQuery counts the quads matching a pattern. */
+export function buildCountQuadsQuery(pattern: LibsqlQuadPattern): QuadRowQuery {
+  return buildQuadRowCountQuery(pattern, LIBSQL_QUAD_COLUMNS);
 }
 
 export function buildInsertQuad(insertQuadOptions: InsertQuadRow): {

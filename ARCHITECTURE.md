@@ -40,7 +40,8 @@ logic** — it is the easiest backend to test locally (synchronous `node:sqlite`
 and publishes the shared, driver-free `./sql-core` layer that `@wazootech/worlds-libsql`,
 `@wazootech/worlds-cloudflare` and `@wazootech/worlds-postgres` consume for the commit sequence
 (`commitSqlPatch`, `rebuildSqlSearchIndex`), FTS sanitization, chunk DDL,
-keyword branch plans, and search-result identity (see
+keyword branch plans, search-result identity, and the quad pattern SQL that
+the column-per-position tables of libsql and D1 share (see
 [docs/sql-driver-design.md](docs/sql-driver-design.md)). Quad storage layout and
 each vector-search dialect intentionally stay backend-local: `@wazootech/worlds-postgres`
 implements PostgreSQL-native search (generated `tsvector`, pgvector cosine, RRF

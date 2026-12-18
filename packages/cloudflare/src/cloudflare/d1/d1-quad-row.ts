@@ -1,50 +1,34 @@
 import type * as rdfjs from "@rdfjs/types";
-import { DataFactory } from "@wazootech/sparql-engine/data-model";
 import {
   fromRdfjsTerm,
   hashQuads,
-  toRdfjsTerm,
-  toTextDirection,
+  quadFromRow,
 } from "@wazootech/worlds-sdk/quad-store";
 import type { InsertQuadRow } from "@/cloudflare/quad-store/d1-quad-query-builder.ts";
 
-const { quad } = DataFactory;
-
 /**
- * quadFromD1Row reconstructs an RDF/JS quad from a D1 `quads` table row.
- * Rows come from the D1ConnectionDriver, which exposes plain column records
- * (not the @cloudflare/workers-types array-like Row).
+ * quadFromD1Row reconstructs an RDF/JS quad from a D1 `quads` table row with
+ * the SDK's shared `quadFromRow`. Rows come from the D1ConnectionDriver as
+ * plain column records.
  */
 export function quadFromD1Row(row: Record<string, unknown>): rdfjs.Quad {
-  const subject = toRdfjsTerm({
-    termType: String(row.s_type),
-    value: String(row.s),
-  }) as rdfjs.Quad_Subject;
-  const predicate = toRdfjsTerm({
-    termType: "NamedNode",
-    value: String(row.p),
-  }) as rdfjs.Quad_Predicate;
-  const object = objectFromD1Row(row);
-  const graph = toRdfjsTerm({
-    termType: String(row.g_type),
-    value: String(row.g),
-  }) as rdfjs.Quad_Graph;
-
-  return quad(subject, predicate, object, graph);
+  return quadFromRow({
+    s: String(row.s),
+    sType: String(row.s_type),
+    p: String(row.p),
+    o: String(row.o),
+    oType: String(row.o_type),
+    oDatatype: optionalText(row.o_datatype),
+    oLang: optionalText(row.o_lang),
+    oDir: optionalText(row.o_direction),
+    g: String(row.g),
+    gType: String(row.g_type),
+  });
 }
 
-/**
- * objectFromD1Row reads the object, with its base direction when the row has
- * one. The shared `toRdfjsTerm` decodes a triple term from the `o` text.
- */
-function objectFromD1Row(row: Record<string, unknown>): rdfjs.Quad_Object {
-  return toRdfjsTerm({
-    termType: String(row.o_type),
-    value: String(row.o),
-    language: row.o_lang ? String(row.o_lang) : undefined,
-    datatype: row.o_datatype ? String(row.o_datatype) : undefined,
-    direction: toTextDirection(row.o_direction),
-  }) as rdfjs.Quad_Object;
+/** optionalText reads a nullable TEXT column; NULL stays null. */
+function optionalText(value: unknown): string | null {
+  return value == null ? null : String(value);
 }
 
 /** quadToInsertRow flattens a quad into a D1 insert row with a content-addressed id. */

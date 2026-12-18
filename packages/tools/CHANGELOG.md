@@ -1,5 +1,16 @@
 # @wazootech/tools
 
+## 0.16.1
+
+### Patch Changes
+
+- 9f33b5e: `@wazootech/worlds-sdk/search-index` now exports `FTS_STOPWORDS`, `queryWords` and `cosineSimilarity`, and every store uses them and the SDK's `buildSearchResultId` (now synchronous everywhere) and `DEFAULT_RRF_K`. IndexedDB keyword search now drops "please" like the SQL stores, and a query of only stopwords searches all its words instead of finding nothing; `cosineSimilarity` from `@wazootech/worlds-indexeddb` and `@wazootech/tools` now throws on vectors of different lengths instead of returning 0 or comparing a prefix; IndexedDB search skips chunks embedded at another width, and `EntityResolver` compares names when two embeddings differ in width.
+- Updated dependencies [e0060bf]
+- Updated dependencies [fc25266]
+- Updated dependencies [5b779c6]
+- Updated dependencies [9f33b5e]
+  - @wazootech/worlds-sdk@0.16.1
+
 ## 0.16.0
 
 ### Minor Changes

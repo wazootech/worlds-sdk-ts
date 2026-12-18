@@ -155,7 +155,9 @@ test("a data listener added after readable keeps the source order", async () => 
   });
   const stream = new AsyncQuadStream(source);
   const seen: rdfjs.Quad[] = [];
-  const done = new Promise((resolve) => stream.on("end", () => resolve(undefined)));
+  const done = new Promise((resolve) =>
+    stream.on("end", () => resolve(undefined)),
+  );
   stream.once("readable", () => {
     queueMicrotask(() => stream.on("data", (q) => seen.push(q)));
   });

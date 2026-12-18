@@ -17,7 +17,9 @@ export interface LibsqlWorldsSdkBaseOptions extends QuadFilter {
   maxLookupChunkSize?: number;
 
   /**
-   * vectorDimensions pins F32_BLOB width for chunk vectors and must match every embedding produced when embeddingService is set (default 32).
+   * vectorDimensions pins F32_BLOB width for chunk vectors and must match every
+   * embedding produced when embeddingService is set. Defaults to the width of
+   * an existing chunks table, else DEFAULT_VECTOR_DIMENSIONS (1536).
    */
   vectorDimensions?: number;
 

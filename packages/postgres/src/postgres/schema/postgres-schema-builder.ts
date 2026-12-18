@@ -1,3 +1,5 @@
+import { DEFAULT_VECTOR_DIMENSIONS } from "@wazootech/worlds-sdk/search-index";
+
 /**
  * Options for initializing PostgreSQL schema for Worlds.
  */
@@ -47,7 +49,7 @@ export function buildPostgresSchemaSql(
 ): string {
   const quadsTable = options.quadsTableName ?? "worlds_quads";
   const chunksTable = options.searchChunksTableName ?? "worlds_search_chunks";
-  const dimension = options.vectorDimension ?? 1536;
+  const dimension = options.vectorDimension ?? DEFAULT_VECTOR_DIMENSIONS;
   const ftsLanguage = quoteFtsLanguage(options.ftsLanguage ?? "english");
 
   return `

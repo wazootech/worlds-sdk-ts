@@ -405,26 +405,13 @@ Agents MUST NOT assume which retrieval mode is active. Results always return
 ### Search index internals
 
 - `chunks.value`: the object literal returned as `SearchResult.text`.
-- `chunks.fts_value`: subject local name, predicate phrase, literal, and
-  configured label aliases (for FTS indexing and vector embedding).
-- Vectors embed a deduplicated union of `fts_value` and `value` per chunk, keyed
-  by `fts_value`.
-- Search discovers subject IRIs; SPARQL disambiguates.
-
-### Label predicates
-
-Built-in label predicates (`rdfs:label`, `skos:prefLabel`, `schema:name`) are
-always indexed. Extend with `labelPredicates` on adapter options:
-
-```typescript
-await createLibsqlSdk({
-  client: db,
-  labelPredicates: ["http://example.org/customLabel"],
-});
-```
-
-Label predicate commits fan out automatically; sibling fact rows pick up new
-alias tokens in `fts_value`.
+- `chunks.fts_value`: the text keyword search indexes and the embedding service
+  embeds. Every store keeps only the object literal here (`buildChunkFtsValue`;
+  IndexedDB lowercases it). Subject and predicate IRIs and label aliases are
+  never searchable.
+- Each distinct `fts_value` is embedded once.
+- Search discovers subject IRIs; SPARQL disambiguates. To find an entity by its
+  label, search for the label literal itself, such as an `rdfs:label` value.
 
 ### Search index maintenance
 

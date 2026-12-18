@@ -1,5 +1,6 @@
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { WorldsSdk } from "@wazootech/worlds-sdk";
+import { DEFAULT_VECTOR_DIMENSIONS } from "@wazootech/worlds-sdk/search-index";
 import type { WorldsSdkInterface } from "@wazootech/worlds-sdk";
 import {
   CloudflareSearchIndex,
@@ -64,7 +65,8 @@ export async function createCloudflareWorldsSdk(
       "createCloudflareWorldsSdk: worldId is required when vectorize is set; the Vectorize index is shared across worlds (worlds-cloudflare#41)",
     );
   }
-  const vectorDimensions = options.vectorDimensions ?? 1536;
+  const vectorDimensions =
+    options.vectorDimensions ?? DEFAULT_VECTOR_DIMENSIONS;
   const connection = new D1ConnectionDriver(options.database, {
     worldId: options.worldId,
   });

@@ -1,6 +1,7 @@
 import type { Client as LibsqlClient } from "@libsql/client";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { WorldsSdk } from "@wazootech/worlds-sdk";
+import { DEFAULT_VECTOR_DIMENSIONS } from "@wazootech/worlds-sdk/search-index";
 import type { WorldsSdkInterface } from "@wazootech/worlds-sdk";
 import { WazooSparqlEngine } from "@wazootech/sparql-engine";
 import type { WazooSparqlEngineOptions } from "@wazootech/sparql-engine";
@@ -15,6 +16,7 @@ import { LibsqlConnectionDriver } from "./libsql-connection-driver.ts";
 import { LibsqlRdfjsStore } from "./rdfjs-store/mod.ts";
 import { initializeLibsqlSchema } from "./initialize-libsql-schema.ts";
 import { LibsqlSchemaBuilder } from "./schema/libsql-schema-builder.ts";
+import { existingVectorDimensions } from "./schema/existing-vector-dimensions.ts";
 import { LibsqlSearchQueryBuilder } from "./search-index/libsql-search-query-builder.ts";
 
 /**
@@ -35,7 +37,10 @@ export interface LibsqlWorldsSdkOptions extends LibsqlWorldsSdkBaseOptions {
 export async function createLibsqlWorldsSdk(
   options: LibsqlWorldsSdkOptions,
 ): Promise<WorldsSdkInterface> {
-  const vectorDimensions = options.vectorDimensions ?? 32;
+  const vectorDimensions =
+    options.vectorDimensions ??
+    (await existingVectorDimensions(options.client)) ??
+    DEFAULT_VECTOR_DIMENSIONS;
   const connection = new LibsqlConnectionDriver(options.client);
   const schema = new LibsqlSchemaBuilder(vectorDimensions);
   const searchQuery = new LibsqlSearchQueryBuilder(vectorDimensions);

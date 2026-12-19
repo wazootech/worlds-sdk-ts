@@ -103,6 +103,8 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
   private readonly commit: ReturnType<typeof createPostgresCommit>;
   /** serialized write queue: every mutation runs after the previous one. */
   private mutationQueue: Promise<void> = Promise.resolve();
+  /** the first failed addQuad or removeQuad since the last flush(). */
+  private failedWrite?: { error: unknown };
   /** synchronous size approximation, refreshed after every write. */
   private liveCount = 0;
 
@@ -140,9 +142,15 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
     this.liveCount = Number(rows[0]?.count ?? 0);
   }
 
-  /** flush resolves once every queued write has committed. */
-  public flush(): Promise<void> {
-    return this.mutationQueue;
+  /**
+   * flush resolves once every queued write has run. It rejects with the first
+   * addQuad or removeQuad that failed since the last flush.
+   */
+  public async flush(): Promise<void> {
+    await this.mutationQueue;
+    const failed = this.failedWrite;
+    this.failedWrite = undefined;
+    if (failed) throw failed.error;
   }
 
   /**
@@ -185,14 +193,10 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
     context?: TransactionContext,
   ): Promise<CommitResult> {
     return this.enqueueWrite(async () => {
+      // A patch may repeat a quad; one row (and one set of chunks) is enough.
+      const unique = new Map(patch.insertions.map((q) => [quadKey(q), q]));
       const { commitId } = await this.commit(
-        {
-          deletions: patch.deletions,
-          // A patch may repeat a quad; one row (and one set of chunks) is enough.
-          insertions: [
-            ...new Map(patch.insertions.map((q) => [quadKey(q), q])).values(),
-          ],
-        },
+        { deletions: patch.deletions, insertions: [...unique.values()] },
         context,
       );
       return commitId === undefined ? {} : { commitId };
@@ -244,18 +248,19 @@ export class PostgresRdfjsStore implements rdfjs.Store<rdfjs.Quad> {
   /**
    * writeOne queues a one-quad change as a commit, so search chunks and
    * provenance stay in step. A quad the q2 ID scheme cannot address gets
-   * neither, so its row is written by its term keys alone.
+   * neither, so its row is written by its term keys alone. The caller gets no
+   * promise, so a failure waits for flush() to report it.
    */
   private writeOne(quad: rdfjs.Quad, remove: boolean): void {
-    if (idOf(quad) === null) {
-      const { sql, tableName } = this;
-      void this.enqueueWrite(() => writeQuadRow(sql, tableName, quad, remove));
-      return;
-    }
+    const { sql, tableName } = this;
     const patch = remove
       ? { insertions: [], deletions: [quad] }
       : { insertions: [quad], deletions: [] };
-    void this.applyPatch(patch);
+    const written: Promise<unknown> =
+      idOf(quad) === null
+        ? this.enqueueWrite(() => writeQuadRow(sql, tableName, quad, remove))
+        : this.commitPatch(patch);
+    written.catch((error: unknown) => (this.failedWrite ??= { error }));
   }
 
   public remove(stream: rdfjs.Stream<rdfjs.Quad>): rdfjs.Stream<rdfjs.Quad> {

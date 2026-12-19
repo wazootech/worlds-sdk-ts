@@ -25,7 +25,7 @@ export async function writeQuadRow(
   }
   await sql.unsafe(
     `INSERT INTO ${table} (skey, pkey, okey, gkey, payload)` +
-      " VALUES ($1, $2, $3, $4, $5::jsonb) ON CONFLICT (skey, pkey, okey, gkey)" +
+      " VALUES ($1, $2, $3, $4, $5::text::jsonb) ON CONFLICT (skey, pkey, okey, gkey)" +
       " DO UPDATE SET payload = EXCLUDED.payload",
     [...keys, row.payload],
   );

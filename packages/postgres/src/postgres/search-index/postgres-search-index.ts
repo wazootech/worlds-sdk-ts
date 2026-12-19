@@ -19,6 +19,7 @@ import {
 import { embedQuery } from "./embed-query.ts";
 import { keywordScanSearch } from "./keyword-scan.ts";
 import { buildHybridQuery } from "./hybrid-query-sql.ts";
+import { ensureChunksTable } from "./ensure-chunks-table.ts";
 import { quoteFtsLanguage } from "@/postgres/schema/postgres-schema-builder.ts";
 import type { PostgresSql } from "@/postgres/sql/postgres-sql.ts";
 
@@ -196,27 +197,11 @@ export class PostgresSearchIndex implements SearchIndexInterface {
    * schema builder) before hybrid search or reindex.
    */
   public async ensureSchema(): Promise<void> {
-    const dimension = this.vectorDimensions;
-    const ftsLanguage = quoteFtsLanguage(this.ftsLanguage);
-    await this.sql.unsafe(`CREATE EXTENSION IF NOT EXISTS vector`);
-    await this.sql.unsafe(
-      `CREATE TABLE IF NOT EXISTS ${this.chunksTableName} (` +
-        "id TEXT PRIMARY KEY," +
-        "graph TEXT NOT NULL," +
-        "subject TEXT NOT NULL," +
-        "predicate TEXT NOT NULL," +
-        "text TEXT NOT NULL," +
-        `embedding vector(${dimension}),` +
-        `tsv tsvector GENERATED ALWAYS AS (to_tsvector(${ftsLanguage}, text)) STORED` +
-        ")",
-    );
-    await this.sql.unsafe(
-      `CREATE INDEX IF NOT EXISTS idx_${this.chunksTableName}_embedding ` +
-        `ON ${this.chunksTableName} USING hnsw (embedding vector_cosine_ops)`,
-    );
-    await this.sql.unsafe(
-      `CREATE INDEX IF NOT EXISTS idx_${this.chunksTableName}_tsv ` +
-        `ON ${this.chunksTableName} USING gin (tsv)`,
+    await ensureChunksTable(
+      this.sql,
+      this.chunksTableName,
+      this.vectorDimensions,
+      this.ftsLanguage,
     );
   }
 

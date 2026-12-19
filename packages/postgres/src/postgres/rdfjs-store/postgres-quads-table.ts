@@ -1,4 +1,7 @@
-import type { PostgresSql } from "@/postgres/sql/postgres-sql.ts";
+import {
+  type PostgresSql,
+  withSchemaLock,
+} from "@/postgres/sql/postgres-sql.ts";
 import {
   fromQuadRow,
   type QuadRow,
@@ -27,46 +30,35 @@ export async function ensurePostgresQuadsTable(
   sql: PostgresSql,
   table: string,
 ): Promise<void> {
-  await sql.unsafe(
-    `CREATE TABLE IF NOT EXISTS ${table} (skey TEXT NOT NULL, pkey TEXT NOT NULL,` +
-      " okey TEXT NOT NULL, gkey TEXT NOT NULL, payload JSONB NOT NULL," +
-      " PRIMARY KEY (skey, pkey, okey, gkey))",
-  );
-  for (const column of ["pkey", "okey", "gkey"]) {
-    await sql.unsafe(
-      `CREATE INDEX IF NOT EXISTS idx_${table}_${column} ON ${table} (${column})`,
-    );
-  }
-  await sql.unsafe(
-    "CREATE TABLE IF NOT EXISTS worlds_schema_version" +
-      " (name TEXT PRIMARY KEY, version INTEGER NOT NULL)",
-  );
-  if ((await quadsVersion(sql, table)) >= QUADS_SCHEMA_VERSION) return;
-  await sql.begin(async (tx) => {
+  await withSchemaLock(sql, async (tx) => {
     await tx.unsafe(
-      "INSERT INTO worlds_schema_version (name, version) VALUES ($1, 0)" +
-        " ON CONFLICT (name) DO NOTHING",
-      [table],
+      `CREATE TABLE IF NOT EXISTS ${table} (skey TEXT NOT NULL, pkey TEXT NOT NULL,` +
+        " okey TEXT NOT NULL, gkey TEXT NOT NULL, payload JSONB NOT NULL," +
+        " PRIMARY KEY (skey, pkey, okey, gkey))",
     );
-    // FOR UPDATE makes a second process wait here, then see the new version.
-    if ((await quadsVersion(tx, table, true)) >= QUADS_SCHEMA_VERSION) return;
+    for (const column of ["pkey", "okey", "gkey"]) {
+      await tx.unsafe(
+        `CREATE INDEX IF NOT EXISTS idx_${table}_${column} ON ${table} (${column})`,
+      );
+    }
+    await tx.unsafe(
+      "CREATE TABLE IF NOT EXISTS worlds_schema_version" +
+        " (name TEXT PRIMARY KEY, version INTEGER NOT NULL)",
+    );
+    if ((await quadsVersion(tx, table)) >= QUADS_SCHEMA_VERSION) return;
     await rekeyQuads(tx, table);
     await tx.unsafe(
-      "UPDATE worlds_schema_version SET version = $2 WHERE name = $1",
+      "INSERT INTO worlds_schema_version (name, version) VALUES ($1, $2)" +
+        " ON CONFLICT (name) DO UPDATE SET version = EXCLUDED.version",
       [table, QUADS_SCHEMA_VERSION],
     );
   });
 }
 
 /** quadsVersion reads a quads table's version; 0 when none is recorded. */
-async function quadsVersion(
-  sql: Tx,
-  table: string,
-  lock = false,
-): Promise<number> {
-  const rows = await sql.unsafe<{ version: number }>(
-    "SELECT version FROM worlds_schema_version WHERE name = $1" +
-      (lock ? " FOR UPDATE" : ""),
+async function quadsVersion(tx: Tx, table: string): Promise<number> {
+  const rows = await tx.unsafe<{ version: number }>(
+    "SELECT version FROM worlds_schema_version WHERE name = $1",
     [table],
   );
   return Number(rows[0]?.version ?? 0);
@@ -103,7 +95,7 @@ async function rekeyQuads(tx: Tx, table: string): Promise<void> {
   for (const row of moved) {
     await tx.unsafe(
       `INSERT INTO ${table} (skey, pkey, okey, gkey, payload)` +
-        " VALUES ($1, $2, $3, $4, $5::jsonb) ON CONFLICT DO NOTHING",
+        " VALUES ($1, $2, $3, $4, $5::text::jsonb) ON CONFLICT DO NOTHING",
       [row.skey, row.pkey, row.okey, row.gkey, row.payload],
     );
   }

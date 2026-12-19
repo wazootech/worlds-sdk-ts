@@ -1,0 +1,5 @@
+---
+"@wazootech/worlds-postgres": patch
+---
+
+Fix every write failing with `cannot call json_to_recordset on a scalar` on a real Postgres server through `postgres` (postgres.js), and filtered searches finding nothing there. Several processes can now open an empty database at the same time.

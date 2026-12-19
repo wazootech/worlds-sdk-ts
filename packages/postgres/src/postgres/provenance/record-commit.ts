@@ -3,12 +3,11 @@ import type {
   Patch,
   TransactionContext,
 } from "@wazootech/worlds-sdk/quad-store";
-import { MemoryStore } from "@wazootech/sparql-engine";
 import {
   hashQuad,
   isReplaceImportCommit,
 } from "@wazootech/worlds-sdk/quad-store";
-import { planPatchProvenance } from "@wazootech/worlds-sdk/rdfjs";
+import { planStoredProvenance } from "@wazootech/worlds-sdk/rdfjs";
 import { lookupStoredKeys } from "@/postgres/commit/postgres-commit-driver.ts";
 import { quadKey } from "@/postgres/rdfjs-store/quad-key.ts";
 import { PostgresProvenanceStore } from "./postgres-provenance-store.ts";
@@ -57,8 +56,7 @@ export function idOf(quad: rdfjs.Quad): string | null {
  * it there, so a failed commit leaves no records. It locks the world first and
  * reads what the commit touches after the lock, so overlapping commits from
  * other processes cannot make the records disagree with the quads. The SDK's
- * `planPatchProvenance` decides the records, as in every store, against an
- * in-memory copy of those quads read in one query.
+ * `planStoredProvenance` decides the records, as in every store, from those quads.
  * It returns the commit ID, absent when the commit changed nothing.
  */
 export async function recordCommit(
@@ -72,9 +70,8 @@ export async function recordCommit(
   for (const key of input.held) {
     if (!stored.has(key)) throw new CommitConflictError();
   }
-  const before = new MemoryStore();
-  for (const quad of stored.values()) before.addQuad(quad);
-  const plan = await planPatchProvenance(before, patch, context);
+  const before = [...stored.values()];
+  const plan = await planStoredProvenance(before, patch, context);
   await write();
   await new PostgresProvenanceStore({
     sql: tx,

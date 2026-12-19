@@ -83,7 +83,7 @@ export class PostgresProvenanceStore implements ProvenanceStore {
     await this.options.sql.unsafe(
       `INSERT INTO ${this.table} (quad_id, type, recorded_at, writer, source,` +
         ` supersedes_quad_id, commit_id) SELECT ${fields}` +
-        " FROM json_array_elements($1::json) WITH ORDINALITY AS t(e, n) ORDER BY n",
+        " FROM json_array_elements($1::text::json) WITH ORDINALITY AS t(e, n) ORDER BY n",
       [JSON.stringify(rows)],
     );
   }

@@ -11,7 +11,11 @@
  * — so the interface stays assignable from both drivers.
  */
 export interface PostgresSql {
-  /** unsafe runs a parameterized statement and returns its rows. */
+  /**
+   * unsafe runs a parameterized statement and returns its rows. Pass JSON as
+   * text and cast it twice, `$1::text::json`: postgres.js encodes a parameter
+   * typed `json` itself, so `$1::json` would turn the text into a JSON string.
+   */
   unsafe<T>(query: string, params?: unknown[]): Promise<T[]>;
 
   /**
@@ -26,4 +30,22 @@ export interface PostgresSql {
 
   /** end closes the underlying connection(s). */
   end(): Promise<void>;
+}
+
+/** SCHEMA_LOCK is the advisory lock that table setup holds; any fixed number works. */
+const SCHEMA_LOCK = 7_205_759_403;
+
+/**
+ * withSchemaLock runs `setup` in a transaction, one process at a time.
+ * `CREATE … IF NOT EXISTS` fails with a duplicate key when two processes run it
+ * at once on a database without the table.
+ */
+export async function withSchemaLock(
+  sql: PostgresSql,
+  setup: (tx: Pick<PostgresSql, "unsafe">) => Promise<void>,
+): Promise<void> {
+  await sql.begin(async (tx) => {
+    await tx.unsafe(`SELECT pg_advisory_xact_lock(${SCHEMA_LOCK})`);
+    await setup(tx);
+  });
 }

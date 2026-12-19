@@ -328,6 +328,7 @@
       "RdfjsSearchIndex",
       "lowerMark",
       "planPatchProvenance",
+      "planStoredProvenance",
       "recordPatchProvenance"
     ],
     "types": [

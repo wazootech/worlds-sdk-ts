@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DataFactory } from "@wazootech/sparql-engine";
 import {
+  checkConcurrentWriters,
   runHistoryConformanceSuite,
   runProvenanceConformanceSuite,
 } from "@wazootech/worlds-sdk/testing";
@@ -227,4 +228,13 @@ test("a commit racing another SDK's startHistory keeps its removed text", async 
     quads.map((q) => q.object.value),
     ["one"],
   );
+});
+
+test("several connections writing at once keep one true history", async () => {
+  const dbName = `writers-${crypto.randomUUID()}`;
+  const subjects = [];
+  for (let i = 0; i < 4; i++) {
+    subjects.push((await createSubject(dbName)).subject);
+  }
+  assert.deepStrictEqual(await checkConcurrentWriters(subjects), []);
 });

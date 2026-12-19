@@ -53,7 +53,8 @@ import {
   commitRowStores,
   writeCommitRows,
 } from "./commit-rows.ts";
-import { DB_VERSION, upgradeSchema } from "@/indexeddb/schema.ts";
+import { openDatabase } from "@/indexeddb/open-database.ts";
+import { readTouched } from "./read-touched.ts";
 import type { Patch } from "@wazootech/worlds-sdk";
 import {
   type IndexeddbTransaction,
@@ -94,6 +95,15 @@ export function txDone(tx: IDBTransaction): Promise<void> {
   });
 }
 
+/** abort aborts `tx`, unless a failed request already has. */
+function abort(tx: IDBTransaction): void {
+  try {
+    tx.abort();
+  } catch {
+    // Already aborted.
+  }
+}
+
 /**
  * IndexeddbStore is a durable RDF/JS Store over IndexedDB. It implements the
  * read side of rdfjs.Store plus addQuad/removeQuad, and offers
@@ -118,26 +128,14 @@ export class IndexeddbStore implements rdfjs.Store<rdfjs.Quad> {
   /** openDb opens (creating on first use) the IndexedDB database. */
   public openDb(): Promise<IDBDatabase> {
     if (this.dbPromise) return this.dbPromise;
-    this.dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
-      const factory = globalThis.indexedDB;
-      if (!factory) {
-        reject(
-          new Error(
-            "IndexedDB is not available in this environment. " +
-              "In tests, import 'fake-indexeddb/auto' first.",
-          ),
-        );
-        return;
-      }
-      const request = factory.open(this.options.dbName, DB_VERSION);
-      request.onupgradeneeded = (event) =>
-        upgradeSchema(request, event.oldVersion, {
-          quadStoreName: this.storeName,
-          chunkStoreName: this.options.chunkStoreName ?? "search_chunks",
-          provenanceStoreName: this.options.provenanceStoreName,
-        });
-      request.onsuccess = () => {
-        const db = request.result;
+    const names = {
+      quadStoreName: this.storeName,
+      chunkStoreName: this.options.chunkStoreName ?? "search_chunks",
+      provenanceStoreName: this.options.provenanceStoreName,
+    };
+    const reopen = () => (this.dbPromise = null);
+    this.dbPromise = openDatabase(this.options.dbName, names, reopen).then(
+      (db) => {
         // Seed the live count once the connection is established.
         const countRequest = db
           .transaction(this.storeName)
@@ -146,15 +144,9 @@ export class IndexeddbStore implements rdfjs.Store<rdfjs.Quad> {
         countRequest.onsuccess = () => {
           this.liveCount = countRequest.result;
         };
-        resolve(db);
-      };
-      request.onerror = () => {
-        reject(
-          request.error ??
-            new Error(`Failed to open IndexedDB ${this.options.dbName}`),
-        );
-      };
-    });
+        return db;
+      },
+    );
     return this.dbPromise;
   }
 
@@ -168,7 +160,7 @@ export class IndexeddbStore implements rdfjs.Store<rdfjs.Quad> {
    * refreshes the live count on completion.
    */
   private enqueueWrite(
-    work: (tx: IDBTransaction, store: IDBObjectStore) => void,
+    work: (tx: IDBTransaction, store: IDBObjectStore) => void | Promise<void>,
     extraStores: string[] = [],
   ): Promise<void> {
     const next = this.mutationQueue.then(async () => {
@@ -176,11 +168,11 @@ export class IndexeddbStore implements rdfjs.Store<rdfjs.Quad> {
       const tx = db.transaction([this.storeName, ...extraStores], "readwrite");
       const done = txDone(tx);
       try {
-        work(tx, tx.objectStore(this.storeName));
+        await work(tx, tx.objectStore(this.storeName));
       } catch (error) {
         // A transaction left open would auto-commit what `work` queued so far.
-        tx.abort();
         done.catch(() => {});
+        abort(tx);
         throw error;
       }
       await done;
@@ -214,15 +206,19 @@ export class IndexeddbStore implements rdfjs.Store<rdfjs.Quad> {
     context?: { importMode?: "replace" | "merge" },
     rows?: CommitRows,
   ): Promise<void> {
-    return this.enqueueWrite((tx, store) => {
-      if (context?.importMode === "replace") store.clear();
+    const replacing = context?.importMode === "replace";
+    return this.enqueueWrite(async (tx, store) => {
+      const late = await rows?.plan?.(
+        await readTouched(store, patch, replacing),
+      );
+      if (replacing) store.clear();
       for (const quad of patch.deletions) {
         store.delete(quadKey(quad));
       }
       for (const quad of patch.insertions) {
         store.put(toQuadRow(quad));
       }
-      writeCommitRows(tx, rows);
+      writeCommitRows(tx, { ...rows, ...late });
     }, commitRowStores(rows));
   }
 

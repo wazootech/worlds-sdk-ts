@@ -1,3 +1,4 @@
+import type * as rdfjs from "@rdfjs/types";
 import type {
   Patch,
   ProvenanceRecord,
@@ -9,6 +10,8 @@ import {
   collectAllQuads,
   type RecordedProvenance,
   recordPatchProvenance,
+  type RecordPatchProvenanceOptions,
+  safeHashQuad,
   storedIds,
 } from "./rdfjs-quad-store-provenance.ts";
 
@@ -37,13 +40,31 @@ export async function planPatchProvenance(
     replacing ? priorQuads : [...patch.insertions, ...patch.deletions],
     replacing,
   );
+  return await planAgainst({ patch, context, priorQuads, existingQuadIds });
+}
+
+/**
+ * planStoredProvenance is planPatchProvenance for a store that read what the
+ * commit touches itself, in the commit's own transaction: `stored` is every
+ * stored quad for a replace import, else the patch's quads that are stored. It
+ * waits on nothing but itself, so an IndexedDB transaction stays open over it.
+ */
+export async function planStoredProvenance(
+  stored: readonly rdfjs.Quad[],
+  patch: Patch,
+  context?: TransactionContext,
+): Promise<PlannedProvenance> {
+  const ids = stored.map(safeHashQuad).filter((id) => id !== null);
+  const priorQuads = context?.importMode === "replace" ? [...stored] : [];
+  const existingQuadIds = new Set(ids);
+  return await planAgainst({ patch, context, priorQuads, existingQuadIds });
+}
+
+/** planAgainst collects the records recordPatchProvenance makes. */
+async function planAgainst(
+  options: Omit<RecordPatchProvenanceOptions, "provenanceStore">,
+): Promise<PlannedProvenance> {
   const provenanceStore = new InMemoryProvenanceStore();
-  const recorded = await recordPatchProvenance({
-    provenanceStore,
-    patch,
-    context,
-    priorQuads,
-    existingQuadIds,
-  });
+  const recorded = await recordPatchProvenance({ ...options, provenanceStore });
   return { ...recorded, records: await provenanceStore.list() };
 }

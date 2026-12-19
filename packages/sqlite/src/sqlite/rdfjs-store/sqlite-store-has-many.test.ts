@@ -9,7 +9,7 @@ import {
 import { RdfjsQuadStore } from "@wazootech/worlds-sdk/rdfjs";
 import {
   type HistoryConformanceSubject,
-  type ParityReport,
+  listFailures,
   runHistoryConformanceSuite,
   runProvenanceConformanceSuite,
 } from "@wazootech/worlds-sdk/testing";
@@ -151,15 +151,18 @@ function openSubject(opened: SqliteStore[]): HistoryConformanceSubject {
   };
 }
 
-const failures = (report: ParityReport) =>
-  report.results.flatMap((r) => r.failures.map((f) => `${r.name}: ${f}`));
-
 test("provenance and history suites - RdfjsQuadStore over SqliteStore passes", async () => {
   const opened: SqliteStore[] = [];
   const create = () => openSubject(opened);
   try {
-    assertEquals(failures(await runProvenanceConformanceSuite({ create })), []);
-    assertEquals(failures(await runHistoryConformanceSuite({ create })), []);
+    assertEquals(
+      listFailures(await runProvenanceConformanceSuite({ create })),
+      [],
+    );
+    assertEquals(
+      listFailures(await runHistoryConformanceSuite({ create })),
+      [],
+    );
   } finally {
     for (const store of opened) store.close();
   }

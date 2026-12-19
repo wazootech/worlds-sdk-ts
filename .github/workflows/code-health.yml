@@ -40,7 +40,7 @@ jobs:
           packages/indexeddb/src/indexeddb/rdfjs-store/indexeddb-store.ts 269
           packages/indexeddb/src/indexeddb/search-index/idb-chunk-store.ts 181
           packages/indexeddb/src/indexeddb/search-index/js-search-engine.ts 138
-          packages/postgres/src/postgres/rdfjs-store/postgres-rdfjs-store.ts 249
+          packages/postgres/src/postgres/rdfjs-store/postgres-rdfjs-store.ts 218
           packages/postgres/src/postgres/search-index/postgres-search-index.test.ts 499
           packages/postgres/src/postgres/search-index/postgres-search-index.ts 124
           packages/cloudflare/src/cloudflare/rdfjs-store/d1-rdfjs-store.ts 179

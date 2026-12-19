@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { DataFactory } from "@wazootech/sparql-engine";
 import { FakeEmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
 import { PostgresQuadStore } from "@/postgres/quad-store/postgres-quad-store.ts";
+import { PostgresRdfjsStore } from "@/postgres/rdfjs-store/postgres-rdfjs-store.ts";
 import { createPostgresWorldsSdk } from "@/postgres/sdk/create-postgres-sdk.ts";
 import { queryProvenance } from "./query-provenance.ts";
 import { createPGliteSql } from "@/postgres/sql/pglite-adapter.ts";
@@ -221,4 +222,50 @@ test("a provenance query stops reading at its limit", async () => {
   );
   assert.strictEqual(results.length, 1);
   assert.strictEqual(read, 1);
+});
+
+test("a quads table name too long for its provenance tables is refused", async () => {
+  const sql = await createPGliteSql();
+  try {
+    const longest = "q".repeat(47);
+    const store = new PostgresRdfjsStore({
+      sql,
+      tableName: longest,
+      provenance: true,
+    });
+    await store.ensureSchema();
+    assert.throws(
+      () =>
+        new PostgresQuadStore({
+          sql,
+          tableName: `${longest}q`,
+          provenance: { enabled: true },
+        }),
+      /63 bytes/,
+    );
+    // Without provenance the name is not checked.
+    new PostgresRdfjsStore({ sql, tableName: `${longest}q` });
+  } finally {
+    await sql.end();
+  }
+});
+
+test("provenance tables use the SQL stores' suffixes", async () => {
+  const sql = await createPGliteSql();
+  try {
+    await createPostgresWorldsSdk({ sql, provenance: { enabled: true } });
+    const rows = await sql.unsafe<{ tablename: string }>(
+      "SELECT tablename FROM pg_tables WHERE tablename LIKE 'worlds_quads_%' ORDER BY tablename",
+    );
+    assert.deepStrictEqual(
+      rows.map((row) => row.tablename),
+      [
+        "worlds_quads_history_removed",
+        "worlds_quads_history_start",
+        "worlds_quads_provenance",
+      ],
+    );
+  } finally {
+    await sql.end();
+  }
 });

@@ -27,14 +27,29 @@ export interface ProvenanceTables {
   removed: string;
 }
 
-/** provenanceTables names the provenance tables of a quads table. */
+/** MAX_IDENTIFIER_BYTES is Postgres's limit; a longer name is cut short silently. */
+const MAX_IDENTIFIER_BYTES = 63;
+
+/**
+ * provenanceTables names the provenance tables of a quads table, with the
+ * suffixes the SQL stores' tables have. It throws when a name would pass
+ * Postgres's 63-byte limit, since a cut name can clash with another.
+ */
 export function provenanceTables(quads: string): ProvenanceTables {
-  return {
+  const tables = {
     quads,
     records: `${quads}_provenance`,
-    state: `${quads}_provenance_state`,
-    removed: `${quads}_removed`,
+    state: `${quads}_history_start`,
+    removed: `${quads}_history_removed`,
   };
+  const bytes = new TextEncoder().encode(tables.removed).length;
+  if (bytes > MAX_IDENTIFIER_BYTES) {
+    throw new RangeError(
+      `Quads table name ${JSON.stringify(quads)} is too long for provenance:` +
+        ` ${tables.removed} is ${bytes} bytes, over Postgres's 63 bytes.`,
+    );
+  }
+  return tables;
 }
 
 /** buildProvenanceDdl returns the statements that create the tables. */
@@ -44,8 +59,9 @@ function buildProvenanceDdl(tables: ProvenanceTables): string[] {
     `CREATE TABLE IF NOT EXISTS ${records} (record_id BIGSERIAL PRIMARY KEY,` +
       " quad_id TEXT NOT NULL, type TEXT NOT NULL, recorded_at TEXT NOT NULL," +
       " writer TEXT, source TEXT, supersedes_quad_id TEXT, commit_id TEXT)",
-    `CREATE INDEX IF NOT EXISTS idx_${records}_quad ON ${records} (quad_id)`,
-    `CREATE INDEX IF NOT EXISTS idx_${records}_supersedes ON ${records}` +
+    // Postgres names the indexes, so a long table name cannot make them clash.
+    `CREATE INDEX ON ${records} (quad_id)`,
+    `CREATE INDEX ON ${records}` +
       " (supersedes_quad_id) WHERE supersedes_quad_id IS NOT NULL",
     `CREATE TABLE IF NOT EXISTS ${state} (id INTEGER PRIMARY KEY CHECK (id = 1),` +
       " started_at TEXT, from_record BIGINT)",

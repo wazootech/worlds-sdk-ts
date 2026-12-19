@@ -376,9 +376,12 @@
     "values": [
       "checkConcurrentWriters",
       "checkHistoryAgrees",
+      "checkNarrowFilters",
       "chunkBoundaryWorld",
       "emptyWorld",
+      "listFailures",
       "multiGraphWorld",
+      "narrowFilterFacts",
       "parityCorpus",
       "rdfStarWorld",
       "replaceModeCase",

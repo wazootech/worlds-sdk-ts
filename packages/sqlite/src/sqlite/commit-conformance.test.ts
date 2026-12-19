@@ -4,7 +4,10 @@ import { assert, assertEquals, assertRejects } from "@std/assert";
 import { DataFactory } from "n3";
 import { FakeEmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
 import type * as rdfjs from "@rdfjs/types";
-import { runCommitConformanceSuite } from "@wazootech/worlds-sdk/testing";
+import {
+  listFailures,
+  runCommitConformanceSuite,
+} from "@wazootech/worlds-sdk/testing";
 import type {
   CommitConformanceContract,
   CommitConformanceSubject,
@@ -199,11 +202,7 @@ test("sqlite commit path passes the shared conformance suite", async () => {
     create: createSubject,
     contract: sqliteContract,
   });
-  const failures = report.results.filter((r) => !r.ok);
-  assert(
-    report.ok,
-    failures.map((r) => `${r.name}: ${r.failures.join("; ")}`).join("\n"),
-  );
+  assertEquals(listFailures(report), []);
   const skipped = (report.notes ?? []).filter((note) => /skip/i.test(note));
   assertEquals(skipped, [], "no conformance case may be skipped");
   assert(

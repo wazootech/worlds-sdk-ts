@@ -7,6 +7,7 @@ import {
   parityCorpus,
   rdfStarWorld,
 } from "./parity-fixtures.ts";
+import { listFailures } from "./list-failures.ts";
 import { runParitySuite, type WorldsSdkFactory } from "./run-parity-suite.ts";
 
 const { quad, namedNode, literal } = DataFactory;
@@ -28,18 +29,7 @@ test("runParitySuite - passes the full corpus on identical in-memory Sdks", asyn
   expect(report.results.length).toStrictEqual(
     parityCorpus.fixtures.length + parityCorpus.replaceCases.length,
   );
-  // A failing parity suite reports every failed case, not just "false".
-  expect(
-    report.ok
-      ? "ok"
-      : report.results
-          .map(
-            (r) =>
-              `${r.name}: ${r.failures.join("; ")}` +
-              `${r.notes ? ` [notes: ${r.notes.join("; ")}]` : ""}`,
-          )
-          .join("\n"),
-  ).toBe("ok");
+  expect(listFailures(report)).toStrictEqual([]);
 
   // The RDF-star fixture is required: it must run clean through the
   // in-memory path, with no declared-gate notes.

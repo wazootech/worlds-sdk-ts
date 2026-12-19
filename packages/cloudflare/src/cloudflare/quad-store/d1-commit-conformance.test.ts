@@ -6,7 +6,10 @@ import type {
   Patch,
   TransactionContext,
 } from "@wazootech/worlds-sdk/quad-store";
-import { runCommitConformanceSuite } from "@wazootech/worlds-sdk/testing";
+import {
+  listFailures,
+  runCommitConformanceSuite,
+} from "@wazootech/worlds-sdk/testing";
 import type {
   CommitConformanceContract,
   CommitConformanceCreateOptions,
@@ -253,8 +256,7 @@ async function runSuite(
       create: createWith(maxWriteBatchSize, maxBatchWeight),
       contract,
     });
-    const failed = report.results.filter((r) => !r.ok);
-    assert.ok(report.ok, `conformance failures: ${JSON.stringify(failed)}`);
+    assert.deepStrictEqual(listFailures(report), []);
     // A skipped case is not a pass: the later-write case must actually run.
     assert.deepStrictEqual(
       (report.notes ?? []).filter((note) => note.includes("later-write")),

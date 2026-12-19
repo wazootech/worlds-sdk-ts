@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { runProvenanceConformanceSuite } from "@wazootech/worlds-sdk/testing";
+import {
+  listFailures,
+  runProvenanceConformanceSuite,
+} from "@wazootech/worlds-sdk/testing";
 import { buildProvenanceTable } from "@wazootech/worlds-sqlite/sql-core";
 import { D1QuadStore } from "@/cloudflare/quad-store/mod.ts";
 import { D1RdfjsStore } from "@/cloudflare/rdfjs-store/mod.ts";
@@ -114,8 +117,5 @@ test("commit IDs: D1 passes the SDK's provenance conformance suite", () =>
         };
       },
     });
-    const failures = report.results.flatMap((r) =>
-      r.failures.map((f) => `${r.name}: ${f}`),
-    );
-    assert.deepEqual(failures, []);
+    assert.deepEqual(listFailures(report), []);
   }));

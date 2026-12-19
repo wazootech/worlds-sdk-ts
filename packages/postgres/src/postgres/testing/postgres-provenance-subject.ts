@@ -23,14 +23,17 @@ export class ProvenanceDatabase {
 
   private constructor(public readonly sql: FailOnceSql) {}
 
-  /** open starts the database. */
-  public static async open(): Promise<ProvenanceDatabase> {
-    return new ProvenanceDatabase(new FailOnceSql(await createPGliteSql()));
+  /** open starts a PGlite database, or uses the server `sql` is connected to. */
+  public static async open(sql?: PostgresSql): Promise<ProvenanceDatabase> {
+    const inner = sql ?? (await createPGliteSql());
+    return new ProvenanceDatabase(new FailOnceSql(inner));
   }
 
-  /** world creates a fresh, empty world with provenance on. */
-  public async world(sql: PostgresSql = this.sql): Promise<ProvenanceWorld> {
-    const tableName = `world${++this.worlds}_quads`;
+  /** world opens a world with provenance on: a fresh, empty one unless `tableName` names it. */
+  public async world(
+    sql: PostgresSql = this.sql,
+    tableName = `world${++this.worlds}_quads`,
+  ): Promise<ProvenanceWorld> {
     const store = new PostgresRdfjsStore({ sql, tableName, provenance: true });
     await store.ensureSchema();
     const quadStore = new PostgresQuadStore({

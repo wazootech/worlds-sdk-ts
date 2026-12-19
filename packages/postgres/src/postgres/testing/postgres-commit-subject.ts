@@ -101,7 +101,7 @@ export interface PostgresCommitHarness {
 }
 
 /**
- * createPostgresCommitHarness builds a PGlite database with the quads and
+ * createPostgresCommitHarness builds a PGlite database, or uses `server`, with the quads and
  * search chunks tables and returns the pieces plus the suite's subject. The
  * subject's `commit` is Postgres's real durable commit, `applyPatch`: the shared
  * SQL commit core in one SQL transaction, projecting chunks at commit.
@@ -109,13 +109,13 @@ export interface PostgresCommitHarness {
 export async function createPostgresCommitHarness(
   embeddingService: EmbeddingService,
   searchIndexOnImport?: SearchIndexOnImport,
+  server?: PostgresSql,
 ): Promise<PostgresCommitHarness> {
-  const pglite = await createPGliteSql({
-    schemaSql: buildPostgresSchemaSql({
-      vectorDimension: CONFORMANCE_VECTOR_DIMENSIONS,
-    }),
+  const schemaSql = buildPostgresSchemaSql({
+    vectorDimension: CONFORMANCE_VECTOR_DIMENSIONS,
   });
-  const sql = new FailOnceSql(pglite);
+  await server?.unsafe(schemaSql);
+  const sql = new FailOnceSql(server ?? (await createPGliteSql({ schemaSql })));
   const store = new PostgresRdfjsStore({
     sql,
     search: {

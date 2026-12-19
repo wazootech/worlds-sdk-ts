@@ -4,6 +4,10 @@ import {
   buildChunksTable,
   buildChunksTriggers,
 } from "@/sql-core/mod.ts";
+import {
+  SQLITE_QUADS_INDEXES,
+  SQLITE_QUADS_TABLE_DDL,
+} from "@/sqlite/rdfjs-store/sqlite-quads-ddl.ts";
 
 /** Maximum embedding dimensions accepted by SqliteSchemaBuilder (resource guardrail). */
 const SQLITE_SCHEMA_BUILDER_MAX_VECTOR_DIMENSIONS = 1536;
@@ -75,12 +79,7 @@ export class SqliteSchemaBuilder {
    * deletion sweeps.
    */
   public buildIndexes(): string[] {
-    return [
-      "CREATE INDEX IF NOT EXISTS idx_quads_pkey ON quads (pkey)",
-      "CREATE INDEX IF NOT EXISTS idx_quads_okey ON quads (okey)",
-      "CREATE INDEX IF NOT EXISTS idx_quads_gkey ON quads (gkey)",
-      this.buildSqliteChunksQuadIdIndex(),
-    ];
+    return [...SQLITE_QUADS_INDEXES, this.buildSqliteChunksQuadIdIndex()];
   }
 
   /**
@@ -88,14 +87,7 @@ export class SqliteSchemaBuilder {
    * shape as the store's constructor so both layers share one table).
    */
   public buildSqliteQuadsTable(): string {
-    return `CREATE TABLE IF NOT EXISTS quads (
-    skey TEXT NOT NULL,
-    pkey TEXT NOT NULL,
-    okey TEXT NOT NULL,
-    gkey TEXT NOT NULL,
-    payload TEXT NOT NULL,
-    PRIMARY KEY (skey, pkey, okey, gkey)
-  ) STRICT`;
+    return SQLITE_QUADS_TABLE_DDL;
   }
 
   /**

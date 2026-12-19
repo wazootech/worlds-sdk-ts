@@ -6,6 +6,11 @@ import {
   quadToPayloadJson,
 } from "@/sqlite/rdfjs-store/quad-payload.ts";
 import {
+  SQLITE_QUAD_ID_INDEX,
+  SQLITE_QUADS_INDEXES,
+  SQLITE_QUADS_TABLE_DDL,
+} from "@/sqlite/rdfjs-store/sqlite-quads-ddl.ts";
+import {
   quadIdOf,
   quadKeyFor,
 } from "@/sqlite/quad-store/sqlite-quad-query-builder.ts";
@@ -47,18 +52,8 @@ export function ensureSqliteQuadsTable(db: AnySyncSqliteHandle): void {
   db.exec(
     "PRAGMA busy_timeout = 5000;" +
       "PRAGMA journal_mode = WAL;" +
-      "CREATE TABLE IF NOT EXISTS quads (" +
-      "  skey TEXT NOT NULL," +
-      "  pkey TEXT NOT NULL," +
-      "  okey TEXT NOT NULL," +
-      "  gkey TEXT NOT NULL," +
-      "  payload TEXT NOT NULL," +
-      "  quad_id TEXT," +
-      "  PRIMARY KEY (skey, pkey, okey, gkey)" +
-      ") STRICT;" +
-      "CREATE INDEX IF NOT EXISTS idx_quads_pkey ON quads (pkey);" +
-      "CREATE INDEX IF NOT EXISTS idx_quads_okey ON quads (okey);" +
-      "CREATE INDEX IF NOT EXISTS idx_quads_gkey ON quads (gkey);" +
+      `${SQLITE_QUADS_TABLE_DDL};` +
+      SQLITE_QUADS_INDEXES.map((ddl) => `${ddl};`).join("") +
       "CREATE TABLE IF NOT EXISTS worlds_schema_version (" +
       "  name TEXT PRIMARY KEY, version INTEGER NOT NULL) STRICT;",
   );
@@ -68,7 +63,7 @@ export function ensureSqliteQuadsTable(db: AnySyncSqliteHandle): void {
     if (empty && hasQuadIdColumn(db)) setQuadsVersion(db);
     else migrateQuads(db);
   }
-  db.exec("CREATE INDEX IF NOT EXISTS idx_quads_quad_id ON quads (quad_id)");
+  db.exec(SQLITE_QUAD_ID_INDEX);
 }
 
 /** hasQuadIdColumn says whether the quads table has its `quad_id` column yet. */

@@ -1,5 +1,6 @@
 import { buildHistoryTables, buildProvenanceTable } from "@/sql-core/mod.ts";
 import { SQLITE_PROVENANCE } from "./provenance/sqlite-provenance.ts";
+import { ensureSqliteQuadsTable } from "./rdfjs-store/sqlite-quads-table.ts";
 import type { SqliteConnectionDriver } from "./sqlite-connection-driver.ts";
 import type { SqliteSchemaBuilder } from "./schema/sqlite-schema-builder.ts";
 
@@ -10,7 +11,8 @@ import type { SqliteSchemaBuilder } from "./schema/sqlite-schema-builder.ts";
  * index with sync triggers, and — when sqlite-vec is loaded — the vec0
  * chunks_vec table.
  *
- * Unlike initializeLibsqlSchema, no legacy migration is needed: the search
+ * The quads table comes from ensureSqliteQuadsTable, as SqliteStore makes
+ * it, so an older table is migrated here too (it gains `quad_id`). The search
  * tables are new in 0.4.0, and every DDL is CREATE IF NOT EXISTS. With
  * `provenance`, it also creates the provenance and history tables; an
  * existing database gains them the next time it opens.
@@ -20,6 +22,7 @@ export async function initializeSqliteSchema(
   schemaBuilder: SqliteSchemaBuilder,
   provenance = false,
 ): Promise<void> {
+  ensureSqliteQuadsTable(connection.database);
   for (const ddl of schemaBuilder.buildTables()) {
     await connection.execute({ sql: ddl });
   }

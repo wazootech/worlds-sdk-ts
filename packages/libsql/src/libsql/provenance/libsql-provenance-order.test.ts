@@ -29,3 +29,28 @@ test("libsql provenance: a past state leaves out a commit that landed after it, 
     [],
   );
 });
+
+test("libsql provenance: a replace that fails partway keeps the text of the facts it lost", async () => {
+  const subject = await openSubject({
+    maxAtomicStatements: 1,
+    maxWriteBatchSize: 1,
+  });
+  await subject.startHistory();
+  await subject.commit({ insertions: [fact("red")], deletions: [] });
+  const [{ commitId }] = await subject.records();
+  // The wipe lands; the insert that would write red back fails.
+  subject.connection.failWhen = (sql) =>
+    sql.some((s) => /INSERT (OR \w+ )?INTO quads\b/.test(s));
+  await assert.rejects(
+    subject.commit(
+      { insertions: [fact("red"), fact("blue")], deletions: [] },
+      { importMode: "replace" },
+    ),
+  );
+  assert.deepEqual(await subject.storedQuads(), []);
+  const { quads } = await subject.stateAt({ commitId });
+  assert.deepEqual(
+    quads.map((q) => q.object.value),
+    ["red"],
+  );
+});

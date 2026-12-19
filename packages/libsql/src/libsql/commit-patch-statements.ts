@@ -85,6 +85,25 @@ export async function queryCachePresence(
   return cachedIds;
 }
 
+/** libsqlRowOf is a quad's text as the `quads` table's columns hold it. */
+export function libsqlRowOf(quad: rdfjs.Quad) {
+  const subject = fromRdfjsTerm(quad.subject);
+  const object = fromRdfjsTerm(quad.object);
+  const graph = fromRdfjsTerm(quad.graph);
+  return {
+    s: subject.value,
+    s_type: subject.termType,
+    p: quad.predicate.value,
+    o: object.value,
+    o_type: object.termType,
+    o_datatype: object.datatype,
+    o_lang: object.language,
+    o_dir: object.direction ?? null,
+    g: graph.value,
+    g_type: graph.termType,
+  };
+}
+
 /**
  * buildRelationalStatements decomposes structured Triples into raw SQLite relational columns.
  */
@@ -92,25 +111,10 @@ export function buildRelationalStatements(
   quads: rdfjs.Quad[],
   quadIds: string[],
 ): InStatement[] {
-  const insertQuadRows = quads.map((quad, index) => {
-    const subject = fromRdfjsTerm(quad.subject);
-    const object = fromRdfjsTerm(quad.object);
-    const graph = fromRdfjsTerm(quad.graph);
-
-    return {
-      quad_id: quadIds[index],
-      s: subject.value,
-      s_type: subject.termType,
-      p: quad.predicate.value,
-      o: object.value,
-      o_type: object.termType,
-      o_datatype: object.datatype,
-      o_lang: object.language,
-      o_dir: object.direction ?? null,
-      g: graph.value,
-      g_type: graph.termType,
-    };
-  });
+  const insertQuadRows = quads.map((quad, index) => ({
+    quad_id: quadIds[index],
+    ...libsqlRowOf(quad),
+  }));
 
   return buildBulkInsertQuads(insertQuadRows);
 }

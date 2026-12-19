@@ -1,5 +1,10 @@
-import type { SqlStatement } from "@/sql-core/sql-statement.ts";
-import { type CommitScope, quadIdOf } from "./commit-sql-parts.ts";
+import type { SqlBindValue, SqlStatement } from "@/sql-core/sql-statement.ts";
+import {
+  type CommitScope,
+  fromLists,
+  groupLists,
+  quadIdOf,
+} from "./commit-sql-parts.ts";
 
 /**
  * buildHistoryTables returns the DDL of the history tables: the start mark,
@@ -61,6 +66,34 @@ export function buildKeepRemovedQuads(
       WHERE r.commit_id = ? AND r.type = 'remove' AND EXISTS (SELECT 1 FROM history_start)`,
     args: [scope.commitId ?? null],
   };
+}
+
+/** KeptRow is a quad's ID and its text, one value per kept column. */
+export type KeptRow = [quadId: string, ...values: SqlBindValue[]];
+
+/**
+ * buildKeepLostQuads keeps, while history is on, the text of the quads a
+ * failed write lost: an added quad that was stored before gets a remove record
+ * from the cleanup, after its row is gone, so its text comes from `rows`. It
+ * runs after the cleanup's records.
+ */
+export function buildKeepLostQuads(
+  columns: readonly string[],
+  rows: readonly KeptRow[],
+  scope: CommitScope,
+): SqlStatement[] {
+  const item = (i: number) => `json_extract(item.value, '$[${i}]')`;
+  const values = columns.map((_, i) => item(i + 1)).join(", ");
+  return groupLists(rows).map((lists) => {
+    const items = fromLists(lists);
+    return {
+      sql: `INSERT OR REPLACE INTO history_removed (quad_id, ${columns.join(", ")})
+        SELECT ${item(0)}, ${values} FROM ${items.sql}
+        WHERE EXISTS (SELECT 1 FROM history_start) AND EXISTS (SELECT 1 FROM provenance r
+          WHERE r.commit_id = ? AND r.type = 'remove' AND r.quad_id = ${item(0)})`,
+      args: [...items.args, scope.commitId ?? null],
+    };
+  });
 }
 
 /**

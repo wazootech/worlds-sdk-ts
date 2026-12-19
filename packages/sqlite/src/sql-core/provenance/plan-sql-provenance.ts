@@ -9,14 +9,18 @@ import {
   preparePatch,
   selectNovelQuads,
 } from "@wazootech/worlds-sdk/quad-store";
-import type { SqlStatement } from "@/sql-core/sql-statement.ts";
+import type { SqlBindValue, SqlStatement } from "@/sql-core/sql-statement.ts";
 import {
   type AddedQuad,
   buildRemoveRecords,
   buildWriteRecords,
 } from "./commit-records-sql.ts";
 import type { CommitScope, QuadsTableShape } from "./commit-sql-parts.ts";
-import { buildKeepRemovedQuads } from "./history-sql.ts";
+import {
+  buildKeepLostQuads,
+  buildKeepRemovedQuads,
+  type KeptRow,
+} from "./history-sql.ts";
 import { buildUndoRecords } from "./undo-records-sql.ts";
 
 /** SqlProvenancePlan is the provenance one commit writes alongside its quads. */
@@ -57,6 +61,9 @@ export interface PlanSqlProvenanceOptions extends QuadFilter {
 
   /** keepColumns, given, keeps the removed rows' text for history (see buildKeepRemovedQuads). */
   keepColumns?: readonly string[];
+
+  /** keepRow is a quad's text in keepColumns, kept for a quad a failed write loses (see buildKeepLostQuads). */
+  keepRow?: (quad: rdfjs.Quad) => SqlBindValue[];
 }
 
 /**
@@ -78,6 +85,14 @@ export interface ProvenanceOptions {
 /** valuesOf names the statement a quad makes; a correction changes only the object. */
 function valuesOf({ subject, predicate, graph }: rdfjs.Quad): QuadPosition {
   return [subject.value, predicate.value, graph.value];
+}
+
+/** lostRows is the text of every added quad, which a failed write may lose. */
+function lostRows(
+  inserted: ReadonlyMap<string, rdfjs.Quad>,
+  rowOf: NonNullable<PlanSqlProvenanceOptions["keepRow"]>,
+): KeptRow[] {
+  return [...inserted].map(([id, quad]): KeptRow => [id, ...rowOf(quad)]);
 }
 
 /**
@@ -143,6 +158,11 @@ export async function planSqlProvenance(
     ...((leaving === "world" || leaving.length > 0 || ids.length > 0) && {
       commitId: scope.commitId,
     }),
-    undo: (recorded) => buildUndoRecords(leaving, ids, recorded, scope),
+    undo: (recorded) => [
+      ...buildUndoRecords(leaving, ids, recorded, scope),
+      ...(keep && options.keepRow
+        ? buildKeepLostQuads(keep, lostRows(inserted, options.keepRow), scope)
+        : []),
+    ],
   };
 }

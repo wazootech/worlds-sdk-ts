@@ -12,6 +12,7 @@ import {
   LIBSQL_QUADS_TABLE,
   LIBSQL_ROW_COLUMNS,
 } from "@/libsql/provenance/libsql-provenance.ts";
+import { libsqlRowOf } from "@/libsql/commit-patch-statements.ts";
 import type { LibsqlWorldsSdkBaseOptions } from "@/libsql/libsql-sdk-base-options.ts";
 import {
   createLibsqlCommitDriver,
@@ -66,6 +67,10 @@ export async function commitPatchToLibsql(
         ...filter,
         table: LIBSQL_QUADS_TABLE,
         keepColumns: LIBSQL_ROW_COLUMNS,
+        keepRow: (quad) => {
+          const row = libsqlRowOf(quad);
+          return LIBSQL_ROW_COLUMNS.map((column) => row[column] ?? null);
+        },
       })
     : undefined;
   const commit = plan

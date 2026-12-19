@@ -63,9 +63,9 @@ export interface HistoryLog {
 
   /**
    * forget drops the kept text of these facts, and lowers the mark's
-   * fromRecord by `recordsBefore`, how many of their records came before it.
+   * fromRecord by `recordsBefore` (default 0), for records erased from before it.
    */
-  forget(quadIds: readonly string[], recordsBefore: number): Promise<void>;
+  forget(quadIds: readonly string[], recordsBefore?: number): Promise<void>;
 
   /** removedQuads returns the kept text of removed facts, by quad ID. */
   removedQuads(): Promise<ReadonlyMap<string, rdfjs.Quad>>;
@@ -104,10 +104,7 @@ export class InMemoryHistory implements HistoryLog {
     return Promise.resolve();
   }
 
-  public forget(
-    quadIds: readonly string[],
-    recordsBefore: number,
-  ): Promise<void> {
+  public forget(quadIds: readonly string[], recordsBefore = 0): Promise<void> {
     quadIds.forEach((quadId) => this.removed.delete(quadId));
     if (this.saved) this.saved = lowerMark(this.saved, recordsBefore);
     return Promise.resolve();
@@ -167,8 +164,8 @@ export interface EraseTarget {
 /**
  * eraseFacts takes facts out of the store, deletes their provenance records
  * and the links to them, and drops their kept text. It records nothing. The
- * start mark is lowered before the records go: if erasing stops between the
- * two, the mark is too low, which only replays records it need not.
+ * order keeps history readable if erasing stops partway: a mark lowered too
+ * soon only replays records it need not, and text is needed until its records go.
  */
 export async function eraseFacts(
   target: EraseTarget,
@@ -184,6 +181,7 @@ export async function eraseFacts(
   const mark = await history.mark();
   const before = (await provenanceStore.list()).slice(0, mark?.fromRecord ?? 0);
   const erased = before.filter(({ quadId }) => gone.has(quadId));
-  await history.forget(quadIds, erased.length);
+  await history.forget([], erased.length);
   await provenanceStore.erase(quadIds);
+  await history.forget(quadIds);
 }

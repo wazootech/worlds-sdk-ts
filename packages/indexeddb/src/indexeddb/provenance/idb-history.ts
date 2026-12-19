@@ -80,7 +80,7 @@ export class IdbHistory implements HistoryLog {
 
   public async forget(
     quadIds: readonly string[],
-    recordsBefore: number,
+    recordsBefore = 0,
   ): Promise<void> {
     const tx = await this.transaction("readwrite");
     const removed = tx.objectStore(HISTORY_REMOVED_STORE);

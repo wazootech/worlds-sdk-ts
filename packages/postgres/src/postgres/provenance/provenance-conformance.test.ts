@@ -35,7 +35,7 @@ test("Postgres passes every history conformance case", async () => {
     create: async () => (await database.world()).subject,
   });
   assert.deepStrictEqual(failures(report), []);
-  assert.strictEqual(report.results.length, 8, report.notes?.join("; "));
+  assert.strictEqual(report.results.length, 9, report.notes?.join("; "));
 });
 
 test("Postgres passes the provenance suite with history on", async () => {

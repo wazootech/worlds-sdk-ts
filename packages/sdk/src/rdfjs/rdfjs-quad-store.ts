@@ -66,15 +66,14 @@ export interface RdfjsQuadStoreOptions {
   /**
    * recordingCommit optionally persists a patch together with its provenance
    * records, for a durable store that writes both in one transaction (see
-   * planPatchProvenance). With `keepRemoved`, history is on and it also keeps
-   * the text of the facts it removed, as HistoryLog.keep does. It returns what
-   * it recorded, and the store then records nothing itself. `commit` still
-   * runs erase's writes, and every write while provenance is off.
+   * planPatchProvenance). While history is on, it also keeps the text of the
+   * facts it removed, as HistoryLog.keep does, in the same write. It returns
+   * what it recorded, and the store then records and keeps nothing itself.
+   * `commit` still runs erase's writes, and every write while provenance is off.
    */
   recordingCommit?: (
     patch: Patch,
-    context: TransactionContext | undefined,
-    keepRemoved: boolean,
+    context?: TransactionContext,
   ) => Promise<RecordedProvenance>;
 
   /**
@@ -210,10 +209,10 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
     context?: TransactionContext,
   ): Promise<CommitResult> {
     if (!this.recording) return this.write(patch, context).then(() => ({}));
-    const keepRemoved = (await this.history.mark()) !== null;
-    const commit = this.options?.recordingCommit ?? this.writeThenRecord;
-    const { commitId, removed } = await commit(patch, context, keepRemoved);
-    if (!this.options?.recordingCommit) await this.history.keep(removed);
+    const recordingCommit = this.options?.recordingCommit;
+    const commit = recordingCommit ?? this.writeThenRecord;
+    const { commitId, removed } = await commit(patch, context);
+    if (!recordingCommit) await this.history.keep(removed);
     return commitId === undefined ? {} : { commitId };
   }
 

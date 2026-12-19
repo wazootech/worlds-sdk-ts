@@ -195,7 +195,8 @@ Versions before 0.16.0 were published from the old `wazootech-archive/worlds-ind
   of removed facts in `history_removed` (`IdbHistory`), as the SQL stores keep
   their `history_start` and `history_removed` tables. Records and history
   survive reopening the database. Without provenance, `provenance()` and every
-  history call reject.
+  history call reject, and a write turns off any history another SDK started
+  on the database, since no past state would be complete.
 - **Async surface** — IndexedDB is inherently asynchronous: `match()` returns an
   async cursor-backed RDF/JS stream (the engine and SDK already read async
   streams), `countQuads()`/`getQuads()` return promises, and `size` is a live

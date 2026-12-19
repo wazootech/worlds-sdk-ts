@@ -106,3 +106,23 @@ test("RdfjsQuadStore - records provenance with only provenance on", async () => 
     hashQuad(stored),
   ]);
 });
+
+test("RdfjsQuadStore - with no options, records nothing and refuses provenance and history", async () => {
+  const quadStore = new RdfjsQuadStore();
+  const stored = DataFactory.quad(
+    DataFactory.namedNode("urn:s"),
+    DataFactory.namedNode("urn:p"),
+    DataFactory.literal("o"),
+  );
+  const result = await quadStore.import({
+    source: { kind: "quads", quads: [stored] },
+  });
+  expect(result).toStrictEqual({});
+  expect(await quadStore.provenanceStore.list()).toStrictEqual([]);
+  await expect(quadStore.provenanceQuery({})).rejects.toThrow(
+    /^Provenance is not configured\.$/,
+  );
+  await expect(quadStore.historyStart()).rejects.toThrow(
+    /^History is not configured: turn on provenance\.$/,
+  );
+});

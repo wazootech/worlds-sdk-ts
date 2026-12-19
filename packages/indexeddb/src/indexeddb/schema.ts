@@ -10,6 +10,9 @@ export const DB_VERSION = 5;
 /** HISTORY_START_STORE holds the history start mark under the key "mark", as the SQL table `history_start` does. */
 export const HISTORY_START_STORE = "history_start";
 
+/** HISTORY_MARK_KEY is the key of the start mark in HISTORY_START_STORE. */
+export const HISTORY_MARK_KEY = "mark";
+
 /** HISTORY_REMOVED_STORE holds the text of facts removed while history is on, keyed by quad ID, as `history_removed` does. */
 export const HISTORY_REMOVED_STORE = "history_removed";
 

@@ -220,3 +220,55 @@ test("createIndexeddbWorldsSdk records nothing unless provenance is on", async (
   const later = await createIndexeddbWorldsSdk({ dbName, provenance: on });
   assert.deepStrictEqual((await later.provenance({})).results[0]?.records, []);
 });
+
+test("a write with provenance off ends history, so no past state reads wrong", async () => {
+  const dbName = `prov-${crypto.randomUUID()}`;
+  const recording = await createIndexeddbWorldsSdk({ dbName, provenance: on });
+  await recording.startHistory();
+  const { commitId } = await recording.import({
+    source: { kind: "quads", quads: [fact("one")] },
+  });
+  const unrecorded = await createIndexeddbWorldsSdk({ dbName });
+  await unrecorded.import({ source: { kind: "quads", quads: [fact("two")] } });
+  const reopened = await createIndexeddbWorldsSdk({ dbName, provenance: on });
+  assert.deepStrictEqual(await reopened.historyStart(), null);
+  await assert.rejects(reopened.stateAt({ commitId: commitId! }), {
+    name: "HistoryUnavailableError",
+  });
+});
+
+test("a commit racing another SDK's startHistory keeps its removed text", async () => {
+  const dbName = `prov-${crypto.randomUUID()}`;
+  const first = await createIndexeddbWorldsSdk({ dbName, provenance: on });
+  await first.import({ source: { kind: "quads", quads: [fact("one")] } });
+  let entered!: () => void;
+  const splitting = new Promise<void>((resolve) => (entered = resolve));
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const second = await createIndexeddbWorldsSdk({
+    dbName,
+    provenance: on,
+    textSplitter: {
+      createDocuments: async (texts) => {
+        entered();
+        await gate;
+        return texts.map((pageContent) => ({ pageContent, metadata: {} }));
+      },
+    },
+  });
+  const replacing = second.import({
+    source: { kind: "quads", quads: [fact("two")] },
+    mode: "replace",
+  });
+  await splitting;
+  const start = await first.startHistory();
+  // The replace must be recorded after the start mark, not in the same millisecond.
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  release();
+  await replacing;
+  const { quads } = await first.stateAt({ at: start.startedAt });
+  assert.deepStrictEqual(
+    quads.map((q) => q.object.value),
+    ["one"],
+  );
+});

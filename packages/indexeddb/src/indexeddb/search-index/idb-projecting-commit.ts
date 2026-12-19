@@ -54,15 +54,16 @@ export interface ProjectingCommitOptions extends QuadFilter {
 
 /**
  * ProjectingCommit commits one patch and returns the provenance it recorded.
- * With `record` false it records none, as erasing needs. With `keepRemoved`,
- * history is on: it also keeps the text of the facts it records as removed,
- * in the same transaction.
+ * Recording, it also keeps the text of the facts it records as removed, if
+ * history is on, in the same transaction. With `record` false it records
+ * none, as erasing needs; with `endHistory` it also turns history off, as a
+ * write made with provenance off must, since no past state is complete.
  */
 export type ProjectingCommit = (
   patch: Patch,
   context?: TransactionContext,
   record?: boolean,
-  keepRemoved?: boolean,
+  endHistory?: boolean,
 ) => Promise<RecordedProvenance>;
 
 /**
@@ -95,7 +96,7 @@ export function createProjectingCommit(
   options: ProjectingCommitOptions,
 ): ProjectingCommit {
   const { store, chunkStore, projector } = options;
-  return async (patch, context, record = true, keepRemoved = false) => {
+  return async (patch, context, record = true, endHistory = false) => {
     // ftsValueOf and vectorDimensions are not forwarded on purpose: either
     // would change the vectors IndexedDB stores (see buildChunkRecords).
     const { prepared, plan, novel, rows, replacing } = await prepareCommit(
@@ -136,7 +137,9 @@ export function createProjectingCommit(
         storeName: provenanceStoreNameOf(store),
         records: recorded.records,
       },
-      removed: keepRemoved ? recorded?.removed : undefined,
+      history: endHistory
+        ? { end: true }
+        : recorded && { removed: recorded.removed },
     });
     if (plan.reindexAfterCommit && projector) await options.reindex?.();
     return recorded ?? { removed: [] };

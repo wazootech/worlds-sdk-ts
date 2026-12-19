@@ -3,7 +3,7 @@ import { Store } from "n3";
 import { WorldsSdk } from "./client.ts";
 import { createMemoryWorldsSdk } from "../memory/mod.ts";
 import { RdfjsQuadStore } from "../rdfjs/mod.ts";
-import type { HistoryHandler } from "./quad-store/mod.ts";
+import { HISTORY_OFF, type HistoryHandler } from "./quad-store/mod.ts";
 
 const red = '<urn:car> <urn:color> "red" .';
 const recolor =
@@ -101,6 +101,22 @@ test("WorldsSdk history - a quad store missing any history method is not used", 
     const sdk = new WorldsSdk({ quadStore });
     await expect(sdk.historyStart()).rejects.toThrow(
       "History is not configured.",
+    );
+  }
+});
+
+test("WorldsSdk history - HISTORY_OFF rejects every call, naming provenance", async () => {
+  const sdk = new WorldsSdk({ history: HISTORY_OFF });
+  const calls = [
+    () => sdk.startHistory(),
+    () => sdk.historyStart(),
+    () => sdk.stopHistory(),
+    () => sdk.stateAt({ at: new Date().toISOString() }),
+    () => sdk.erase({ quads: [] }),
+  ];
+  for (const call of calls) {
+    await expect(call()).rejects.toThrow(
+      /^History is not configured: turn on provenance\.$/,
     );
   }
 });

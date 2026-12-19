@@ -6,22 +6,21 @@ import {
 } from "@/indexeddb/rdfjs-store/indexeddb-store.ts";
 import {
   fromRemovedRow,
+  HISTORY_STORES,
   type RemovedRow,
-  toRemovedRow,
-} from "@/indexeddb/rdfjs-store/commit-rows.ts";
+  writeHistory,
+} from "@/indexeddb/rdfjs-store/history-rows.ts";
 import {
+  HISTORY_MARK_KEY as MARK_KEY,
   HISTORY_REMOVED_STORE,
   HISTORY_START_STORE,
 } from "@/indexeddb/schema.ts";
-
-/** MARK_KEY is the key of the start mark in HISTORY_START_STORE. */
-const MARK_KEY = "mark";
 
 /**
  * IdbHistory is the durable HistoryLog: the start mark and the text of removed
  * facts live in the database's history object stores, so history survives a
  * reload. A commit keeps its removed text in its own transaction (see
- * createProjectingCommit); `keep` is for writes outside a commit.
+ * createProjectingCommit and writeHistory); `keep` is for writes outside one.
  */
 export class IdbHistory implements HistoryLog {
   public constructor(private readonly store: IndexeddbStore) {}
@@ -50,19 +49,13 @@ export class IdbHistory implements HistoryLog {
 
   public async stop(): Promise<void> {
     const tx = await this.transaction("readwrite");
-    tx.objectStore(HISTORY_START_STORE).delete(MARK_KEY);
-    tx.objectStore(HISTORY_REMOVED_STORE).clear();
+    writeHistory(tx, { end: true });
     await txDone(tx);
   }
 
   public async keep(quads: readonly rdfjs.Quad[]): Promise<void> {
     const tx = await this.transaction("readwrite");
-    const request = tx.objectStore(HISTORY_START_STORE).get(MARK_KEY);
-    request.onsuccess = () => {
-      if (!request.result) return;
-      const removed = tx.objectStore(HISTORY_REMOVED_STORE);
-      for (const quad of quads) removed.put(toRemovedRow(quad));
-    };
+    writeHistory(tx, { removed: quads });
     await txDone(tx);
   }
 
@@ -85,7 +78,7 @@ export class IdbHistory implements HistoryLog {
   private async transaction(mode: IDBTransactionMode): Promise<IDBTransaction> {
     await this.store.flush();
     const db = await this.store.openDb();
-    return db.transaction([HISTORY_START_STORE, HISTORY_REMOVED_STORE], mode);
+    return db.transaction(HISTORY_STORES, mode);
   }
 }
 

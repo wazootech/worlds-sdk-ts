@@ -22,10 +22,11 @@ export function createIdbQuadStore(
     provenance,
     provenanceStore: new IdbProvenanceStore(store),
     historyLog: new IdbHistory(store),
-    recordingCommit: (patch, context, keepRemoved) =>
-      commit(patch, context, true, keepRemoved),
+    recordingCommit: (patch, context) => commit(patch, context),
+    // With provenance on, only erase writes unrecorded. With it off, a write
+    // ends any history a recording SDK started on this database.
     commit: async (patch, context) => {
-      await commit(patch, context, false);
+      await commit(patch, context, false, !provenance?.enabled);
     },
   });
 }

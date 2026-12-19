@@ -1,5 +1,13 @@
 # @wazootech/worlds-cloudflare
 
+## 0.16.3
+
+### Patch Changes
+
+- Updated dependencies [1479fc8]
+  - @wazootech/worlds-sdk@0.16.3
+  - @wazootech/worlds-sqlite@0.16.3
+
 ## 0.16.2
 
 ### Patch Changes

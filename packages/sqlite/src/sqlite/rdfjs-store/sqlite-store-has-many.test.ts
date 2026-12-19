@@ -117,9 +117,10 @@ test("SqliteStore - hasMany takes more quads than one statement can bind", async
   store.close();
 });
 
-/** openSubject is an RdfjsQuadStore with provenance on over a SqliteStore. */
-function openSubject(): HistoryConformanceSubject {
+/** openSubject is an RdfjsQuadStore with provenance on over a SqliteStore, which it adds to `opened`. */
+function openSubject(opened: SqliteStore[]): HistoryConformanceSubject {
   const { store } = openStore();
+  opened.push(store);
   const write = createRdfjsStoreCommitHandler(store);
   let failNext = false;
   const quadStore = new RdfjsQuadStore({
@@ -154,7 +155,12 @@ const failures = (report: ParityReport) =>
   report.results.flatMap((r) => r.failures.map((f) => `${r.name}: ${f}`));
 
 test("provenance and history suites - RdfjsQuadStore over SqliteStore passes", async () => {
-  const create = openSubject;
-  assertEquals(failures(await runProvenanceConformanceSuite({ create })), []);
-  assertEquals(failures(await runHistoryConformanceSuite({ create })), []);
+  const opened: SqliteStore[] = [];
+  const create = () => openSubject(opened);
+  try {
+    assertEquals(failures(await runProvenanceConformanceSuite({ create })), []);
+    assertEquals(failures(await runHistoryConformanceSuite({ create })), []);
+  } finally {
+    for (const store of opened) store.close();
+  }
 });

@@ -94,3 +94,21 @@ test("RdfjsQuadStore - a merge import looks its quads up in one pass, a replace 
     "write two",
   ]);
 });
+
+test("rememberQuadIds - hashes a quad once, with an ID or without one", () => {
+  for (const source of [fact("one"), unaddressable]) {
+    let reads = 0;
+    const counted = new Proxy(source, {
+      get(target, key) {
+        if (key === "subject") reads++;
+        return Reflect.get(target, key) as unknown;
+      },
+    });
+    const quadIdOf = rememberQuadIds();
+    const first = quadIdOf(counted);
+    const hashing = reads;
+    expect(hashing).toBeGreaterThan(0);
+    expect(quadIdOf(counted)).toBe(first);
+    expect(reads).toBe(hashing);
+  }
+});

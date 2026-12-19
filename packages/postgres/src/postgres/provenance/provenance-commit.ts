@@ -24,9 +24,6 @@ import {
 } from "./provenance-tables.ts";
 import { CommitConflictError, idOf, recordCommit } from "./record-commit.ts";
 
-/** MAX_COMMIT_ATTEMPTS is how often a commit runs before a conflict fails it. */
-const MAX_COMMIT_ATTEMPTS = 5;
-
 /** ProvenanceCommitParts is what a world's commit is built from. */
 export interface ProvenanceCommitParts {
   sql: PostgresSql;
@@ -72,7 +69,8 @@ function inTransaction(
 /**
  * createProvenanceCommit returns a commit that records provenance in the same
  * transaction as its quads (see recordCommit). A commit that meets a conflict
- * runs again from the start, up to MAX_COMMIT_ATTEMPTS times.
+ * runs once more, writing every quad of the patch whether it is stored or not,
+ * so the second run cannot meet another one.
  */
 export function createProvenanceCommit(
   parts: ProvenanceCommitParts,
@@ -80,13 +78,18 @@ export function createProvenanceCommit(
   patch: Patch,
   context?: TransactionContext,
 ) => Promise<PostgresCommitSummary> {
-  const once = async (patch: Patch, context?: TransactionContext) => {
+  const run = async (
+    patch: Patch,
+    context?: TransactionContext,
+    rewrite = false,
+  ) => {
     const held = new Set<string>();
     let commitId: string | undefined;
     const driver = inTransaction(parts, held, async (tx, write) => {
       const input = { tables: parts.tables, patch, context, held };
       commitId = await recordCommit(tx, input, write);
     });
+    if (rewrite) driver.lookupExisting = () => Promise.resolve(new Set());
     const summary = await commitSqlPatch(
       patch,
       context,
@@ -97,13 +100,11 @@ export function createProvenanceCommit(
     return commitId === undefined ? summary : { ...summary, commitId };
   };
   return async (patch, context) => {
-    for (let attempt = 1; ; attempt++) {
-      try {
-        return await once(patch, context);
-      } catch (error) {
-        const retry = error instanceof CommitConflictError;
-        if (!retry || attempt >= MAX_COMMIT_ATTEMPTS) throw error;
-      }
+    try {
+      return await run(patch, context);
+    } catch (error) {
+      if (!(error instanceof CommitConflictError)) throw error;
+      return await run(patch, context, true);
     }
   };
 }

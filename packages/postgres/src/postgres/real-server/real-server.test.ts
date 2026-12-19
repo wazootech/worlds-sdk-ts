@@ -150,7 +150,7 @@ for (const enabled of [false, true]) {
           await createPostgresWorldsSdk({ sql, provenance: { enabled } }),
         );
       }
-      const facts = Array.from({ length: 200 }, (_, i) => fact(`s${i}`, "v"));
+      const facts = Array.from({ length: 3000 }, (_, i) => fact(`s${i}`, "v"));
       // Half write the same facts in the opposite order, which deadlocks row by row.
       const imports = sdks.flatMap((sdk, i) =>
         Array.from({ length: 5 }, () =>

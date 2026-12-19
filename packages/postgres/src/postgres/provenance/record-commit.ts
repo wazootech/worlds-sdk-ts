@@ -20,7 +20,7 @@ import {
 
 /**
  * CommitConflictError says another process changed a quad between a commit's
- * planning and its transaction. Nothing was written; the commit runs again.
+ * planning and its transaction. Nothing was written; the commit runs once more.
  */
 export class CommitConflictError extends Error {
   public constructor() {

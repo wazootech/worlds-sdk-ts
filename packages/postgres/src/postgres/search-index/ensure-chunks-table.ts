@@ -1,7 +1,5 @@
-import {
-  type PostgresSql,
-  withSchemaLock,
-} from "@/postgres/sql/postgres-sql.ts";
+import type { PostgresSql } from "@/postgres/sql/postgres-sql.ts";
+import { withSchemaLock } from "@/postgres/sql/with-schema-lock.ts";
 import { quoteFtsLanguage } from "@/postgres/schema/postgres-schema-builder.ts";
 
 /** ensureChunksTable creates the search chunks table and its indexes if they are missing. */

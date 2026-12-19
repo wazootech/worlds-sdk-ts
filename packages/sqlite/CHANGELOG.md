@@ -1,5 +1,18 @@
 # @wazootech/worlds-sqlite
 
+## 0.16.2
+
+### Patch Changes
+
+- 0940f5f: `stateAt` in SQLite and libSQL no longer returns a wrong state when another commit lands while it reads. `replayHistory` takes an optional `settled` count, for stores that cannot read everything at one moment.
+- 792b8ce: libSQL can record provenance and keep history: pass `provenance: { enabled: true }` to `createLibsqlWorldsSdk`, and `provenance`, `startHistory`, `stateAt` and `erase` work as they do on D1 and in memory. The records are decided and written in the commit's own batch, with SQL shared through `@wazootech/worlds-sqlite/sql-core`.
+- 2fb6779: SQLite can record provenance and keep history: pass `provenance: { enabled: true }` to `createSqliteWorldsSdk`, and `provenance`, `startHistory`, `stateAt` and `erase` work as they do on D1, libSQL and in memory. The quads table gains a `quad_id` column (schema version 2), which an older database adds and fills the first time it opens.
+- Updated dependencies [0940f5f]
+- Updated dependencies [0940f5f]
+- Updated dependencies [d57d64c]
+- Updated dependencies [e7c4229]
+  - @wazootech/worlds-sdk@0.16.2
+
 ## 0.16.1
 
 ### Patch Changes

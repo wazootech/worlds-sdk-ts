@@ -1,5 +1,19 @@
 # @wazootech/worlds-libsql
 
+## 0.16.2
+
+### Patch Changes
+
+- 792b8ce: libSQL can record provenance and keep history: pass `provenance: { enabled: true }` to `createLibsqlWorldsSdk`, and `provenance`, `startHistory`, `stateAt` and `erase` work as they do on D1 and in memory. The records are decided and written in the commit's own batch, with SQL shared through `@wazootech/worlds-sqlite/sql-core`.
+- Updated dependencies [0940f5f]
+- Updated dependencies [0940f5f]
+- Updated dependencies [d57d64c]
+- Updated dependencies [792b8ce]
+- Updated dependencies [e7c4229]
+- Updated dependencies [2fb6779]
+  - @wazootech/worlds-sdk@0.16.2
+  - @wazootech/worlds-sqlite@0.16.2
+
 ## 0.16.1
 
 ### Patch Changes

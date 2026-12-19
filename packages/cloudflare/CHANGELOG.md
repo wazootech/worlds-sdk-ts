@@ -1,5 +1,20 @@
 # @wazootech/worlds-cloudflare
 
+## 0.16.2
+
+### Patch Changes
+
+- e7c4229: Provenance is now off in every store unless the SDK is created with `provenance: { enabled: true }`, including `createMemoryWorldsSdk`, `RdfjsQuadStore` and `createIndexeddbWorldsSdk`. While it is off, `provenance()` rejects with "Provenance is not configured." and every history call with "History is not configured: turn on provenance."; IndexedDB history now survives reopening the database.
+- 792b8ce: A provenance record's time is now never earlier than the record before it, so record times follow the order commits were written even when a commit waits on chunking or embedding after it was planned.
+- Updated dependencies [0940f5f]
+- Updated dependencies [0940f5f]
+- Updated dependencies [d57d64c]
+- Updated dependencies [792b8ce]
+- Updated dependencies [e7c4229]
+- Updated dependencies [2fb6779]
+  - @wazootech/worlds-sdk@0.16.2
+  - @wazootech/worlds-sqlite@0.16.2
+
 ## 0.16.1
 
 ### Patch Changes

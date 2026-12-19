@@ -1,6 +1,7 @@
 {
   ".": {
     "values": [
+      "SQLITE_PROVENANCE",
       "SqliteConnectionDriver",
       "SqliteQuadStore",
       "SqliteSchemaBuilder",
@@ -10,6 +11,7 @@
       "buildChunkFtsValue",
       "buildSearchResultId",
       "createSqliteCommit",
+      "createSqliteProvenance",
       "createSqliteWorldsSdk",
       "initializeSqliteSchema",
       "rebuildSqliteSearchIndexFromQuads",
@@ -25,6 +27,7 @@
       "SqliteCommit",
       "SqliteCommitCoreOptions",
       "SqliteConnectionDriverOptions",
+      "SqliteProvenanceOptions",
       "SqliteQuadStoreOptions",
       "SqliteSchemaBuilderOptions",
       "SqliteSearchIndexOptions",

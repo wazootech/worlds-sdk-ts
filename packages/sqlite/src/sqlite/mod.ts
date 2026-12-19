@@ -39,3 +39,8 @@ export type {
   SqliteSearchPlan,
   SqliteSearchQueryBuilderOptions,
 } from "./search-index/mod.ts";
+export {
+  createSqliteProvenance,
+  SQLITE_PROVENANCE,
+} from "./provenance/sqlite-provenance.ts";
+export type { SqliteProvenanceOptions } from "./provenance/sqlite-provenance.ts";

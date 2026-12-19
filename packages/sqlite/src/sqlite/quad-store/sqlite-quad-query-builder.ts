@@ -1,6 +1,14 @@
 import type * as rdfjs from "@rdfjs/types";
 import { termKey } from "@wazootech/sparql-engine/term";
 
+export {
+  BULK_INSERT_QUAD_ROWS_PER_STATEMENT,
+  buildBulkInsertQuads,
+  buildInsertQuad,
+  type InsertQuadRow,
+  quadIdOf,
+} from "./sqlite-quad-insert.ts";
+
 /** SqliteQuadPattern is a four-position RDF quad pattern with nullable terms. */
 export interface SqliteQuadPattern {
   subject: rdfjs.Term | null;
@@ -41,18 +49,6 @@ export function quadKeyString(key: QuadKey): string {
 /** DEFAULT_SQLITE_MATCH_PAGE_SIZE is the default rows per paged read. */
 export const DEFAULT_SQLITE_MATCH_PAGE_SIZE = 1000;
 
-/** BULK_INSERT_QUAD_COLUMN_COUNT is the column width of a quads INSERT. */
-const BULK_INSERT_QUAD_COLUMN_COUNT = 5;
-
-/** BULK_INSERT_QUAD_ROWS_PER_STATEMENT caps rows per INSERT statement. */
-export const BULK_INSERT_QUAD_ROWS_PER_STATEMENT = 80;
-
-/** InsertQuadRow is one parameterized quads-table row for bulk insertion. */
-export interface InsertQuadRow {
-  key: QuadKey;
-  payload: string;
-}
-
 /** SqliteQuadPatternWhereClause is a built WHERE fragment with its args. */
 export interface SqliteQuadPatternWhereClause {
   conditions: string[];
@@ -92,11 +88,12 @@ export function buildSqliteQuadPatternWhereClause(
 
 /**
  * buildMatchQuadsQuery builds a keyset-paged SELECT over the quads table,
- * ordered by the composite primary key for stable paging.
+ * ordered by the composite primary key for stable paging. `withQuadId` adds
+ * the `quad_id` column, which only provenance reads.
  */
 export function buildMatchQuadsQuery(
   pattern: SqliteQuadPattern,
-  pageOptions?: { afterKey?: QuadKey; limit?: number },
+  pageOptions?: { afterKey?: QuadKey; limit?: number; withQuadId?: boolean },
 ): { sql: string; args: (string | null)[] } {
   const { conditions, args } = buildSqliteQuadPatternWhereClause(pattern);
 
@@ -115,7 +112,9 @@ export function buildMatchQuadsQuery(
   }
 
   return {
-    sql: `SELECT skey, pkey, okey, gkey, payload FROM quads ${whereClause} ORDER BY skey, pkey, okey, gkey ASC${limitClause}`,
+    sql: `SELECT skey, pkey, okey, gkey, payload${
+      pageOptions?.withQuadId ? ", quad_id" : ""
+    } FROM quads ${whereClause} ORDER BY skey, pkey, okey, gkey ASC${limitClause}`,
     args,
   };
 }
@@ -164,62 +163,6 @@ export function buildDeleteQuadsByQuadKeys(keys: QuadKey[]): {
     sql: `DELETE FROM quads WHERE (skey, pkey, okey, gkey) IN (${rowValues})`,
     args,
   };
-}
-
-/** buildInsertQuad builds a single-quad INSERT OR REPLACE statement. */
-export function buildInsertQuad(insertQuadRow: InsertQuadRow): {
-  sql: string;
-  args: (string | null)[];
-} {
-  return buildBulkInsertQuads([insertQuadRow])[0];
-}
-
-/**
- * buildBulkInsertQuads builds INSERT OR REPLACE statements for quads rows,
- * batching at BULK_INSERT_QUAD_ROWS_PER_STATEMENT rows per statement to stay
- * under SQLite's host-parameter budget.
- */
-export function buildBulkInsertQuads(
-  insertQuadRows: InsertQuadRow[],
-): Array<{ sql: string; args: (string | null)[] }> {
-  if (insertQuadRows.length === 0) {
-    return [];
-  }
-
-  const statements: Array<{ sql: string; args: (string | null)[] }> = [];
-
-  for (
-    let rowOffset = 0;
-    rowOffset < insertQuadRows.length;
-    rowOffset += BULK_INSERT_QUAD_ROWS_PER_STATEMENT
-  ) {
-    const rowBatch = insertQuadRows.slice(
-      rowOffset,
-      rowOffset + BULK_INSERT_QUAD_ROWS_PER_STATEMENT,
-    );
-    const valuePlaceholders = rowBatch.map(() => "(?, ?, ?, ?, ?)").join(", ");
-    const args: (string | null)[] = [];
-
-    for (const row of rowBatch) {
-      args.push(...row.key, row.payload);
-    }
-
-    if (
-      args.length >
-      BULK_INSERT_QUAD_ROWS_PER_STATEMENT * BULK_INSERT_QUAD_COLUMN_COUNT
-    ) {
-      throw new Error(
-        `buildBulkInsertQuads: batch exceeds SQLite host-parameter budget (${args.length})`,
-      );
-    }
-
-    statements.push({
-      sql: `INSERT OR REPLACE INTO quads (skey, pkey, okey, gkey, payload) VALUES ${valuePlaceholders}`,
-      args,
-    });
-  }
-
-  return statements;
 }
 
 /**

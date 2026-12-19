@@ -45,8 +45,7 @@ jobs:
           packages/postgres/src/postgres/search-index/postgres-search-index.ts 124
           packages/cloudflare/src/cloudflare/rdfjs-store/d1-rdfjs-store.ts 179
           packages/sqlite/src/sqlite/commit-core/sql-commit.fake.ts 171
-          packages/sqlite/src/sqlite/quad-store/sqlite-quad-query-builder.ts 164
-          packages/sqlite/src/sqlite/rdfjs-store/sqlite-store.ts 210
+          packages/sqlite/src/sqlite/rdfjs-store/sqlite-store.ts 204
           packages/sqlite/src/sqlite/runtime-portability/sqlite-runtime-portability-suite.ts 266
           packages/sqlite/src/sqlite/search-index/sqlite-search-index.test.ts 373
           packages/sqlite/src/sqlite/search-index/sqlite-search-index.ts 130

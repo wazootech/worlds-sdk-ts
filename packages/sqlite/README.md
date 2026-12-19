@@ -122,6 +122,30 @@ quad storage layout (term-key hexastore here vs column-per-position rows in
 libsql) and each vector-search dialect (vec0 vs native libsql vectors)
 intentionally stay backend-local.
 
+## Provenance and history (opt-in)
+
+A database can keep a record of when each quad was written or removed, by what,
+and what it replaced, and the text of removed quads, so past states can be read.
+It is off by default.
+
+```ts
+const sdk = await createSqliteWorldsSdk({
+  path: "./worlds.db",
+  provenance: { enabled: true },
+});
+await sdk.startHistory();
+const { commitId } = await sdk.import({ source });
+const { results } = await sdk.provenance({ subject });
+const { quads } = await sdk.stateAt({ commitId });
+```
+
+It works as on Cloudflare D1 and libSQL: only real changes are recorded,
+decided and written in the commit's own transaction, and quads written before
+the option was on have no records. Rows look quads up by `quad_id`, the quad's
+content hash, which the quads table gained in schema version 2; opening an
+older database adds and fills it once. Set the option on every SDK that writes
+the database: a commit made without it leaves a gap in the records.
+
 ## SQL core
 
 `@wazootech/worlds-sqlite/sql-core` exports pure, driver-free building blocks: every

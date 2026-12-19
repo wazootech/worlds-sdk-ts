@@ -1,12 +1,21 @@
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { assertEquals, assertMatch } from "@std/assert";
+import { DataFactory } from "@wazootech/sparql-engine";
+import { hashQuad } from "@wazootech/worlds-sdk/quad-store";
+import {
+  buildBulkInsertQuads,
+  quadKeyFor,
+} from "../quad-store/sqlite-quad-query-builder.ts";
+import { quadToPayloadJson } from "../rdfjs-store/quad-payload.ts";
 import { SqliteSchemaBuilder } from "./sqlite-schema-builder.ts";
 import { initializeSqliteSchema } from "../initialize-sqlite-schema.ts";
 import {
   createTestSqliteConnectionDriver,
   tryLoadVectorExtension,
 } from "../sqlite-test-fixtures.ts";
+
+const { quad, namedNode, literal } = DataFactory;
 
 test("SqliteSchemaBuilder - validates vector dimensions", () => {
   const invalidDimensions = [0, 1537, Number.NaN, -1];
@@ -99,4 +108,51 @@ test("initializeSqliteSchema - creates vec0 table when sqlite-vec loads", async 
     })
   ).rows;
   assertEquals(vecTables.length, vecAvailable ? 1 : 0);
+});
+
+test("initializeSqliteSchema - a new database takes quad inserts with quad_id", async () => {
+  const db = new DatabaseSync(":memory:");
+  const connection = createTestSqliteConnectionDriver(db);
+  await initializeSqliteSchema(
+    connection,
+    new SqliteSchemaBuilder(32, { vectorSupported: false }),
+  );
+  const red = quad(namedNode("urn:s"), namedNode("urn:p"), literal("red"));
+  await connection.batch(
+    buildBulkInsertQuads([
+      {
+        key: quadKeyFor(red),
+        payload: quadToPayloadJson(red),
+        quadId: hashQuad(red),
+      },
+    ]),
+  );
+  const { rows } = await connection.execute<{ quad_id: string }>({
+    sql: "SELECT quad_id FROM quads",
+  });
+  assertEquals(rows, [{ quad_id: hashQuad(red) }]);
+});
+
+test("initializeSqliteSchema - an older quads table gains quad_id, filled in", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(
+    "CREATE TABLE quads (skey TEXT NOT NULL, pkey TEXT NOT NULL, okey TEXT NOT NULL," +
+      " gkey TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY (skey, pkey, okey, gkey)) STRICT;" +
+      "CREATE TABLE worlds_schema_version (name TEXT PRIMARY KEY, version INTEGER NOT NULL) STRICT;" +
+      "INSERT INTO worlds_schema_version VALUES ('quads', 1);",
+  );
+  const red = quad(namedNode("urn:s"), namedNode("urn:p"), literal("red"));
+  db.prepare("INSERT INTO quads VALUES (?, ?, ?, ?, ?)").run(
+    ...quadKeyFor(red),
+    quadToPayloadJson(red),
+  );
+  const connection = createTestSqliteConnectionDriver(db);
+  await initializeSqliteSchema(
+    connection,
+    new SqliteSchemaBuilder(32, { vectorSupported: false }),
+  );
+  const { rows } = await connection.execute<{ quad_id: string }>({
+    sql: "SELECT quad_id FROM quads",
+  });
+  assertEquals(rows, [{ quad_id: hashQuad(red) }]);
 });

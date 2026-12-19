@@ -75,11 +75,12 @@ export function createSqliteCommitDialect(
       return statements;
     },
     buildDeletions,
-    buildInserts: (quads, keyStrings) =>
+    buildInserts: (quads, keyStrings, hashes) =>
       buildBulkInsertQuads(
         quads.map((quad, i) => ({
           key: keys.get(keyStrings[i]!)!,
           payload: quadToPayloadJson(quad),
+          quadId: hashes[i],
         })),
       ),
     buildChunkRows: (rows: EmbeddedChunk[]) =>

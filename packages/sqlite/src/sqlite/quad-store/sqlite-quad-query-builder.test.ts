@@ -66,11 +66,11 @@ test("SqliteQuadQueryBuilder - count and bulk insert statements", () => {
   assertEquals(statements.length, 1);
   assertEquals(
     statements[0].sql.startsWith(
-      "INSERT OR REPLACE INTO quads (skey, pkey, okey, gkey, payload) VALUES",
+      "INSERT OR REPLACE INTO quads (skey, pkey, okey, gkey, payload, quad_id) VALUES",
     ),
     true,
   );
-  assertEquals(statements[0].args.length, 10);
+  assertEquals(statements[0].args.length, 12);
 });
 
 test("SqliteQuadQueryBuilder - presence, deletion, and wipe statements", () => {

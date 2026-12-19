@@ -61,7 +61,7 @@ test("history suite - the in-memory store passes every case", async () => {
     create: () => createSubject().subject,
   });
   expect(failures(report)).toStrictEqual([]);
-  expect(report.results.length).toStrictEqual(8);
+  expect(report.results.length).toStrictEqual(9);
 });
 
 test("history suite - the provenance suite still passes with history on", async () => {
@@ -156,6 +156,7 @@ test("history suite - erasing only from the store fails the erase cases", async 
   expect(failed).toStrictEqual([
     "erasing leaves no trace of a fact",
     "erasing works with history off",
+    "erasing a fact from before the start keeps history",
   ]);
 });
 

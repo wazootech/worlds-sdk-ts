@@ -61,8 +61,11 @@ export interface HistoryLog {
   /** keep stores the text of facts a commit removed, while history is on. */
   keep(quads: readonly rdfjs.Quad[]): Promise<void>;
 
-  /** forget drops the kept text of these facts. */
-  forget(quadIds: readonly string[]): Promise<void>;
+  /**
+   * forget drops the kept text of these facts, and lowers the mark's
+   * fromRecord by `recordsBefore` (default 0), for records erased from before it.
+   */
+  forget(quadIds: readonly string[], recordsBefore?: number): Promise<void>;
 
   /** removedQuads returns the kept text of removed facts, by quad ID. */
   removedQuads(): Promise<ReadonlyMap<string, rdfjs.Quad>>;
@@ -101,14 +104,20 @@ export class InMemoryHistory implements HistoryLog {
     return Promise.resolve();
   }
 
-  public forget(quadIds: readonly string[]): Promise<void> {
+  public forget(quadIds: readonly string[], recordsBefore = 0): Promise<void> {
     quadIds.forEach((quadId) => this.removed.delete(quadId));
+    if (this.saved) this.saved = lowerMark(this.saved, recordsBefore);
     return Promise.resolve();
   }
 
   public removedQuads(): Promise<ReadonlyMap<string, rdfjs.Quad>> {
     return Promise.resolve(this.removed);
   }
+}
+
+/** lowerMark returns `mark` with `count` fewer records before it. */
+export function lowerMark(mark: HistoryMark, count: number): HistoryMark {
+  return { ...mark, fromRecord: Math.max(0, mark.fromRecord - count) };
 }
 
 /** HistorySource is where readPastState reads from in one RdfjsQuadStore. */
@@ -154,18 +163,25 @@ export interface EraseTarget {
 
 /**
  * eraseFacts takes facts out of the store, deletes their provenance records
- * and the links to them, and drops their kept text. It records nothing.
+ * and the links to them, and drops their kept text. It records nothing. The
+ * order keeps history readable if erasing stops partway: a mark lowered too
+ * soon only replays records it need not, and text is needed until its records go.
  */
 export async function eraseFacts(
   target: EraseTarget,
   quads: readonly rdfjs.Quad[],
 ): Promise<void> {
-  const { provenanceStore } = target;
+  const { provenanceStore, history } = target;
   if (!provenanceStore.erase) {
     throw new Error("This provenance store cannot erase records.");
   }
   const quadIds = quads.flatMap((quad) => safeHashQuad(quad) ?? []);
+  const gone = new Set(quadIds);
   await target.write({ insertions: [], deletions: [...quads] });
+  const mark = await history.mark();
+  const before = (await provenanceStore.list()).slice(0, mark?.fromRecord ?? 0);
+  const erased = before.filter(({ quadId }) => gone.has(quadId));
+  await history.forget([], erased.length);
   await provenanceStore.erase(quadIds);
-  await target.history.forget(quadIds);
+  await history.forget(quadIds);
 }

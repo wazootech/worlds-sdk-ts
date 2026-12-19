@@ -77,23 +77,28 @@ export class SqlHistory implements HistoryHandler {
   }
 
   /**
-   * stateAt reads one past state; see HistoryHandler. It reads the stored
-   * facts first: a commit that lands after that adds records whose undoing
-   * changes nothing in them.
+   * stateAt reads one past state; see HistoryHandler. The stored facts are
+   * read in pages, so other commits can land meanwhile: the records are read
+   * before and after the facts, and the ones added in between are always
+   * undone. An erase or a stopHistory during the read is not covered.
    */
   public async stateAt(request: HistoryRequest): Promise<HistoryResponse> {
     checkHistoryRequest(request);
     const mark = await this.mark();
     if (!mark) throw new HistoryUnavailableError("History is off.");
     const { connection, selectRemoved, quadFromRow } = this.options;
-    const stored = await this.options.storedQuads();
-    const records = await connection.execute(
+    const before = await connection.execute(
       buildSelectHistoryRecords(mark.fromRecord),
     );
+    const stored = await this.options.storedQuads();
+    const last = Number(before.rows.at(-1)?.record_id ?? mark.fromRecord);
+    const during = await connection.execute(buildSelectHistoryRecords(last));
+    const records = [...before.rows, ...during.rows];
     const removed = await connection.execute(selectRemoved);
     const quads = replayHistory({
       stored,
-      records: records.rows.map(recordFromRow),
+      records: records.map(recordFromRow),
+      settled: before.rows.length,
       removedQuads: new Map(
         removed.rows.map((row) => [String(row.quad_id), quadFromRow(row)]),
       ),

@@ -326,6 +326,7 @@
       "InMemoryHistory",
       "RdfjsQuadStore",
       "RdfjsSearchIndex",
+      "lowerMark",
       "planPatchProvenance",
       "recordPatchProvenance"
     ],

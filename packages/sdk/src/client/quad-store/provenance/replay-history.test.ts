@@ -76,3 +76,21 @@ test("replayHistory - a state at the exact time of a commit includes it", () => 
   });
   expect(quads).toStrictEqual([a]);
 });
+
+test("replayHistory - records past the settled ones are undone whatever the request", () => {
+  const [a, b] = [fact("a"), fact("b")];
+  const records: ProvenanceRecord[] = [
+    { quadId: hashQuad(a), recordedAt: at(1), type: "write", commitId: "c1" },
+    { quadId: hashQuad(a), recordedAt: at(2), type: "remove", commitId: "c2" },
+    { quadId: hashQuad(b), recordedAt: at(2), type: "write", commitId: "c2" },
+  ];
+  const quads = replayHistory({
+    stored: [b],
+    records,
+    settled: 1,
+    removedQuads: new Map([[hashQuad(a), a]]),
+    start,
+    request: { at: at(3) },
+  });
+  expect(quads).toStrictEqual([a]);
+});

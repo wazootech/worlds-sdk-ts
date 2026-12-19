@@ -1,9 +1,7 @@
-import { realpathSync } from "node:fs";
-import { isAbsolute } from "node:path";
-import { pathToFileURL } from "node:url";
 import * as tf from "@tensorflow/tfjs";
 import type { GraphModel } from "@tensorflow/tfjs";
 import type { EmbeddingService } from "@/client/search-index/embedding-service/mod.ts";
+import { resolveModelResourcePath } from "./resolve-model-resource-path.ts";
 import { loadVocabulary, Tokenizer } from "./tokenizer/mod.ts";
 
 /**
@@ -104,30 +102,6 @@ class UniversalSentenceEncoderLite {
     values.dispose();
 
     return embeddings as tf.Tensor2D;
-  }
-}
-
-/**
- * resolveModelResourcePath converts a local path or URL string into a file://
- * URL that TF.js can load.
- */
-function resolveModelResourcePath(pathOrUrl: string): string {
-  if (
-    pathOrUrl.startsWith("http://") ||
-    pathOrUrl.startsWith("https://") ||
-    pathOrUrl.startsWith("file://")
-  ) {
-    return pathOrUrl;
-  }
-
-  if (isAbsolute(pathOrUrl)) {
-    return pathToFileURL(pathOrUrl).toString();
-  }
-
-  try {
-    return pathToFileURL(realpathSync(pathOrUrl)).toString();
-  } catch {
-    return pathOrUrl;
   }
 }
 

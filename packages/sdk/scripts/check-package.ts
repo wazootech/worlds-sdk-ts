@@ -1,7 +1,7 @@
 /**
  * check-package checks the published form of this package on Node.js, Bun and
  * Deno; see the root `scripts/check-package.ts`. It also checks the license
- * notices and an install without the optional peers.
+ * notices, the browser bundles and an install without the optional peers.
  *
  * Usage: `bun scripts/check-package.ts [target]`, where the target is a tarball
  * path or a registry spec such as `@wazootech/worlds-sdk@0.11.3`.
@@ -9,6 +9,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { checkPackage } from "../../../scripts/check-package.ts";
+import { checkBrowserBundle } from "./check-browser-bundle.ts";
 import { checkDefaultInstall, peerOnlyPaths } from "./check-default-install.ts";
 
 const repository = resolve(import.meta.dirname, "..");
@@ -33,6 +34,7 @@ await checkPackage({
     if (!existsSync(join(folder, "THIRD_PARTY_NOTICES.md"))) {
       throw new Error("THIRD_PARTY_NOTICES.md is missing from the package");
     }
+    checkBrowserBundle(name, folder);
     checkDefaultInstall(target, name, subpaths);
   },
 });

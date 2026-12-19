@@ -35,10 +35,11 @@ export interface CommitRows {
    * plan returns the rows that depend on `stored`, the stored quads the commit
    * can change (see readTouched), in place of those given above. It runs inside
    * the write transaction, so another tab cannot commit in between, and may
-   * await only work that is already done, or the transaction closes.
+   * await only requests on `tx`, or the transaction closes.
    */
   plan?: (
     stored: rdfjs.Quad[],
+    tx: IDBTransaction,
   ) => Promise<Pick<CommitRows, "provenance" | "history">>;
 }
 

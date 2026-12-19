@@ -6,7 +6,10 @@ import {
   hashQuad,
   InMemoryProvenanceStore,
 } from "@/client/quad-store/mod.ts";
-import { planPatchProvenance } from "./plan-patch-provenance.ts";
+import {
+  planPatchProvenance,
+  planStoredProvenance,
+} from "./plan-patch-provenance.ts";
 import { RdfjsQuadStore } from "./rdfjs-quad-store.ts";
 
 const fact = (object: string) =>
@@ -50,4 +53,15 @@ test("RdfjsQuadStore - a recordingCommit records, and the store records nothing 
   });
   expect(result.commitId).toBeString();
   expect(await provenanceStore.list()).toStrictEqual([]);
+});
+
+test("planStoredProvenance - no record is older than the newest one stored", async () => {
+  const { quad, namedNode, literal } = DataFactory;
+  const fact = quad(namedNode("urn:s"), namedNode("urn:p"), literal("v"));
+  const patch = { insertions: [fact], deletions: [] };
+  const last = new Date(Date.now() + 60_000).toISOString();
+  const ahead = await planStoredProvenance([], patch, undefined, last);
+  expect(ahead.records.map((r) => r.recordedAt)).toEqual([last]);
+  const behind = await planStoredProvenance([], patch, undefined, "2020");
+  expect(behind.records[0]!.recordedAt > "2021").toBe(true);
 });

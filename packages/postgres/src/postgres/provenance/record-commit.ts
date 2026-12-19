@@ -71,7 +71,15 @@ export async function recordCommit(
     if (!stored.has(key)) throw new CommitConflictError();
   }
   const before = [...stored.values()];
-  const plan = await planStoredProvenance(before, patch, context);
+  const [last] = await tx.unsafe<{ recorded_at: string }>(
+    `SELECT recorded_at FROM ${tables.records} ORDER BY record_id DESC LIMIT 1`,
+  );
+  const plan = await planStoredProvenance(
+    before,
+    patch,
+    context,
+    last?.recorded_at,
+  );
   await write();
   await new PostgresProvenanceStore({
     sql: tx,

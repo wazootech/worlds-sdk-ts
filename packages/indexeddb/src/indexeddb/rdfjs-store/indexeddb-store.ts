@@ -210,6 +210,7 @@ export class IndexeddbStore implements rdfjs.Store<rdfjs.Quad> {
     return this.enqueueWrite(async (tx, store) => {
       const late = await rows?.plan?.(
         await readTouched(store, patch, replacing),
+        tx,
       );
       if (replacing) store.clear();
       for (const quad of patch.deletions) {

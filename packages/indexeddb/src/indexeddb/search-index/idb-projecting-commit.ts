@@ -12,6 +12,7 @@ import {
 import { provenanceStoreNameOf } from "@/indexeddb/provenance/idb-provenance-store.ts";
 import type { IndexeddbStore } from "@/indexeddb/rdfjs-store/indexeddb-store.ts";
 import { quadKey } from "@/indexeddb/rdfjs-store/quad-record.ts";
+import { readLastRecord } from "@/indexeddb/rdfjs-store/read-touched.ts";
 import { findStoredQuadKeys } from "@/indexeddb/rdfjs-store/stored-quad-keys.ts";
 import type { IdbChunkStore } from "./idb-chunk-store.ts";
 import {
@@ -134,11 +135,13 @@ export function createProjectingCommit(
       provenance: recording ? { storeName, records: [] } : undefined,
       history: recording || endHistory ? { end: endHistory } : undefined,
       plan: recording
-        ? async (stored) => {
+        ? async (stored, tx) => {
+            const last = await readLastRecord(tx.objectStore(storeName));
             const planned = await planStoredProvenance(
               stored,
               filtered,
               context,
+              last?.recordedAt,
             );
             const { records, ...rest } = planned;
             recorded = rest;

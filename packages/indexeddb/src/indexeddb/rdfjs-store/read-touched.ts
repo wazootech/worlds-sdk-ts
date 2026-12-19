@@ -1,5 +1,6 @@
 import type * as rdfjs from "@rdfjs/types";
 import type { Patch } from "@wazootech/worlds-sdk";
+import type { ProvenanceRecord } from "@wazootech/worlds-sdk/quad-store";
 import { fromQuadRow, quadKey, type QuadRow } from "./quad-record.ts";
 
 /** settled resolves with a request's result. */
@@ -30,4 +31,12 @@ export async function readTouched(
     [...touched.keys()].map((key) => settled(store.getKey(key))),
   );
   return keys.flatMap((key) => touched.get(key as string) ?? []);
+}
+
+/** readLastRecord reads the newest record of a provenance object store. */
+export async function readLastRecord(
+  records: IDBObjectStore,
+): Promise<ProvenanceRecord | undefined> {
+  const cursor = await settled(records.openCursor(null, "prev"));
+  return cursor?.value as ProvenanceRecord | undefined;
 }

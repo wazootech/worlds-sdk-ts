@@ -1,79 +1,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createClient } from "@libsql/client";
-import { collectQuadsFromStream } from "@wazootech/worlds-sdk/quad-store";
 import {
   runHistoryConformanceSuite,
   runProvenanceConformanceSuite,
 } from "@wazootech/worlds-sdk/testing";
-import type {
-  HistoryConformanceSubject,
-  ParityReport,
-} from "@wazootech/worlds-sdk/testing";
-import { SqlProvenanceStore } from "@wazootech/worlds-sqlite/sql-core";
+import type { ParityReport } from "@wazootech/worlds-sdk/testing";
 import { DataFactory } from "n3";
 import { createLibsqlWorldsSdk } from "@/libsql/create-libsql-sdk.ts";
-import { initializeLibsqlSchema } from "@/libsql/initialize-libsql-schema.ts";
-import { LibsqlConnectionDriver } from "@/libsql/libsql-connection-driver.ts";
-import {
-  testLibsqlSchemaBuilder,
-  testLibsqlSearchQueryBuilder,
-} from "@/libsql/libsql-test-fixtures.ts";
-import { LibsqlQuadStore } from "@/libsql/quad-store/mod.ts";
-import { LibsqlRdfjsStore } from "@/libsql/rdfjs-store/mod.ts";
-import { createLibsqlProvenance } from "./libsql-provenance.ts";
+import { openSubject } from "./provenance-test-subject.ts";
 
 const { quad, namedNode, literal } = DataFactory;
-
-/** FailingConnection rejects the next batch once, when asked to. */
-class FailingConnection extends LibsqlConnectionDriver {
-  public failNext = false;
-
-  public override batch(
-    statements: Parameters<LibsqlConnectionDriver["batch"]>[0],
-  ): Promise<void> {
-    if (!this.failNext) return super.batch(statements);
-    this.failNext = false;
-    return Promise.reject(new Error("write failed on purpose"));
-  }
-}
-
-/** openSubject opens an empty in-memory database with provenance on. */
-async function openSubject(): Promise<HistoryConformanceSubject> {
-  const connection = new FailingConnection(createClient({ url: ":memory:" }));
-  await initializeLibsqlSchema(connection, testLibsqlSchemaBuilder, true);
-  const store = new LibsqlRdfjsStore({ connection });
-  const searchQueryBuilder = testLibsqlSearchQueryBuilder;
-  const quadStore = new LibsqlQuadStore({
-    connection,
-    store,
-    searchQueryBuilder,
-    provenance: { enabled: true },
-  });
-  const { history } = createLibsqlProvenance({
-    connection,
-    store,
-    searchQueryBuilder,
-  });
-  const records = new SqlProvenanceStore({ connection });
-  return {
-    commit: (patch, context) =>
-      quadStore
-        .createTransaction()
-        .removeQuads(patch.deletions)
-        .addQuads(patch.insertions)
-        .commit(context),
-    storedQuads: () => collectQuadsFromStream(store.match()),
-    records: () => records.list(),
-    failNextWrite: () => {
-      connection.failNext = true;
-    },
-    startHistory: () => history.startHistory(),
-    stopHistory: () => history.stopHistory(),
-    stateAt: (request) => history.stateAt(request),
-    erase: (quads) => history.erase({ quads }),
-  };
-}
 
 const failures = (report: ParityReport) =>
   report.results.flatMap((r) => r.failures.map((f) => `${r.name}: ${f}`));

@@ -61,8 +61,8 @@ export function buildWriteRecords(
   );
   const justRemoved = latestRecord(
     {
-      sql: "r.type = 'remove' AND r.recorded_at = ?",
-      args: [scope.recordedAt],
+      sql: "r.type = 'remove' AND r.commit_id = ?",
+      args: [scope.commitId ?? null],
     },
     quadIdOf(scope),
     scope,

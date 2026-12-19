@@ -1,8 +1,18 @@
 import type {
+  CommitResult,
   Patch,
   TransactionContext,
 } from "@wazootech/worlds-sdk/quad-store";
-import { commitSqlPatch } from "@wazootech/worlds-sqlite/sql-core";
+import {
+  commitSqlPatch,
+  planSqlProvenance,
+  withProvenance,
+} from "@wazootech/worlds-sqlite/sql-core";
+import {
+  LIBSQL_QUADS_TABLE,
+  LIBSQL_ROW_COLUMNS,
+} from "@/libsql/provenance/libsql-provenance.ts";
+import { libsqlRowOf } from "@/libsql/commit-patch-statements.ts";
 import type { LibsqlWorldsSdkBaseOptions } from "@/libsql/libsql-sdk-base-options.ts";
 import {
   createLibsqlCommitDriver,
@@ -41,23 +51,36 @@ export interface CommitPatchToLibsqlOptions extends LibsqlWorldsSdkBaseOptions {
  * LibSQL driver and dialect. Chunking and embedding happen before any write, so
  * an embedding failure writes nothing; the write is one atomic LibSQL batch up
  * to maxAtomicStatements, then chunked with cleanup. A deferred import ends
- * with the core's full search-index rebuild.
+ * with the core's full search-index rebuild. With provenance on, the commit's
+ * records and the text history keeps join its batch (see planSqlProvenance).
  */
 export async function commitPatchToLibsql(
   patch: Patch,
   options: CommitPatchToLibsqlOptions,
   context?: TransactionContext,
-): Promise<void> {
-  await commitSqlPatch(
-    patch,
-    context,
-    createLibsqlCommitDriver(options),
-    createLibsqlDialect(options),
-    {
-      filter: { include: options.include, exclude: options.exclude },
-      searchIndexOnImport: options.searchIndexOnImport,
-      projection: options.searchIndexProjector?.projectionOptions,
-      rebuildPageSize: LIBSQL_REBUILD_PAGE_SIZE,
-    },
-  );
+): Promise<CommitResult> {
+  const filter = { include: options.include, exclude: options.exclude };
+  const driver = createLibsqlCommitDriver(options);
+  const dialect = createLibsqlDialect(options);
+  const plan = options.provenance?.enabled
+    ? await planSqlProvenance(patch, context, driver, {
+        ...filter,
+        table: LIBSQL_QUADS_TABLE,
+        keepColumns: LIBSQL_ROW_COLUMNS,
+        keepRow: (quad) => {
+          const row = libsqlRowOf(quad);
+          return LIBSQL_ROW_COLUMNS.map((column) => row[column] ?? null);
+        },
+      })
+    : undefined;
+  const commit = plan
+    ? withProvenance(driver, dialect, plan)
+    : { driver, dialect };
+  await commitSqlPatch(patch, context, commit.driver, commit.dialect, {
+    filter,
+    searchIndexOnImport: options.searchIndexOnImport,
+    projection: options.searchIndexProjector?.projectionOptions,
+    rebuildPageSize: LIBSQL_REBUILD_PAGE_SIZE,
+  });
+  return plan?.commitId === undefined ? {} : { commitId: plan.commitId };
 }

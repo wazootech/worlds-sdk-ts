@@ -86,6 +86,31 @@ No API key or model download is needed.
 To run it with Deno instead, run
 `deno run --allow-all examples/hybrid-search/main.ts` from this folder.
 
+### Provenance and history (opt-in)
+
+A database can keep a record of when each quad was written or removed, by what,
+and what it replaced, and the text of removed quads, so past states can be read.
+It is off by default.
+
+```ts
+const sdk = await createLibsqlWorldsSdk({
+  client,
+  provenance: { enabled: true },
+});
+await sdk.startHistory();
+const { commitId } = await sdk.import({
+  source,
+  provenance: { writer: "agent-1" },
+});
+const { results } = await sdk.provenance({ subject });
+const { quads } = await sdk.stateAt({ commitId });
+```
+
+It works as on Cloudflare D1 (see its README): only real changes are recorded,
+decided and written in the commit's own batch, and quads written before the
+option was on have no records. The SQL is shared through
+`@wazootech/worlds-sqlite/sql-core`.
+
 ### SPARQL only: the RDF/JS store + `WazooSparqlEngine` over LibSQL
 
 When you only need SPARQL over an RDF/JS store backed by LibSQL (no chunk

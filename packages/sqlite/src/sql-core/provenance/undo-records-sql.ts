@@ -37,11 +37,11 @@ export function buildUndoRecords(
       };
     }),
     ...added.map((ids) => ({
-      sql: `DELETE FROM provenance WHERE type = 'write' AND recorded_at = ? AND quad_id IN (SELECT item.value FROM ${ids.sql})${
+      sql: `DELETE FROM provenance WHERE type = 'write' AND commit_id = ? AND quad_id IN (SELECT item.value FROM ${ids.sql})${
         scope.worldId ? " AND world_id = ?" : ""
       }`,
       args: [
-        scope.recordedAt,
+        scope.commitId ?? null,
         ...ids.args,
         ...(scope.worldId ? [scope.worldId] : []),
       ],
@@ -57,8 +57,8 @@ function takeBackRemoves(
   const stored = fromStored(lists, scope);
   const own = latestRecord(
     {
-      sql: "CASE WHEN r.type = 'remove' AND r.recorded_at = ? THEN r.record_id END",
-      args: [scope.recordedAt],
+      sql: "CASE WHEN r.type = 'remove' AND r.commit_id = ? THEN r.record_id END",
+      args: [scope.commitId ?? null],
     },
     quadIdOf(scope),
     scope,
@@ -77,8 +77,8 @@ function takeBackRemoves(
 function wasStored(recorded: boolean, scope: CommitScope) {
   const written = latestRecord(
     {
-      sql: "r.type = 'write' AND r.recorded_at <> ?",
-      args: [scope.recordedAt],
+      sql: "r.type = 'write' AND r.commit_id IS NOT ?",
+      args: [scope.commitId ?? null],
     },
     "item.value",
     scope,

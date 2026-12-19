@@ -86,6 +86,15 @@ export function fromLists(lists: readonly string[]): Sql {
   };
 }
 
+/**
+ * RECORDED_AT is a commit's time as its records store it: the time it was
+ * planned, or the newest record's if that is later. A commit can be planned,
+ * then wait on chunking while a later one writes; this keeps the records'
+ * times in the order they were written, which past states rely on.
+ */
+const RECORDED_AT =
+  "MAX(?, COALESCE((SELECT recorded_at FROM provenance ORDER BY record_id DESC LIMIT 1), ''))";
+
 /** insertRecords starts an INSERT of one record per row, with these values for its quad and the one it replaced. */
 export function insertRecords(
   type: ProvenanceRecordType,
@@ -96,7 +105,7 @@ export function insertRecords(
   return {
     sql: `INSERT INTO provenance (quad_id, supersedes_quad_id, type, recorded_at, writer, source, commit_id${
       worldId ? ", world_id" : ""
-    }) SELECT ${values}, '${type}', ?, ?, ?, ?${worldId ? ", ?" : ""} FROM`,
+    }) SELECT ${values}, '${type}', ${RECORDED_AT}, ?, ?, ?${worldId ? ", ?" : ""} FROM`,
     args: [
       recordedAt,
       writer ?? null,

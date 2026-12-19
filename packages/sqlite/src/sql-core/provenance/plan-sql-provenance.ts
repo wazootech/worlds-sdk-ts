@@ -9,13 +9,18 @@ import {
   preparePatch,
   selectNovelQuads,
 } from "@wazootech/worlds-sdk/quad-store";
-import type { SqlStatement } from "@/sql-core/sql-statement.ts";
+import type { SqlBindValue, SqlStatement } from "@/sql-core/sql-statement.ts";
 import {
   type AddedQuad,
   buildRemoveRecords,
   buildWriteRecords,
 } from "./commit-records-sql.ts";
 import type { CommitScope, QuadsTableShape } from "./commit-sql-parts.ts";
+import {
+  buildKeepLostQuads,
+  buildKeepRemovedQuads,
+  type KeptRow,
+} from "./history-sql.ts";
 import { buildUndoRecords } from "./undo-records-sql.ts";
 
 /** SqlProvenancePlan is the provenance one commit writes alongside its quads. */
@@ -53,11 +58,41 @@ export interface PlanSqlProvenanceOptions extends QuadFilter {
 
   /** keyOf is the identity `lookupExisting` takes (default the content hash). */
   keyOf?: (quad: rdfjs.Quad, hash: string) => string;
+
+  /** keepColumns, given, keeps the removed rows' text for history (see buildKeepRemovedQuads). */
+  keepColumns?: readonly string[];
+
+  /** keepRow is a quad's text in keepColumns, kept for a quad a failed write loses (see buildKeepLostQuads). */
+  keepRow?: (quad: rdfjs.Quad) => SqlBindValue[];
+}
+
+/**
+ * ProvenanceOptions turns on durable provenance for one world. Off by default:
+ * without it no record is written and the `provenance` table is not created.
+ */
+export interface ProvenanceOptions {
+  /** enabled opts the world in. `{ enabled: false }` is the same as omitting it. */
+  enabled: boolean;
+
+  /**
+   * history set to false leaves the correction chains out of provenance queries:
+   * `history` comes back empty, and `records` is unchanged. A chain grows with
+   * every correction of a value, so set it when you only need the records.
+   */
+  history?: boolean;
 }
 
 /** valuesOf names the statement a quad makes; a correction changes only the object. */
 function valuesOf({ subject, predicate, graph }: rdfjs.Quad): QuadPosition {
   return [subject.value, predicate.value, graph.value];
+}
+
+/** lostRows is the text of every added quad, which a failed write may lose. */
+function lostRows(
+  inserted: ReadonlyMap<string, rdfjs.Quad>,
+  rowOf: NonNullable<PlanSqlProvenanceOptions["keepRow"]>,
+): KeptRow[] {
+  return [...inserted].map(([id, quad]): KeptRow => [id, ...rowOf(quad)]);
 }
 
 /**
@@ -112,15 +147,22 @@ export async function planSqlProvenance(
   };
   const ids = [...inserted.keys()];
   const leaving = replacing ? "world" : [...deleted.keys()];
+  const keep = options.keepColumns;
   return {
     records: [
       ...buildRemoveRecords(leaving, ids, scope),
       ...buildWriteRecords(added, replacing ? "world" : replaceable, scope),
+      ...(keep ? [buildKeepRemovedQuads(keep, scope)] : []),
     ],
     lookupExisting,
     ...((leaving === "world" || leaving.length > 0 || ids.length > 0) && {
       commitId: scope.commitId,
     }),
-    undo: (recorded) => buildUndoRecords(leaving, ids, recorded, scope),
+    undo: (recorded) => [
+      ...buildUndoRecords(leaving, ids, recorded, scope),
+      ...(keep && options.keepRow
+        ? buildKeepLostQuads(keep, lostRows(inserted, options.keepRow), scope)
+        : []),
+    ],
   };
 }

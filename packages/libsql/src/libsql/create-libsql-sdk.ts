@@ -10,6 +10,8 @@ import {
   LibsqlSearchIndexProjector,
 } from "@/libsql/search-index/mod.ts";
 import { LibsqlQuadStore } from "./quad-store/mod.ts";
+import { HISTORY_OFF } from "@wazootech/worlds-sqlite/sql-core";
+import { createLibsqlProvenance } from "./provenance/libsql-provenance.ts";
 
 import type { LibsqlWorldsSdkBaseOptions } from "./libsql-sdk-base-options.ts";
 import { LibsqlConnectionDriver } from "./libsql-connection-driver.ts";
@@ -45,7 +47,11 @@ export async function createLibsqlWorldsSdk(
   const schema = new LibsqlSchemaBuilder(vectorDimensions);
   const searchQuery = new LibsqlSearchQueryBuilder(vectorDimensions);
 
-  await initializeLibsqlSchema(connection, schema);
+  await initializeLibsqlSchema(
+    connection,
+    schema,
+    options.provenance?.enabled === true,
+  );
 
   const textSplitter =
     options.textSplitter ??
@@ -89,5 +95,14 @@ export async function createLibsqlWorldsSdk(
     quadStore,
     searchIndex,
     sparqlEngine,
+    ...(options.provenance?.enabled
+      ? createLibsqlProvenance({
+          connection,
+          store: libsqlRdfjsStore,
+          searchQueryBuilder: searchQuery,
+          maxLookupChunkSize: options.maxLookupChunkSize,
+          chains: options.provenance.history,
+        })
+      : { history: HISTORY_OFF }),
   });
 }

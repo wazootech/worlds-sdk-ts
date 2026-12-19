@@ -7,11 +7,16 @@
       "LibsqlSchemaBuilder",
       "LibsqlSearchIndex",
       "LibsqlSearchQueryBuilder",
+      "createLibsqlProvenance",
       "createLibsqlWorldsSdk",
       "initializeLibsqlSchema",
       "rebuildLibsqlSearchIndexFromQuads"
     ],
-    "types": ["LibsqlQuadStoreOptions", "LibsqlWorldsSdkOptions"]
+    "types": [
+      "LibsqlProvenanceOptions",
+      "LibsqlQuadStoreOptions",
+      "LibsqlWorldsSdkOptions"
+    ]
   },
   "./quad-store": {
     "values": ["LibsqlQuadStore"],

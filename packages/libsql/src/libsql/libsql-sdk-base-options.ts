@@ -2,6 +2,7 @@ import type { QuadFilter } from "@wazootech/worlds-sdk/quad-store";
 import type { SearchIndexOnImport } from "@wazootech/worlds-sdk/search-index";
 import type { EmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
 import type { TextSplitterInterface } from "@wazootech/worlds-sdk/search-index/quad-chunker";
+import type { ProvenanceOptions } from "@wazootech/worlds-sqlite/sql-core";
 
 /**
  * LibsqlWorldsSdkBaseOptions lists configuration shared by quad index LibSQL sdk factories.
@@ -36,4 +37,12 @@ export interface LibsqlWorldsSdkBaseOptions extends QuadFilter {
    * - `"disabled"`: skips chunking entirely; caller calls `client.reindex()` before searching.
    */
   searchIndexOnImport?: SearchIndexOnImport;
+
+  /**
+   * provenance opts the database in to a record of when each quad was written
+   * or removed, by what, and what it replaced, and to history (startHistory,
+   * stateAt, erase). Set it on every SDK that writes the database: a commit
+   * made without it leaves a gap.
+   */
+  provenance?: ProvenanceOptions;
 }

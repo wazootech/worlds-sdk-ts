@@ -158,10 +158,18 @@ jobs:
           bun-version: "1.x"
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run build
-      - run: bun run test src/libsql/real-server
+      # @libsql/client reads a libsql:// URL as HTTP.
+      - name: Test over HTTP
+        run: bun run test src/libsql/real-server
         working-directory: packages/libsql
         env:
           WORLDS_LIBSQL_URL: http://localhost:8080
+      - name: Test over a WebSocket
+        if: ${{ !cancelled() }}
+        run: bun run test src/libsql/real-server
+        working-directory: packages/libsql
+        env:
+          WORLDS_LIBSQL_URL: ws://localhost:8080
 
   browsers:
     runs-on: ubuntu-latest

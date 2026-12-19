@@ -1,11 +1,12 @@
 /**
- * Runs against a real libSQL server over HTTP. The other tests use one
- * in-memory database in this process, which can't show what happens when
- * several clients write at once. Set WORLDS_LIBSQL_URL to run these (CI does).
+ * Runs against a real libSQL server. The other tests use one in-memory database
+ * in this process, which can't show what happens when several clients write at
+ * once. Set WORLDS_LIBSQL_URL to run these (CI does, over HTTP and WebSocket).
+ *
+ * WARNING: they DROP EVERY TABLE in that database. See open-server.ts.
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { type Client, createClient } from "@libsql/client";
 import { DataFactory } from "n3";
 import {
   checkConcurrentWriters,
@@ -15,9 +16,8 @@ import {
 } from "@wazootech/worlds-sdk/testing";
 import { createLibsqlWorldsSdk } from "@/libsql/create-libsql-sdk.ts";
 import { openSubject } from "@/libsql/provenance/provenance-test-subject.ts";
+import { connect, emptied, skip } from "./open-server.ts";
 
-const url = process.env.WORLDS_LIBSQL_URL;
-const skip = !url;
 const WRITERS = 4;
 
 const { quad, namedNode, literal } = DataFactory;
@@ -30,23 +30,7 @@ const failures = (report: ParityReport) =>
 const rejections = (settled: PromiseSettledResult<unknown>[]) =>
   settled.flatMap((r) => (r.status === "rejected" ? [String(r.reason)] : []));
 
-/** emptied drops every table on the server, so the next test starts clean. */
-async function emptied(): Promise<Client> {
-  const client = createClient({ url: url! });
-  // Virtual tables go first: dropping one drops the shadow tables it owns.
-  const { rows } = await client.execute(
-    "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'" +
-      " AND name NOT LIKE 'libsql_%' AND name NOT LIKE '\\_%' ESCAPE '\\'" +
-      " ORDER BY sql LIKE 'CREATE VIRTUAL%' DESC",
-  );
-  for (const { name } of rows) {
-    if (/_shadow$|^chunks_fts_/.test(String(name))) continue;
-    await client.execute(`DROP TABLE IF EXISTS "${String(name)}"`);
-  }
-  return client;
-}
-
-const open = (client = createClient({ url: url! }), enabled = true) =>
+const open = (client = connect(), enabled = true) =>
   createLibsqlWorldsSdk({
     client,
     vectorDimensions: 32,
@@ -125,7 +109,7 @@ test(
     await emptied();
     const writers = [];
     for (let i = 0; i < WRITERS; i++) {
-      writers.push(await openSubject({ client: createClient({ url: url! }) }));
+      writers.push(await openSubject({ client: connect() }));
     }
     assert.deepEqual(await checkConcurrentWriters(writers), []);
   },

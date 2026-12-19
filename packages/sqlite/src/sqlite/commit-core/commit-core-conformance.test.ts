@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import { assert, assertEquals } from "@std/assert";
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
-import { runCommitConformanceSuite } from "@wazootech/worlds-sdk/testing";
+import {
+  listFailures,
+  runCommitConformanceSuite,
+} from "@wazootech/worlds-sdk/testing";
 import type {
   CommitConformanceContract,
   CommitConformanceSubject,
@@ -50,13 +53,7 @@ async function runSuite(
     create: subjectFor(limits, created),
     contract,
   });
-  const failed = report.results.filter((r) => !r.ok);
-  assert(
-    report.ok,
-    `conformance failures: ${failed
-      .map((r) => `${r.name}: ${r.failures.join("; ")}`)
-      .join(" | ")}`,
-  );
+  assertEquals(listFailures(report), []);
   const skipped = (report.notes ?? []).filter((note) => /skip/i.test(note));
   assertEquals(skipped, [], "no conformance case may be skipped");
   assert(

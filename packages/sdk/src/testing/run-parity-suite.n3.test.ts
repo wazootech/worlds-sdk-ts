@@ -10,6 +10,7 @@ import { createRdfjsStoreCommitHandler } from "@/client/quad-store/rdfjs-store-c
 import { RdfjsQuadStore, RdfjsSearchIndex } from "@/rdfjs/mod.ts";
 import { createMemoryWorldsSdk } from "@/memory/mod.ts";
 import { WazooSparqlEngine } from "@wazootech/sparql-engine";
+import { listFailures } from "./list-failures.ts";
 import { parityCorpus } from "./parity-fixtures.ts";
 import { runParitySuite } from "./run-parity-suite.ts";
 
@@ -64,18 +65,7 @@ test("runParitySuite - engine MemoryStore and n3.Store agree on the full corpus"
   expect(report.results.length).toStrictEqual(
     parityCorpus.fixtures.length + parityCorpus.replaceCases.length,
   );
-  // A failing parity suite reports every failed case, not just "false".
-  expect(
-    report.ok
-      ? "ok"
-      : report.results
-          .map(
-            (r) =>
-              `${r.name}: ${r.failures.join("; ")}` +
-              `${r.notes ? ` [notes: ${r.notes.join("; ")}]` : ""}`,
-          )
-          .join("\n"),
-  ).toBe("ok");
+  expect(listFailures(report)).toStrictEqual([]);
 
   // The reference-gate fixtures must be clean on both stores — any
   // divergence there is a real parity break, not a declared-category note.
@@ -83,9 +73,6 @@ test("runParitySuite - engine MemoryStore and n3.Store agree on the full corpus"
     (r) => r.name !== "rdfStarWorld",
   );
   for (const result of referenceGated) {
-    expect(
-      result.ok ? "ok" : `${result.name}: ${result.failures.join("; ")}`,
-    ).toBe("ok");
     expect(result.notes).toStrictEqual(undefined);
   }
 });

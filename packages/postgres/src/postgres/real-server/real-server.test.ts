@@ -1,7 +1,8 @@
 /**
  * Runs against a real Postgres through postgres.js, the client the README names.
  * PGlite has one connection and its own driver, so it can't show locking,
- * deadlock or encoding bugs. Set WORLDS_POSTGRES_URL to run these (CI does).
+ * deadlock or encoding bugs. Set WORLDS_POSTGRES_URL to run these (CI does, to
+ * the server itself and through PgBouncer).
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -16,7 +17,12 @@ import {
 import { createPostgresWorldsSdk } from "@/postgres/sdk/mod.ts";
 import { createPostgresCommitHarness } from "@/postgres/testing/postgres-commit-subject.ts";
 import { ProvenanceDatabase } from "@/postgres/testing/postgres-provenance-subject.ts";
-import { openServer, SERVER_URL, type TestServer } from "./open-server.ts";
+import {
+  onServer,
+  openServer,
+  SERVER_URL,
+  type TestServer,
+} from "./open-server.ts";
 
 const { quad, namedNode, literal } = DataFactory;
 const WRITERS = 4;
@@ -30,18 +36,6 @@ const importOf = (quads: ReturnType<typeof fact>[]) => ({
 
 const failures = (report: ParityReport) =>
   report.results.flatMap((r) => r.failures.map((f) => `${r.name}: ${f}`));
-
-/** onServer runs a test in its own schema, and skips it without a server. */
-function onServer(name: string, run: (server: TestServer) => Promise<void>) {
-  test(`real Postgres: ${name}`, { skip: !SERVER_URL }, async () => {
-    const server = await openServer();
-    try {
-      await run(server);
-    } finally {
-      await server.close();
-    }
-  });
-}
 
 onServer("a world round-trips through the public SDK", async (server) => {
   const sql = server.connect();

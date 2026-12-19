@@ -132,6 +132,34 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 2s --health-timeout 5s
           --health-retries 30
+      # Transaction mode, as hosted Postgres uses. Four server connections, so
+      # the tests have to share them.
+      pgbouncer:
+        image: edoburu/pgbouncer:v1.26.2-p0@sha256:001ba8507c02529935f25116d7ca678b95a1112c7b1d8b682f6d986b8c76f28c
+        env:
+          DB_HOST: postgres
+          DB_USER: postgres
+          DB_PASSWORD: unused
+          AUTH_TYPE: trust
+          POOL_MODE: transaction
+          DEFAULT_POOL_SIZE: 4
+          MAX_CLIENT_CONN: 500
+        ports:
+          - 6432:5432
+      # The same without support for named prepared statements, as older poolers are.
+      pgbouncer-unprepared:
+        image: edoburu/pgbouncer:v1.26.2-p0@sha256:001ba8507c02529935f25116d7ca678b95a1112c7b1d8b682f6d986b8c76f28c
+        env:
+          DB_HOST: postgres
+          DB_USER: postgres
+          DB_PASSWORD: unused
+          AUTH_TYPE: trust
+          POOL_MODE: transaction
+          DEFAULT_POOL_SIZE: 4
+          MAX_CLIENT_CONN: 500
+          MAX_PREPARED_STATEMENTS: 0
+        ports:
+          - 6433:5432
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -139,10 +167,30 @@ jobs:
           bun-version: "1.x"
       - run: bun install --frozen-lockfile --ignore-scripts
       - run: bun run build
-      - run: bun run test src/postgres/real-server
+      - name: Test on the server itself
+        run: bun run test src/postgres/real-server
         working-directory: packages/postgres
         env:
           WORLDS_POSTGRES_URL: postgres://postgres@localhost:5432/postgres
+      - name: Test through PgBouncer
+        run: bun run test src/postgres/real-server
+        working-directory: packages/postgres
+        env:
+          WORLDS_POSTGRES_URL: postgres://postgres@localhost:6432/postgres
+      - name: Test through PgBouncer without prepared statements
+        run: bun run test src/postgres/real-server
+        working-directory: packages/postgres
+        env:
+          WORLDS_POSTGRES_URL: postgres://postgres@localhost:6433/postgres
+      - name: Check that both poolers ran in transaction mode
+        run: |
+          for port in 6432 6433; do
+            admin="psql -h localhost -p $port -U postgres -At pgbouncer"
+            $admin -c "SHOW VERSION"
+            $admin -c "SHOW CONFIG" | grep -E "^(pool_mode|max_prepared_statements|default_pool_size)"
+            $admin -c "SHOW CONFIG" | grep -q "^pool_mode|transaction"
+            $admin -c "SHOW STATS_TOTALS"
+          done
 
   libsql-server:
     runs-on: ubuntu-latest

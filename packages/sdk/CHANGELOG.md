@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.3
+
+### Patch Changes
+
+- 1479fc8: `/testing` adds `checkConcurrentWriters`, `checkHistoryAgrees` and `writeRandomCommits`, which test that a store keeps one true history while several connections write at once. `/rdfjs` adds `planStoredProvenance`, which works out a commit's records inside the store's own transaction.
+
 ## 0.16.2
 
 ### Patch Changes

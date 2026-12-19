@@ -1,5 +1,14 @@
 # @wazootech/worlds-libsql
 
+## 0.16.3
+
+### Patch Changes
+
+- 1479fc8: Fix clients failing with `malformed database schema` when several open an empty remote database at once. Opening a database no longer leaves a moment in which another client's new text misses the search index.
+- Updated dependencies [1479fc8]
+  - @wazootech/worlds-sdk@0.16.3
+  - @wazootech/worlds-sqlite@0.16.3
+
 ## 0.16.2
 
 ### Patch Changes

@@ -25,6 +25,7 @@ import type {
   SearchRequest,
   SearchResponse,
 } from "./search-index/mod.ts";
+import { PROVENANCE_OFF_MESSAGE } from "./quad-store/mod.ts";
 import { asHistoryHandler } from "./as-history-handler.ts";
 
 /**
@@ -177,7 +178,7 @@ export class WorldsSdk implements WorldsSdkInterface {
     const handler =
       this.options.provenance ?? asProvenanceHandler(this.options.quadStore);
     if (!handler) {
-      throw new Error("Provenance is not configured.");
+      throw new Error(PROVENANCE_OFF_MESSAGE);
     }
     const { limit } = request;
     if (limit !== undefined && !(Number.isSafeInteger(limit) && limit > 0)) {

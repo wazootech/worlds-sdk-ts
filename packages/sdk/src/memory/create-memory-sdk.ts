@@ -1,11 +1,20 @@
 import { WorldsSdk } from "@/client/client.ts";
-import { sparqlTransaction } from "@/client/quad-store/mod.ts";
+import {
+  type ProvenanceOptions,
+  sparqlTransaction,
+} from "@/client/quad-store/mod.ts";
 import { RdfjsQuadStore, RdfjsSearchIndex } from "@/rdfjs/mod.ts";
 import { MemoryStore, WazooSparqlEngine } from "@wazootech/sparql-engine";
 
 /** CreateMemoryWorldsSdkOptions configures createMemoryWorldsSdk. */
 export interface CreateMemoryWorldsSdkOptions {
-  /** history turns history on from the start (see WorldsSdk.startHistory). */
+  /**
+   * provenance turns provenance on, as in every store. Off by default:
+   * `provenance()` and every history call reject.
+   */
+  provenance?: ProvenanceOptions;
+
+  /** history turns history on from the start (see WorldsSdk.startHistory). It needs provenance. */
   history?: boolean;
 }
 
@@ -29,11 +38,15 @@ export function createMemoryWorldsSdk(
   options?: CreateMemoryWorldsSdkOptions,
 ): WorldsSdk {
   const store = new MemoryStore();
-  const quadStore = new RdfjsQuadStore({ store, history: options?.history });
+  const quadStore = new RdfjsQuadStore({
+    store,
+    provenance: options?.provenance,
+    history: options?.history,
+  });
   return new WorldsSdk({
     quadStore,
-    // SPARQL UPDATE commits through the quad store, so it records provenance
-    // as imports do.
+    // SPARQL UPDATE commits through the quad store, so with provenance on it
+    // records provenance as imports do.
     sparqlEngine: new WazooSparqlEngine({
       store,
       createTransaction: () => sparqlTransaction(quadStore.createTransaction()),

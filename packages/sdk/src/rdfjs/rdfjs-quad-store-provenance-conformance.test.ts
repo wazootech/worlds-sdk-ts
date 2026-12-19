@@ -20,6 +20,7 @@ function createSubject(): ProvenanceConformanceSubject {
   const write = createRdfjsStoreCommitHandler(store);
   let failNext = false;
   const quadStore = new RdfjsQuadStore({
+    provenance: { enabled: true },
     store,
     commit: (patch, context) => {
       if (!failNext) return write(patch, context);
@@ -92,8 +93,8 @@ test("recordPatchProvenance - a raw patch deleting and re-adding a stored quad r
   expect(await provenanceStore.list()).toStrictEqual([]);
 });
 
-test("RdfjsQuadStore - works with no options and records provenance", async () => {
-  const quadStore = new RdfjsQuadStore();
+test("RdfjsQuadStore - records provenance with only provenance on", async () => {
+  const quadStore = new RdfjsQuadStore({ provenance: { enabled: true } });
   const stored = DataFactory.quad(
     DataFactory.namedNode("urn:s"),
     DataFactory.namedNode("urn:p"),
@@ -104,4 +105,24 @@ test("RdfjsQuadStore - works with no options and records provenance", async () =
   expect(records.map((record) => record.quadId)).toStrictEqual([
     hashQuad(stored),
   ]);
+});
+
+test("RdfjsQuadStore - with no options, records nothing and refuses provenance and history", async () => {
+  const quadStore = new RdfjsQuadStore();
+  const stored = DataFactory.quad(
+    DataFactory.namedNode("urn:s"),
+    DataFactory.namedNode("urn:p"),
+    DataFactory.literal("o"),
+  );
+  const result = await quadStore.import({
+    source: { kind: "quads", quads: [stored] },
+  });
+  expect(result).toStrictEqual({});
+  expect(await quadStore.provenanceStore.list()).toStrictEqual([]);
+  await expect(quadStore.provenanceQuery({})).rejects.toThrow(
+    /^Provenance is not configured\.$/,
+  );
+  await expect(quadStore.historyStart()).rejects.toThrow(
+    /^History is not configured: turn on provenance\.$/,
+  );
 });

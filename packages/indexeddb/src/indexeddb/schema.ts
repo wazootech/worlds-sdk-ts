@@ -3,9 +3,18 @@ import { rekeyQuads } from "@/indexeddb/rdfjs-store/rekey-quads.ts";
 /**
  * DB_VERSION is the one schema version both stores open the database at.
  * Version 3 re-keys quads to the engine's termKey (see rekeyQuads). Version 4
- * adds the provenance object store.
+ * adds the provenance object store, and version 5 the two history stores.
  */
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
+
+/** HISTORY_START_STORE holds the history start mark under the key "mark", as the SQL table `history_start` does. */
+export const HISTORY_START_STORE = "history_start";
+
+/** HISTORY_MARK_KEY is the key of the start mark in HISTORY_START_STORE. */
+export const HISTORY_MARK_KEY = "mark";
+
+/** HISTORY_REMOVED_STORE holds the text of facts removed while history is on, keyed by quad ID, as `history_removed` does. */
+export const HISTORY_REMOVED_STORE = "history_removed";
 
 /** QUADS_INDEX_NAMES are the positional indexes on the quad object store. */
 const QUADS_INDEX_NAMES = ["skey", "pkey", "okey", "gkey"] as const;
@@ -55,6 +64,12 @@ export function upgradeSchema(
     chunks.createIndex("quad_id", "quad_id");
   }
   createProvenanceStore(db, names.provenanceStoreName ?? "provenance");
+  if (!db.objectStoreNames.contains(HISTORY_START_STORE)) {
+    db.createObjectStore(HISTORY_START_STORE);
+  }
+  if (!db.objectStoreNames.contains(HISTORY_REMOVED_STORE)) {
+    db.createObjectStore(HISTORY_REMOVED_STORE, { keyPath: "quadId" });
+  }
 }
 
 /**

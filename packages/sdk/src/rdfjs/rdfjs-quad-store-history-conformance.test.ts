@@ -23,6 +23,7 @@ function createSubject(options?: { history?: boolean }) {
   const write = createRdfjsStoreCommitHandler(store);
   let failNext = false;
   const quadStore = new RdfjsQuadStore({
+    provenance: { enabled: true },
     store,
     history: options?.history,
     commit: (patch, context) => {
@@ -161,6 +162,7 @@ test("history suite - erasing only from the store fails the erase cases", async 
 test("RdfjsQuadStore - erase refuses, and changes nothing, without an erasable provenance store", async () => {
   const inner = new InMemoryProvenanceStore();
   const quadStore = new RdfjsQuadStore({
+    provenance: { enabled: true },
     provenanceStore: {
       record: (input) => inner.record(input),
       list: (query) => inner.list(query),

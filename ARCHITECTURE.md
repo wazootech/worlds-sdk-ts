@@ -79,8 +79,11 @@ A change to storage behavior goes down the layers in this order:
    needs.
 
 Starting from the hosted backend instead leaves the others behind. This
-happened with provenance: today only `worlds-cloudflare` and the in-memory store
-record it, and only the in-memory store keeps history (#221).
+happened with provenance (#221): it reached `worlds-cloudflare` and the
+in-memory store first. In every store it is off unless the SDK is created with
+`provenance: { enabled: true }`; while it is off, `provenance()` and every
+history call reject with the SDK's `PROVENANCE_OFF_MESSAGE` and
+`HISTORY_OFF_MESSAGE`.
 
 ## Runtime model
 

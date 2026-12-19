@@ -1,11 +1,16 @@
 import { expect, test } from "bun:test";
 import { DataFactory } from "n3";
+import { MemoryStore } from "@wazootech/sparql-engine";
 import {
   hashQuad,
   HistoryUnavailableError,
   InMemoryProvenanceStore,
 } from "@/client/quad-store/mod.ts";
-import { eraseFacts, InMemoryHistory } from "./rdfjs-quad-store-history.ts";
+import {
+  eraseFacts,
+  InMemoryHistory,
+  readPastState,
+} from "./rdfjs-quad-store-history.ts";
 
 const a = DataFactory.quad(
   DataFactory.namedNode("urn:s"),
@@ -13,49 +18,60 @@ const a = DataFactory.quad(
   DataFactory.literal("a"),
 );
 
-test("InMemoryHistory - text removed before history started is not kept", () => {
+/** readBeforeRemoval reads the state before a later removal of `a`, which needs its kept text. */
+async function readBeforeRemoval(history: InMemoryHistory) {
+  const recordedAt = new Date(Date.now() + 60_000).toISOString();
+  const provenanceStore = new InMemoryProvenanceStore();
+  await provenanceStore.record({
+    quadId: hashQuad(a),
+    recordedAt,
+    type: "remove",
+  });
+  const source = { store: new MemoryStore(), provenanceStore, history };
+  return await readPastState(source, { at: new Date().toISOString() });
+}
+
+const mark = () => ({ startedAt: new Date().toISOString(), fromRecord: 0 });
+
+test("InMemoryHistory - text removed before history started is not kept", async () => {
   const history = new InMemoryHistory();
-  history.keep([a]);
-  history.start(0);
-  const later = new Date(Date.now() + 60_000).toISOString();
-  const records = [
-    { quadId: hashQuad(a), recordedAt: later, type: "remove" as const },
-  ];
-  expect(() =>
-    history.stateAt({ at: new Date().toISOString() }, [], records),
-  ).toThrow(HistoryUnavailableError);
+  await history.keep([a]);
+  await history.start(mark());
+  await expect(readBeforeRemoval(history)).rejects.toThrow(
+    HistoryUnavailableError,
+  );
 });
 
-test("InMemoryHistory - stopping drops the kept text", () => {
+test("InMemoryHistory - with the text kept, the past state is read", async () => {
   const history = new InMemoryHistory();
-  history.start(0);
-  history.keep([a]);
-  history.stop();
-  expect(history.startMark()).toBeNull();
-  history.start(0);
-  const later = new Date(Date.now() + 60_000).toISOString();
-  const records = [
-    { quadId: hashQuad(a), recordedAt: later, type: "remove" as const },
-  ];
-  expect(() =>
-    history.stateAt({ at: new Date().toISOString() }, [], records),
-  ).toThrow(HistoryUnavailableError);
+  await history.start(mark());
+  await history.keep([a]);
+  expect(await readBeforeRemoval(history)).toStrictEqual([a]);
+});
+
+test("InMemoryHistory - stopping drops the kept text, and start keeps the first mark", async () => {
+  const history = new InMemoryHistory();
+  const first = await history.start(mark());
+  expect(await history.start({ ...mark(), fromRecord: 5 })).toBe(first);
+  await history.keep([a]);
+  await history.stop();
+  expect(await history.mark()).toBeNull();
+  await history.start(mark());
+  await expect(readBeforeRemoval(history)).rejects.toThrow(
+    HistoryUnavailableError,
+  );
 });
 
 test("eraseFacts - drops the kept text of an erased fact", async () => {
   const history = new InMemoryHistory();
-  history.start(0);
-  history.keep([a]);
+  await history.start(mark());
+  await history.keep([a]);
   const provenanceStore = new InMemoryProvenanceStore();
   await eraseFacts(
     { write: () => Promise.resolve(), provenanceStore, history },
     [a],
   );
-  const later = new Date(Date.now() + 60_000).toISOString();
-  const records = [
-    { quadId: hashQuad(a), recordedAt: later, type: "remove" as const },
-  ];
-  expect(() =>
-    history.stateAt({ at: new Date().toISOString() }, [], records),
-  ).toThrow(HistoryUnavailableError);
+  await expect(readBeforeRemoval(history)).rejects.toThrow(
+    HistoryUnavailableError,
+  );
 });

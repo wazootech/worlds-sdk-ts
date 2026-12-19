@@ -184,14 +184,19 @@ Versions before 0.16.0 were published from the old `wazootech-archive/worlds-ind
   failed write leaves the prior quads and chunks untouched. Embedding cannot run
   inside the transaction, since IndexedDB transactions auto-commit across an
   await of a non-IndexedDB promise.
-- **Provenance and history** — every commit (imports and SPARQL updates)
-  writes its provenance records to a `provenance` object store in the same
-  IndexedDB transaction as its quads, so a failed commit records nothing.
-  `IdbProvenanceStore` reads them back, and they survive reopening the
-  database. What a commit records is the SDK's (`planPatchProvenance`): only
-  real changes, one commit ID per commit. History (`startHistory`, `stateAt`)
-  keeps the text of removed facts in memory, as the SDK's in-memory store does,
-  so it lasts until the page reloads.
+- **Provenance and history** — off by default, as in every store. With
+  `createIndexeddbWorldsSdk({ dbName, provenance: { enabled: true } })`, every
+  commit (imports and SPARQL updates) writes its provenance records to a
+  `provenance` object store in the same IndexedDB transaction as its quads, so
+  a failed commit records nothing. `IdbProvenanceStore` reads them back. What a
+  commit records is the SDK's (`planPatchProvenance`): only real changes, one
+  commit ID per commit. History (`startHistory`, `stateAt`) keeps its start
+  mark in `history_start` and, in the same transaction as each commit, the text
+  of removed facts in `history_removed` (`IdbHistory`), as the SQL stores keep
+  their `history_start` and `history_removed` tables. Records and history
+  survive reopening the database. Without provenance, `provenance()` and every
+  history call reject, and a write turns off any history another SDK started
+  on the database, since no past state would be complete.
 - **Async surface** — IndexedDB is inherently asynchronous: `match()` returns an
   async cursor-backed RDF/JS stream (the engine and SDK already read async
   streams), `countQuads()`/`getQuads()` return promises, and `size` is a live

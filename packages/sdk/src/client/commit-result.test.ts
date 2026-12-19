@@ -12,7 +12,7 @@ const red = quad(namedNode("urn:car"), namedNode("urn:color"), literal("red"));
 const importRed: ImportRequest = { source: { kind: "quads", quads: [red] } };
 
 test("import - returns the commit ID its records carry", async () => {
-  const sdk = createMemoryWorldsSdk();
+  const sdk = createMemoryWorldsSdk({ provenance: { enabled: true } });
   const { commitId } = await sdk.import(importRed);
   const [{ records }] = (await sdk.provenance({})).results;
   expect(commitId).toBeString();

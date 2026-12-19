@@ -21,7 +21,7 @@ const fixtureQuad2 = quad(
 
 function createTestClient(store: Store): WorldsSdk {
   return new WorldsSdk({
-    quadStore: new RdfjsQuadStore({ store }),
+    quadStore: new RdfjsQuadStore({ provenance: { enabled: true }, store }),
   });
 }
 
@@ -124,7 +124,10 @@ test("WorldsSdk.provenance returns empty records for pre-provenance quads", asyn
 
 test("WorldsSdk.provenance walks the supersedes chain in both directions", async () => {
   const store = new Store();
-  const quadStore = new RdfjsQuadStore({ store });
+  const quadStore = new RdfjsQuadStore({
+    provenance: { enabled: true },
+    store,
+  });
   const client = new WorldsSdk({ quadStore });
 
   await client.import({

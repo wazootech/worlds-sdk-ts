@@ -8,6 +8,7 @@ import {
   type SearchIndexOnImport,
 } from "@wazootech/worlds-sdk/search-index";
 import {
+  type ProvenanceOptions,
   type QuadCriteria,
   sparqlTransaction,
 } from "@wazootech/worlds-sdk/quad-store";
@@ -36,6 +37,12 @@ export interface IndexeddbWorldsSdkOptions {
 
   /** Object store name for provenance records (defaults to "provenance"). */
   provenanceStoreName?: string;
+
+  /**
+   * provenance turns provenance on, as in every store. Off by default: no
+   * record is written, `provenance()` rejects, and so does every history call.
+   */
+  provenance?: ProvenanceOptions;
 
   /**
    * textSplitter splits long literal values into chunk rows for search.
@@ -90,9 +97,10 @@ export interface IndexeddbWorldsSdkOptions {
  * quad store. When a `textSplitter` is provided, the SDK uses
  * `IndexeddbSearchIndex` for JS-side hybrid search (TF-IDF keyword scoring
  * + cosine vector similarity, fused with RRF k=60). When no textSplitter is
- * provided, the scan-based `RdfjsSearchIndex` is used as a fallback. Every
- * commit records provenance in the same IndexedDB transaction as its quads,
- * in the database's provenance object store (see IdbProvenanceStore).
+ * provided, the scan-based `RdfjsSearchIndex` is used as a fallback. With
+ * `provenance: { enabled: true }`, every commit records provenance in the same
+ * IndexedDB transaction as its quads (see IdbProvenanceStore), and history is
+ * kept on disk too (see IdbHistory).
  */
 export async function createIndexeddbWorldsSdk(
   options: IndexeddbWorldsSdkOptions,
@@ -151,10 +159,10 @@ export async function createIndexeddbWorldsSdk(
     include: options.include,
     exclude: options.exclude,
     reindex: () => index!.reindex(),
-    provenance: true,
+    provenance: options.provenance?.enabled === true,
   });
 
-  const quadStore = createIdbQuadStore(store, commit);
+  const quadStore = createIdbQuadStore(store, commit, options.provenance);
   return new WorldsSdk({
     quadStore,
     sparqlEngine:

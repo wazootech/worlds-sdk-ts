@@ -54,12 +54,16 @@ export interface ProjectingCommitOptions extends QuadFilter {
 
 /**
  * ProjectingCommit commits one patch and returns the provenance it recorded.
- * With `record` false it records none, as erasing needs.
+ * Recording, it also keeps the text of the facts it records as removed, if
+ * history is on, in the same transaction. With `record` false it records
+ * none, as erasing needs; with `endHistory` it also turns history off, as a
+ * write made with provenance off must, since no past state is complete.
  */
 export type ProjectingCommit = (
   patch: Patch,
   context?: TransactionContext,
   record?: boolean,
+  endHistory?: boolean,
 ) => Promise<RecordedProvenance>;
 
 /**
@@ -77,8 +81,8 @@ export type ProjectingCommit = (
  *    here, by default, before anything is written);
  * 2. this function then works out the commit's provenance records, if on, and
  *    writes the quads, the deleted quads' chunks (all chunks on a replace
- *    import), the new chunk rows and the records in ONE IndexedDB readwrite
- *    transaction;
+ *    import), the new chunk rows, the records and, with history on, the text
+ *    of removed facts in ONE IndexedDB readwrite transaction;
  * 3. a deferred import reindexes once afterwards instead of projecting.
  *
  * Embedding is step 1 because a transaction auto-commits across an await of a
@@ -92,7 +96,7 @@ export function createProjectingCommit(
   options: ProjectingCommitOptions,
 ): ProjectingCommit {
   const { store, chunkStore, projector } = options;
-  return async (patch, context, record = true) => {
+  return async (patch, context, record = true, endHistory = false) => {
     // ftsValueOf and vectorDimensions are not forwarded on purpose: either
     // would change the vectors IndexedDB stores (see buildChunkRecords).
     const { prepared, plan, novel, rows, replacing } = await prepareCommit(
@@ -133,6 +137,9 @@ export function createProjectingCommit(
         storeName: provenanceStoreNameOf(store),
         records: recorded.records,
       },
+      history: endHistory
+        ? { end: true }
+        : recorded && { removed: recorded.removed },
     });
     if (plan.reindexAfterCommit && projector) await options.reindex?.();
     return recorded ?? { removed: [] };

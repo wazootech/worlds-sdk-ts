@@ -1,5 +1,10 @@
 import type { ProvenanceRecord } from "@wazootech/worlds-sdk/quad-store";
 import { type ChunkWrite, writeChunks } from "./chunk-write.ts";
+import {
+  HISTORY_STORES,
+  type HistoryWrite,
+  writeHistory,
+} from "./history-rows.ts";
 
 /** ProvenanceWrite is the provenance side of one commit. */
 export interface ProvenanceWrite {
@@ -21,18 +26,24 @@ export interface CommitRows {
 
   /** provenance are the commit's provenance records. */
   provenance?: ProvenanceWrite;
+
+  /** history is the commit's history side: removed text to keep, or the end of history. */
+  history?: HistoryWrite;
 }
 
 /** commitRowStores names the object stores `rows` writes to. */
 export function commitRowStores(rows?: CommitRows): string[] {
-  return [rows?.chunks?.chunkStoreName, rows?.provenance?.storeName].filter(
-    (name): name is string => name !== undefined,
-  );
+  return [
+    rows?.chunks?.chunkStoreName,
+    rows?.provenance?.storeName,
+    ...(rows?.history ? HISTORY_STORES : []),
+  ].filter((name): name is string => name !== undefined);
 }
 
 /** writeCommitRows queues `rows` on `tx`, which must cover commitRowStores(rows). */
 export function writeCommitRows(tx: IDBTransaction, rows?: CommitRows): void {
   if (rows?.chunks) writeChunks(tx, rows.chunks);
+  if (rows?.history) writeHistory(tx, rows.history);
   if (!rows?.provenance) return;
   const store = tx.objectStore(rows.provenance.storeName);
   for (const record of rows.provenance.records) store.add(toStored(record));

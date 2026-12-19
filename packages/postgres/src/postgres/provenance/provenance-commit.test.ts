@@ -269,3 +269,57 @@ test("provenance tables use the SQL stores' suffixes", async () => {
     await sql.end();
   }
 });
+
+/** starFact has a triple term as its subject, so it has no quad ID. */
+const starFact = quad(
+  quad(namedNode("urn:t:s"), namedNode("urn:t:p"), literal("o")) as never,
+  namedNode("urn:t:said"),
+  literal("by me"),
+);
+
+test("a quad without an ID is skipped by provenance and kept in past states", async () => {
+  const { store, quadStore, subject } = await database.world();
+  await subject.startHistory();
+  store.addQuad(starFact);
+  await store.flush();
+  await subject.commit({ insertions: [fact("a")], deletions: [] });
+  const { results } = await quadStore.provenanceQuery({});
+  assert.deepStrictEqual(
+    results.map((result) => result.quad.subject.value),
+    ["urn:t:a"],
+  );
+  const now = await subject.stateAt({ at: new Date().toISOString() });
+  assert.strictEqual(now.quads.length, 2);
+});
+
+test("a replace import wipes a quad without an ID and records the others", async () => {
+  const { store, subject } = await database.world();
+  await subject.startHistory();
+  store.addQuad(starFact);
+  await store.flush();
+  await subject.commit({ insertions: [fact("a")], deletions: [] });
+  const [added] = await subject.records();
+  const replace = { importMode: "replace" } as const;
+  await subject.commit({ insertions: [fact("b")], deletions: [] }, replace);
+  const types = (await subject.records()).map((record) => record.type);
+  assert.deepStrictEqual(types, ["write", "remove", "write"]);
+  const past = await subject.stateAt({ commitId: added!.commitId! });
+  assert.deepStrictEqual(
+    past.quads.map((q) => q.subject.value),
+    ["urn:t:a"],
+  );
+});
+
+test("erase takes out a quad without an ID along with the others", async () => {
+  const { store, subject } = await database.world();
+  store.addQuad(starFact);
+  await store.flush();
+  await subject.commit({ insertions: [fact("a")], deletions: [] });
+  await subject.erase([starFact, fact("a")]);
+  assert.deepStrictEqual(await subject.storedQuads(), []);
+  assert.deepStrictEqual(await subject.records(), []);
+  store.addQuad(starFact);
+  await store.flush();
+  await subject.erase([starFact]);
+  assert.deepStrictEqual(await subject.storedQuads(), []);
+});

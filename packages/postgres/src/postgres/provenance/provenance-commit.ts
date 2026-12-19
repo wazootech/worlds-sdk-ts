@@ -14,6 +14,7 @@ import {
   type PostgresStatement,
   runStatements,
 } from "@/postgres/commit/postgres-commit-driver.ts";
+import { writeQuadRow } from "@/postgres/rdfjs-store/write-quad-row.ts";
 import type { PostgresSql } from "@/postgres/sql/postgres-sql.ts";
 import { PostgresProvenanceStore } from "./postgres-provenance-store.ts";
 import {
@@ -110,7 +111,8 @@ export function createProvenanceCommit(
 /**
  * createProvenanceErase returns an erase: it deletes the facts with their
  * chunk rows, their records, the links to them and their kept text, in one
- * transaction, and records nothing.
+ * transaction, and records nothing. The commit path hashes every quad, so a
+ * fact without an ID (see idOf) is deleted by its term keys instead.
  */
 export function createProvenanceErase(
   parts: ProvenanceCommitParts,
@@ -118,9 +120,14 @@ export function createProvenanceErase(
   const { tables } = parts;
   return async (quads) => {
     const quadIds = quads.flatMap((quad) => idOf(quad) ?? []);
-    const driver = inTransaction(parts, new Set(), async (tx, write) => {
+    const deletions = quads.filter((quad) => idOf(quad) !== null);
+    const withoutId = quads.filter((quad) => idOf(quad) === null);
+    const run = async (tx: Tx, write: () => Promise<void>) => {
       await lockWorld(tx, tables);
       await write();
+      for (const quad of withoutId) {
+        await writeQuadRow(tx, tables.quads, quad, true);
+      }
       await new PostgresProvenanceStore({
         sql: tx,
         tableName: tables.records,
@@ -129,8 +136,14 @@ export function createProvenanceErase(
         `DELETE FROM ${tables.removed} WHERE quad_id = ANY($1::text[])`,
         [quadIds],
       );
-    });
-    const patch = { insertions: [], deletions: [...quads] };
+    };
+    if (deletions.length === 0) {
+      // An empty patch writes nothing, so it would never open the transaction.
+      await parts.sql.begin((tx) => run(tx, () => Promise.resolve()));
+      return;
+    }
+    const driver = inTransaction(parts, new Set(), run);
+    const patch = { insertions: [], deletions };
     await commitSqlPatch(patch, undefined, driver, parts.dialect);
   };
 }

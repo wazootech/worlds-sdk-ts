@@ -5,7 +5,7 @@ import type {
   ProvenanceQueryResult,
   ProvenanceStore,
 } from "@wazootech/worlds-sdk/quad-store";
-import { hashQuad } from "@wazootech/worlds-sdk/quad-store";
+import { idOf } from "./record-commit.ts";
 
 /** QuadMatcher is the part of a quad store a provenance query reads quads with. */
 export interface QuadMatcher {
@@ -20,7 +20,8 @@ export interface QuadMatcher {
  * queryProvenance pairs each quad matching the pattern, up to the request's
  * limit, with its records and correction history, as RdfjsQuadStore does.
  * It stops reading at the limit.
- * Quads written before provenance was on come back with no records.
+ * Quads written before provenance was on come back with no records. A quad
+ * without an ID (see idOf) cannot have any, so it is left out.
  */
 export async function queryProvenance(
   store: QuadMatcher,
@@ -35,7 +36,8 @@ export async function queryProvenance(
   );
   const results: ProvenanceQueryResult[] = [];
   for await (const quad of quads) {
-    const quadId = hashQuad(quad);
+    const quadId = idOf(quad);
+    if (quadId === null) continue;
     results.push({
       quadId,
       quad,

@@ -8,6 +8,7 @@ import {
 } from "./history-conformance-cases.ts";
 import { stopCase } from "./history-conformance-stop-case.ts";
 import {
+  eraseBeforeStartCase,
   eraseCase,
   eraseWithoutHistoryCase,
 } from "./history-conformance-erase-cases.ts";
@@ -27,6 +28,7 @@ const historyCases: ConformanceCase<HistoryConformanceSuiteOptions>[] = [
   ["stopping history refuses earlier states", stopCase],
   ["erasing leaves no trace of a fact", eraseCase],
   ["erasing works with history off", eraseWithoutHistoryCase],
+  ["erasing a fact from before the start keeps history", eraseBeforeStartCase],
 ];
 
 /**

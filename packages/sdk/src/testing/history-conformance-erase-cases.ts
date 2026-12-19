@@ -8,6 +8,7 @@ import {
   checkStateAt,
   type HistoryCaseContext,
   lastCommitId,
+  nextMillisecond,
   stateKey,
 } from "./history-conformance-support.ts";
 
@@ -62,4 +63,26 @@ export async function eraseWithoutHistoryCase(
     ctx.fail(`want only b's record left, got ${describe(records)}`);
   }
   await checkRecordsMatchStore(ctx, subject, "after erasing");
+}
+
+/**
+ * eraseBeforeStartCase: erasing a fact recorded before history started leaves
+ * every state since then readable and right. The start mark must not count the
+ * erased records.
+ */
+export async function eraseBeforeStartCase(
+  ctx: HistoryCaseContext,
+): Promise<void> {
+  const subject = await ctx.create();
+  const [a, b] = [fact("a", "1"), fact("b", "1")];
+  const [c, d] = [fact("c", "1"), fact("d", "1")];
+  await subject.commit({ insertions: [a, b], deletions: [] });
+  const { startedAt } = await subject.startHistory();
+  await nextMillisecond();
+  await subject.commit({ insertions: [c], deletions: [] });
+  const first = await lastCommitId(subject);
+  await subject.commit({ insertions: [d], deletions: [b] });
+  await subject.erase([a]);
+  await checkStateAt(ctx, subject, { at: startedAt }, [b], "at the start");
+  await checkStateAt(ctx, subject, { commitId: first }, [b, c], "first commit");
 }

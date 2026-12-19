@@ -1,9 +1,10 @@
 import type * as rdfjs from "@rdfjs/types";
 import type { ProvenanceRecord } from "@wazootech/worlds-sdk/quad-store";
-import type {
-  HistoryLog,
-  HistoryMark,
-  HistorySnapshot,
+import {
+  type HistoryLog,
+  type HistoryMark,
+  type HistorySnapshot,
+  lowerMark,
 } from "@wazootech/worlds-sdk/rdfjs";
 import {
   type IndexeddbStore,
@@ -77,10 +78,19 @@ export class IdbHistory implements HistoryLog {
     await txDone(tx);
   }
 
-  public async forget(quadIds: readonly string[]): Promise<void> {
+  public async forget(
+    quadIds: readonly string[],
+    recordsBefore: number,
+  ): Promise<void> {
     const tx = await this.transaction("readwrite");
     const removed = tx.objectStore(HISTORY_REMOVED_STORE);
     for (const quadId of quadIds) removed.delete(quadId);
+    const marks = tx.objectStore(HISTORY_START_STORE);
+    const request = marks.get(MARK_KEY);
+    request.onsuccess = () => {
+      const mark = request.result as HistoryMark | undefined;
+      if (mark) marks.put(lowerMark(mark, recordsBefore), MARK_KEY);
+    };
     await txDone(tx);
   }
 

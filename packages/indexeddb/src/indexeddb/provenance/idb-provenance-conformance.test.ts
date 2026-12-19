@@ -81,7 +81,7 @@ test("history suite - IndexedDB passes every case", async () => {
   });
   assert.deepStrictEqual(failures(report), []);
   assert.deepStrictEqual(report.notes ?? [], []);
-  assert.deepStrictEqual(report.results.length, 8);
+  assert.deepStrictEqual(report.results.length, 9);
 });
 
 const on = { enabled: true };

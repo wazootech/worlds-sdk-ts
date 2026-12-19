@@ -11,12 +11,31 @@ import {
   HistoryUnavailableError,
   replayHistory,
 } from "@/client/quad-store/mod.ts";
-import { safeHashQuad } from "./rdfjs-quad-store-provenance.ts";
+import type { RdfjsStoreLike } from "@/client/quad-store/rdfjs-store-like.ts";
+import {
+  collectAllQuads,
+  safeHashQuad,
+} from "./rdfjs-quad-store-provenance.ts";
 
 /** HistoryMark is a history start mark and where its records begin. */
 export interface HistoryMark extends HistoryStart {
   /** fromRecord is how many provenance records were made before history started. */
   fromRecord: number;
+}
+
+/** HistorySnapshot is everything a past state is worked out from, at one moment. */
+export interface HistorySnapshot {
+  /** mark is the start mark, or null while history is off. */
+  mark: HistoryMark | null;
+
+  /** stored are the facts the store holds. */
+  stored: readonly rdfjs.Quad[];
+
+  /** records are all of the store's provenance records, oldest first. */
+  records: readonly ProvenanceRecord[];
+
+  /** removedQuads is the kept text of removed facts, by quad ID. */
+  removedQuads: ReadonlyMap<string, rdfjs.Quad>;
 }
 
 /**
@@ -29,7 +48,11 @@ export interface HistoryLog {
   /** mark returns the start mark, or null while history is off. */
   mark(): Promise<HistoryMark | null>;
 
-  /** start saves `mark` unless history is already on, and returns the saved mark. */
+  /**
+   * start saves `mark` unless history is already on, and returns the saved
+   * mark. A log that others can commit to meanwhile counts `fromRecord` again
+   * as it saves.
+   */
   start(mark: HistoryMark): Promise<HistoryMark>;
 
   /** stop turns history off and drops everything it kept. */
@@ -43,6 +66,12 @@ export interface HistoryLog {
 
   /** removedQuads returns the kept text of removed facts, by quad ID. */
   removedQuads(): Promise<ReadonlyMap<string, rdfjs.Quad>>;
+
+  /**
+   * snapshot reads everything at one moment. A log needs it only when others
+   * can commit to the store meanwhile, as another tab can to IndexedDB.
+   */
+  snapshot?(): Promise<HistorySnapshot>;
 }
 
 /** InMemoryHistory is the HistoryLog kept in memory, lost when the process ends. */
@@ -82,22 +111,34 @@ export class InMemoryHistory implements HistoryLog {
   }
 }
 
+/** HistorySource is where readPastState reads from in one RdfjsQuadStore. */
+export interface HistorySource {
+  store: RdfjsStoreLike;
+  provenanceStore: ProvenanceStore;
+  history: HistoryLog;
+}
+
 /**
- * readPastState replays `records`, all of the store's records, back to the
- * requested state. It rejects with HistoryUnavailableError while history is off.
+ * readPastState replays all of the store's records back to the requested
+ * state. It rejects with HistoryUnavailableError while history is off.
  */
 export async function readPastState(
-  log: HistoryLog,
+  source: HistorySource,
   request: HistoryRequest,
-  stored: readonly rdfjs.Quad[],
-  records: readonly ProvenanceRecord[],
 ): Promise<rdfjs.Quad[]> {
-  const mark = await log.mark();
+  const { store, provenanceStore, history } = source;
+  const { mark, stored, records, removedQuads } =
+    (await history.snapshot?.()) ?? {
+      mark: await history.mark(),
+      stored: await collectAllQuads(store),
+      records: await provenanceStore.list(),
+      removedQuads: await history.removedQuads(),
+    };
   if (!mark) throw new HistoryUnavailableError("History is off.");
   return replayHistory({
     stored,
     records: records.slice(mark.fromRecord),
-    removedQuads: await log.removedQuads(),
+    removedQuads,
     start: { startedAt: mark.startedAt },
     request,
   });

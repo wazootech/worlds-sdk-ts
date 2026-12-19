@@ -1,9 +1,18 @@
 import type * as rdfjs from "@rdfjs/types";
-import type { HistoryLog, HistoryMark } from "@wazootech/worlds-sdk/rdfjs";
+import type { ProvenanceRecord } from "@wazootech/worlds-sdk/quad-store";
+import type {
+  HistoryLog,
+  HistoryMark,
+  HistorySnapshot,
+} from "@wazootech/worlds-sdk/rdfjs";
 import {
   type IndexeddbStore,
   txDone,
 } from "@/indexeddb/rdfjs-store/indexeddb-store.ts";
+import {
+  fromQuadRow,
+  type QuadRow,
+} from "@/indexeddb/rdfjs-store/quad-record.ts";
 import {
   fromRemovedRow,
   HISTORY_STORES,
@@ -15,6 +24,7 @@ import {
   HISTORY_REMOVED_STORE,
   HISTORY_START_STORE,
 } from "@/indexeddb/schema.ts";
+import { provenanceStoreNameOf } from "./idb-provenance-store.ts";
 
 /**
  * IdbHistory is the durable HistoryLog: the start mark and the text of removed
@@ -33,15 +43,18 @@ export class IdbHistory implements HistoryLog {
     return (mark as HistoryMark | undefined) ?? null;
   }
 
+  /** start counts the records in the mark's own transaction, so no commit lands between. */
   public async start(mark: HistoryMark): Promise<HistoryMark> {
-    const tx = await this.transaction("readwrite");
+    const recordStore = provenanceStoreNameOf(this.store);
+    const tx = await this.transaction("readwrite", [recordStore]);
     const done = txDone(tx);
     const marks = tx.objectStore(HISTORY_START_STORE);
     let saved = mark;
     const request = marks.get(MARK_KEY);
-    request.onsuccess = () => {
-      if (request.result) saved = request.result as HistoryMark;
-      else marks.put(mark, MARK_KEY);
+    const count = tx.objectStore(recordStore).count();
+    count.onsuccess = () => {
+      saved = request.result ?? { ...mark, fromRecord: count.result };
+      marks.put(saved, MARK_KEY);
     };
     await done;
     return saved;
@@ -68,18 +81,49 @@ export class IdbHistory implements HistoryLog {
 
   public async removedQuads(): Promise<ReadonlyMap<string, rdfjs.Quad>> {
     const tx = await this.transaction("readonly");
-    const rows = await settle(tx.objectStore(HISTORY_REMOVED_STORE).getAll());
-    return new Map(
-      (rows as RemovedRow[]).map((row) => [row.quadId, fromRemovedRow(row)]),
-    );
+    return removedById(await all(tx, HISTORY_REMOVED_STORE));
   }
 
-  /** transaction opens both history stores once queued writes have committed. */
-  private async transaction(mode: IDBTransactionMode): Promise<IDBTransaction> {
+  /** snapshot reads the quads, records, mark and removed text in one transaction. */
+  public async snapshot(): Promise<HistorySnapshot> {
+    const quadStore = this.store.storeName;
+    const recordStore = provenanceStoreNameOf(this.store);
+    const tx = await this.transaction("readonly", [quadStore, recordStore]);
+    const [mark, rows, records, removed] = await Promise.all([
+      settle<HistoryMark | undefined>(
+        tx.objectStore(HISTORY_START_STORE).get(MARK_KEY),
+      ),
+      all<QuadRow>(tx, quadStore),
+      all<ProvenanceRecord>(tx, recordStore),
+      all<RemovedRow>(tx, HISTORY_REMOVED_STORE),
+    ]);
+    return {
+      mark: mark ?? null,
+      stored: rows.map(fromQuadRow),
+      records,
+      removedQuads: removedById(removed),
+    };
+  }
+
+  /** transaction opens the history stores, and `others`, once queued writes have committed. */
+  private async transaction(
+    mode: IDBTransactionMode,
+    others: string[] = [],
+  ): Promise<IDBTransaction> {
     await this.store.flush();
     const db = await this.store.openDb();
-    return db.transaction(HISTORY_STORES, mode);
+    return db.transaction([...HISTORY_STORES, ...others], mode);
   }
+}
+
+/** removedById keys the kept text of removed facts by quad ID. */
+function removedById(rows: RemovedRow[]): Map<string, rdfjs.Quad> {
+  return new Map(rows.map((row) => [row.quadId, fromRemovedRow(row)]));
+}
+
+/** all reads every row of one object store. */
+function all<T>(tx: IDBTransaction, storeName: string): Promise<T[]> {
+  return settle<T[]>(tx.objectStore(storeName).getAll());
 }
 
 /** settle resolves with a request's result. */

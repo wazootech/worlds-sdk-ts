@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { DataFactory } from "n3";
+import { MemoryStore } from "@wazootech/sparql-engine";
 import {
   hashQuad,
   HistoryUnavailableError,
@@ -18,12 +19,16 @@ const a = DataFactory.quad(
 );
 
 /** readBeforeRemoval reads the state before a later removal of `a`, which needs its kept text. */
-function readBeforeRemoval(history: InMemoryHistory) {
-  const later = new Date(Date.now() + 60_000).toISOString();
-  const records = [
-    { quadId: hashQuad(a), recordedAt: later, type: "remove" as const },
-  ];
-  return readPastState(history, { at: new Date().toISOString() }, [], records);
+async function readBeforeRemoval(history: InMemoryHistory) {
+  const recordedAt = new Date(Date.now() + 60_000).toISOString();
+  const provenanceStore = new InMemoryProvenanceStore();
+  await provenanceStore.record({
+    quadId: hashQuad(a),
+    recordedAt,
+    type: "remove",
+  });
+  const source = { store: new MemoryStore(), provenanceStore, history };
+  return await readPastState(source, { at: new Date().toISOString() });
 }
 
 const mark = () => ({ startedAt: new Date().toISOString(), fromRecord: 0 });

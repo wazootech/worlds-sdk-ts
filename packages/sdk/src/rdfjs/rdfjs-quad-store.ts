@@ -30,10 +30,7 @@ import type {
   ProvenanceQueryResponse,
   ProvenanceStore,
 } from "@/client/quad-store/mod.ts";
-import {
-  collectAllQuads,
-  type RecordedProvenance,
-} from "./rdfjs-quad-store-provenance.ts";
+import type { RecordedProvenance } from "./rdfjs-quad-store-provenance.ts";
 import { queryProvenance } from "./query-provenance.ts";
 import { planPatchProvenance } from "./plan-patch-provenance.ts";
 import {
@@ -47,7 +44,11 @@ export { recordPatchProvenance } from "./rdfjs-quad-store-provenance.ts";
 export { planPatchProvenance } from "./plan-patch-provenance.ts";
 export type { PlannedProvenance } from "./plan-patch-provenance.ts";
 export { InMemoryHistory } from "./rdfjs-quad-store-history.ts";
-export type { HistoryLog, HistoryMark } from "./rdfjs-quad-store-history.ts";
+export type {
+  HistoryLog,
+  HistoryMark,
+  HistorySnapshot,
+} from "./rdfjs-quad-store-history.ts";
 export type {
   RecordedProvenance,
   RecordPatchProvenanceOptions,
@@ -155,11 +156,9 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
   public stateAt(request: HistoryRequest): Promise<HistoryResponse> {
     return this.inHistory(async () => {
       checkHistoryRequest(request);
-      const stored = await collectAllQuads(this.store);
-      const records = await this.provenanceStore.list();
-      return {
-        quads: await readPastState(this.history, request, stored, records),
-      };
+      const { store, provenanceStore, history } = this;
+      const source = { store, provenanceStore, history };
+      return { quads: await readPastState(source, request) };
     });
   }
 

@@ -2,6 +2,7 @@
   ".": {
     "values": [
       "PGliteSql",
+      "PostgresProvenanceStore",
       "PostgresQuadStore",
       "PostgresRdfjsStore",
       "PostgresSearchIndex",
@@ -11,6 +12,8 @@
       "quoteFtsLanguage"
     ],
     "types": [
+      "PostgresProvenanceOptions",
+      "PostgresProvenanceStoreOptions",
       "PostgresQuadStoreOptions",
       "PostgresRdfjsStoreOptions",
       "PostgresSchemaOptions",
@@ -21,8 +24,12 @@
     ]
   },
   "./quad-store": {
-    "values": ["PostgresQuadStore"],
-    "types": ["PostgresQuadStoreOptions"]
+    "values": ["PostgresProvenanceStore", "PostgresQuadStore"],
+    "types": [
+      "PostgresProvenanceOptions",
+      "PostgresProvenanceStoreOptions",
+      "PostgresQuadStoreOptions"
+    ]
   },
   "./search-index": {
     "values": ["PostgresSearchIndex"],

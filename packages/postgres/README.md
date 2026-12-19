@@ -151,6 +151,19 @@ like any other, and keyword search matches them exactly. Values without U+0000
 are stored unchanged. Search chunk rows are search-only text, so there U+0000
 becomes U+FFFD, and a hybrid search result shows U+FFFD in its `text`.
 
+## Provenance and history
+
+Pass `provenance: { enabled: true }` to `createPostgresWorldsSdk` to record
+what each import and SPARQL update changes. Then `sdk.provenance(...)`,
+`startHistory`, `stateAt` and `erase` work as on the other Worlds stores. The
+records go into `<tableName>_provenance` in the same transaction as the quads,
+so a failed write records nothing. `<tableName>_history_start` holds the
+history start mark and `<tableName>_history_removed` the text of removed
+facts. Commits to one world wait on a lock in `<tableName>_history_start`, so
+writers in several processes keep the records true. With provenance on, the
+quads table name may be at most 47 bytes, so every derived name fits
+Postgres's 63-byte limit. Provenance is off by default.
+
 ## Parity
 
 `bun run ci` runs a full-corpus parity suite (`runParitySuite` from

@@ -20,10 +20,11 @@ import {
 
 /**
  * CommitConflictError says another process changed a quad between a commit's
- * planning and its transaction. Nothing was written; the commit runs once more.
+ * planning and its transaction. Nothing was written; the commit runs again.
  */
 export class CommitConflictError extends Error {
-  public constructor() {
+  /** missing are the keys (see quadKey) of the planned quads no longer stored. */
+  public constructor(public readonly missing: readonly string[]) {
     super("A stored quad changed while the commit was planned.");
     this.name = "CommitConflictError";
   }
@@ -67,9 +68,8 @@ export async function recordCommit(
   const { tables, patch, context } = input;
   const mark = await lockWorld(tx, tables);
   const stored = await readTouched(tx, input);
-  for (const key of input.held) {
-    if (!stored.has(key)) throw new CommitConflictError();
-  }
+  const missing = [...input.held].filter((key) => !stored.has(key));
+  if (missing.length > 0) throw new CommitConflictError(missing);
   const before = [...stored.values()];
   const [last] = await tx.unsafe<{ recorded_at: string }>(
     `SELECT recorded_at FROM ${tables.records} ORDER BY record_id DESC LIMIT 1`,

@@ -52,6 +52,7 @@ test("checkConcurrentWriters - reports lost records, lost facts and failed write
     storedQuads: async () => [],
   }));
   expect(await checkConcurrentWriters([lostFact])).toEqual([
+    "a finished commit is not stored",
     "the stored facts are not what the records say",
   ]);
 
@@ -61,5 +62,14 @@ test("checkConcurrentWriters - reports lost records, lost facts and failed write
   }));
   expect(await checkConcurrentWriters([failing])).toEqual([
     "writer 0: Error: deadlock",
+  ]);
+
+  const dropping = openSubject((subject) => ({
+    ...subject,
+    commit: () => Promise.resolve(),
+  }));
+  expect(await checkConcurrentWriters([dropping])).toEqual([
+    "a finished commit is not stored",
+    "a finished commit has no record",
   ]);
 });

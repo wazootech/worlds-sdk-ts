@@ -42,11 +42,12 @@ export interface PostgresCommitSummary extends SqlCommitSummary {
  * inTransaction returns `driver` with its first write batch, the commit's
  * whole write, run by `run` inside a transaction of its own. Later batches
  * (a deferred import's search rebuild) run as usual. It collects into `held`
- * the keys the commit's lookup found stored.
+ * the keys the commit's lookup found stored, leaving out those in `rewrite`.
  */
 function inTransaction(
   parts: ProvenanceCommitParts,
   held: Set<string>,
+  rewrite: ReadonlySet<string>,
   run: (tx: Tx, write: () => Promise<void>) => Promise<void>,
 ): SqlCommitDriver<PostgresStatement> {
   const { sql, driver } = parts;
@@ -55,8 +56,8 @@ function inTransaction(
     ...driver,
     lookupExisting: async (keys) => {
       const found = await driver.lookupExisting(keys);
-      found.forEach((key) => held.add(key));
-      return found;
+      for (const key of found) if (!rewrite.has(key)) held.add(key);
+      return new Set(held);
     },
     executeBatch: async (statements) => {
       if (!pending) return await driver.executeBatch(statements);
@@ -69,8 +70,8 @@ function inTransaction(
 /**
  * createProvenanceCommit returns a commit that records provenance in the same
  * transaction as its quads (see recordCommit). A commit that meets a conflict
- * runs once more, writing every quad of the patch whether it is stored or not,
- * so the second run cannot meet another one.
+ * runs again, writing the quads that had disappeared whether they are stored by
+ * then or not. Each conflict adds to those, so the runs end.
  */
 export function createProvenanceCommit(
   parts: ProvenanceCommitParts,
@@ -80,16 +81,15 @@ export function createProvenanceCommit(
 ) => Promise<PostgresCommitSummary> {
   const run = async (
     patch: Patch,
-    context?: TransactionContext,
-    rewrite = false,
+    context: TransactionContext | undefined,
+    rewrite: ReadonlySet<string>,
   ) => {
     const held = new Set<string>();
     let commitId: string | undefined;
-    const driver = inTransaction(parts, held, async (tx, write) => {
+    const driver = inTransaction(parts, held, rewrite, async (tx, write) => {
       const input = { tables: parts.tables, patch, context, held };
       commitId = await recordCommit(tx, input, write);
     });
-    if (rewrite) driver.lookupExisting = () => Promise.resolve(new Set());
     const summary = await commitSqlPatch(
       patch,
       context,
@@ -100,11 +100,14 @@ export function createProvenanceCommit(
     return commitId === undefined ? summary : { ...summary, commitId };
   };
   return async (patch, context) => {
-    try {
-      return await run(patch, context);
-    } catch (error) {
-      if (!(error instanceof CommitConflictError)) throw error;
-      return await run(patch, context, true);
+    const rewrite = new Set<string>();
+    for (;;) {
+      try {
+        return await run(patch, context, rewrite);
+      } catch (error) {
+        if (!(error instanceof CommitConflictError)) throw error;
+        error.missing.forEach((key) => rewrite.add(key));
+      }
     }
   };
 }
@@ -143,7 +146,7 @@ export function createProvenanceErase(
       await parts.sql.begin((tx) => run(tx, () => Promise.resolve()));
       return;
     }
-    const driver = inTransaction(parts, new Set(), run);
+    const driver = inTransaction(parts, new Set(), new Set(), run);
     const patch = { insertions: [], deletions };
     await commitSqlPatch(patch, undefined, driver, parts.dialect);
   };

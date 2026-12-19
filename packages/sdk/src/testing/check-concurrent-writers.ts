@@ -1,3 +1,5 @@
+import { hashQuad } from "@/client/quad-store/mod.ts";
+import { fact } from "./provenance-conformance-support.ts";
 import { randomCommit, seeded } from "./provenance-conformance-random-case.ts";
 import { lastCommitId, stateKey } from "./history-conformance-support.ts";
 import type { HistoryConformanceSubject } from "./history-conformance-types.ts";
@@ -62,6 +64,7 @@ export async function checkConcurrentWriters(
   }
   writing = false;
   await reading;
+  if (failures.length === 0) failures.push(...(await checkLastWrite(subjects)));
   const states = statesByCommit(await reader.records(), []);
   for (const [commitId, read] of reads) {
     if (read !== states.get(commitId)) {
@@ -113,4 +116,21 @@ function statesByCommit(
     states.set(commitId ?? "", [...stored].sort().join(" "));
   }
   return states;
+}
+
+/** checkLastWrite makes one more commit, which must be there after it resolves. */
+async function checkLastWrite(
+  subjects: readonly HistoryConformanceSubject[],
+): Promise<string[]> {
+  const last = fact("last", "kept");
+  await subjects.at(-1)!.commit({ insertions: [last], deletions: [] });
+  const quadId = hashQuad(last);
+  const stored = (await subjects[0]!.storedQuads()).map(hashQuad);
+  const records = await subjects[0]!.records();
+  return [
+    ...(stored.includes(quadId) ? [] : ["a finished commit is not stored"]),
+    ...(records.some((r) => r.quadId === quadId)
+      ? []
+      : ["a finished commit has no record"]),
+  ];
 }

@@ -89,18 +89,35 @@ function migrateQuads(db: AnySyncSqliteHandle): void {
   }
 }
 
-/** addQuadIds adds the `quad_id` column if it is missing and fills it in. */
+/** QUAD_ID_PAGE_SIZE is how many rows addQuadIds reads at a time. */
+const QUAD_ID_PAGE_SIZE = 500;
+
+/**
+ * addQuadIds adds the `quad_id` column if it is missing and fills it in,
+ * reading the rows a page at a time by rowid so a large table is never held
+ * in memory at once. It runs inside migrateQuads's transaction.
+ */
 function addQuadIds(db: AnySyncSqliteHandle): void {
   if (!hasQuadIdColumn(db)) {
     db.exec("ALTER TABLE quads ADD COLUMN quad_id TEXT");
   }
-  const rows = db
-    .prepare("SELECT rowid, payload FROM quads WHERE quad_id IS NULL")
-    .all() as { rowid: number | bigint; payload: string }[];
+  const page = db.prepare(
+    "SELECT rowid, payload FROM quads WHERE rowid > ? AND quad_id IS NULL" +
+      " ORDER BY rowid LIMIT ?",
+  );
   const update = db.prepare("UPDATE quads SET quad_id = ? WHERE rowid = ?");
-  for (const row of rows) {
-    const quadId = quadIdOf(quadFromPayloadJson(row.payload));
-    if (quadId !== null) update.run(quadId, row.rowid);
+  let after: number | bigint = 0;
+  for (;;) {
+    const rows = page.all(after, QUAD_ID_PAGE_SIZE) as {
+      rowid: number | bigint;
+      payload: string;
+    }[];
+    for (const row of rows) {
+      const quadId = quadIdOf(quadFromPayloadJson(row.payload));
+      if (quadId !== null) update.run(quadId, row.rowid);
+    }
+    if (rows.length < QUAD_ID_PAGE_SIZE) return;
+    after = rows.at(-1)!.rowid;
   }
 }
 

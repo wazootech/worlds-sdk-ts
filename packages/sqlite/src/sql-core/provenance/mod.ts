@@ -41,4 +41,7 @@ export type {
   SqlProvenance,
   StoredQuadPage,
 } from "./create-sql-provenance.ts";
-export { HISTORY_OFF, HISTORY_OFF_MESSAGE } from "./history-off.ts";
+export {
+  HISTORY_OFF,
+  HISTORY_OFF_MESSAGE,
+} from "@wazootech/worlds-sdk/quad-store";

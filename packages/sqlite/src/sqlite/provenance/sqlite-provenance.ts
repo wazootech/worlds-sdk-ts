@@ -8,7 +8,10 @@ import {
   type StoredQuadWithId,
 } from "@/sql-core/mod.ts";
 import { createSqliteCommitDialect } from "@/sqlite/commit/sqlite-commit-dialect.ts";
-import { quadFromPayloadJson } from "@/sqlite/rdfjs-store/quad-payload.ts";
+import {
+  quadFromPayloadJson,
+  quadToPayloadJson,
+} from "@/sqlite/rdfjs-store/quad-payload.ts";
 import {
   buildMatchQuadsQuery,
   DEFAULT_SQLITE_MATCH_PAGE_SIZE,
@@ -24,7 +27,10 @@ import type { SqliteConnectionDriver } from "@/sqlite/sqlite-connection-driver.t
  * removed quad's text kept as its payload.
  */
 export const SQLITE_PROVENANCE: Required<
-  Pick<PlanSqlProvenanceOptions, "table" | "positionOf" | "keepColumns">
+  Pick<
+    PlanSqlProvenanceOptions,
+    "table" | "positionOf" | "keepColumns" | "keepRow"
+  >
 > = {
   table: { id: "quad_id", position: ["skey", "pkey", "gkey"] },
   positionOf: ({ subject, predicate, graph }) => [
@@ -33,6 +39,7 @@ export const SQLITE_PROVENANCE: Required<
     termKey(graph),
   ],
   keepColumns: ["payload"],
+  keepRow: (quad) => [quadToPayloadJson(quad)],
 };
 
 /** SqliteProvenanceOptions are what sqlite's provenance and history read from. */

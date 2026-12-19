@@ -18,13 +18,17 @@ test("a commit that runs again keeps the search rows of unchanged facts", async 
   const inner = await createPGliteSql();
   let sneak: (() => Promise<unknown>) | undefined;
   const sql: PostgresSql = {
-    unsafe: (query, params) => inner.unsafe(query, params),
-    begin: async (fn) => {
-      const write = sneak;
-      sneak = undefined;
-      await write?.();
-      return await inner.begin(fn);
+    unsafe: async <T>(query: string, params?: unknown[]) => {
+      const rows = await inner.unsafe<T>(query, params);
+      // Only the import's lookup of stored facts joins a recordset.
+      if (query.includes("JOIN json_to_recordset")) {
+        const write = sneak;
+        sneak = undefined;
+        await write?.();
+      }
+      return rows;
     },
+    begin: (fn) => inner.begin(fn),
     end: () => inner.end(),
   };
   const options = {
@@ -42,7 +46,8 @@ test("a commit that runs again keeps the search rows of unchanged facts", async 
     });
     // Between the import's lookup and its transaction, another process removes one fact.
     sneak = () => other.sparql({ query: 'DELETE WHERE { ?s ?p "pelican" }' });
-    await sdk.import(importOf("pelican", "heron"));
+    await sdk.import(importOf("pelican", "heron", "egret"));
+    assert.strictEqual(sneak, undefined, "the other process never wrote");
     const rows = await inner.unsafe<{ text: string }>(
       "SELECT text FROM worlds_search_chunks",
     );
@@ -51,7 +56,7 @@ test("a commit that runs again keeps the search rows of unchanged facts", async 
       ["heron"],
     );
     const stored = await inner.unsafe("SELECT 1 FROM worlds_quads");
-    assert.strictEqual(stored.length, 2);
+    assert.strictEqual(stored.length, 3);
   } finally {
     await inner.end();
   }

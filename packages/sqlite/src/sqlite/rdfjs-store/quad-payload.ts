@@ -18,3 +18,10 @@ export function quadToPayloadJson(quad: rdfjs.Quad): string {
 export function quadFromPayloadJson(payload: string): rdfjs.Quad {
   return fromQuadRecord(JSON.parse(payload) as QuadRecord);
 }
+
+/** quadsFromRows parses stored payloads one at a time, as they are pulled. */
+export function* quadsFromRows(
+  rows: ReadonlyArray<{ payload: string }>,
+): IterableIterator<rdfjs.Quad> {
+  for (const row of rows) yield quadFromPayloadJson(row.payload);
+}

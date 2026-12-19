@@ -30,4 +30,12 @@ export interface RdfjsStoreLike extends Omit<
     graph?: rdfjs.Term | RegExp | null,
   ): RdfjsEventSource;
   deleteGraph(graph: rdfjs.Quad_Graph | string): RdfjsEventSource;
+
+  /**
+   * hasMany says, for each of `quads` in order, whether the store holds exactly
+   * that quad, as a `match` on its four terms would. Optional: a store whose
+   * reads are queries answers here in a few of them, and without it the SDK
+   * calls `match` once per quad.
+   */
+  hasMany?(quads: readonly rdfjs.Quad[]): Promise<readonly boolean[]>;
 }

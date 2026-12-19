@@ -12,8 +12,8 @@ import {
   recordPatchProvenance,
   type RecordPatchProvenanceOptions,
   safeHashQuad,
-  storedIds,
 } from "./rdfjs-quad-store-provenance.ts";
+import { rememberQuadIds, storedIds } from "./stored-quad-ids.ts";
 
 /** PlannedProvenance is what one commit will record, worked out before it writes. */
 export interface PlannedProvenance extends RecordedProvenance {
@@ -34,13 +34,19 @@ export async function planPatchProvenance(
   context?: TransactionContext,
 ): Promise<PlannedProvenance> {
   const replacing = context?.importMode === "replace";
+  const quadIdOf = rememberQuadIds();
   const priorQuads = replacing ? await collectAllQuads(store) : [];
-  const existingQuadIds = await storedIds(
-    store,
-    replacing ? priorQuads : [...patch.insertions, ...patch.deletions],
-    replacing,
-  );
-  return await planAgainst({ patch, context, priorQuads, existingQuadIds });
+  const touched = [...patch.insertions, ...patch.deletions];
+  const existingQuadIds = replacing
+    ? new Set(priorQuads.map(quadIdOf).filter((id) => id !== null))
+    : await storedIds(store, touched, quadIdOf);
+  return await planAgainst({
+    patch,
+    context,
+    priorQuads,
+    existingQuadIds,
+    quadIdOf,
+  });
 }
 
 /**

@@ -1,5 +1,18 @@
 # @wazootech/worlds-indexeddb
 
+## 0.16.2
+
+### Patch Changes
+
+- 0940f5f: Erasing a fact recorded before history started no longer breaks past states in memory and in IndexedDB. Before, `stateAt` could return a wrong state or not find a commit.
+- d57d64c: The IndexedDB store now keeps provenance records in the database, written in the same transaction as the quads, so they survive a reload and a failed commit leaves none. The SDK adds `planPatchProvenance` and a `recordingCommit` option on `RdfjsQuadStore` for stores that write records with their quads.
+- e7c4229: Provenance is now off in every store unless the SDK is created with `provenance: { enabled: true }`, including `createMemoryWorldsSdk`, `RdfjsQuadStore` and `createIndexeddbWorldsSdk`. While it is off, `provenance()` rejects with "Provenance is not configured." and every history call with "History is not configured: turn on provenance."; IndexedDB history now survives reopening the database.
+- Updated dependencies [0940f5f]
+- Updated dependencies [0940f5f]
+- Updated dependencies [d57d64c]
+- Updated dependencies [e7c4229]
+  - @wazootech/worlds-sdk@0.16.2
+
 ## 0.16.1
 
 ### Patch Changes

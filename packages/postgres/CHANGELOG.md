@@ -1,5 +1,19 @@
 # @wazootech/worlds-postgres
 
+## 0.16.2
+
+### Patch Changes
+
+- 8648caa: Postgres can keep durable provenance and history: pass `provenance: { enabled: true }` to `createPostgresWorldsSdk`, and each commit records what it changed in the same transaction as its quads. `PostgresRdfjsStore.addQuad` and `removeQuad` now commit like any other write, so they also update search chunks. `flush()` now rejects when one of those writes failed, instead of hiding the failure.
+- Updated dependencies [0940f5f]
+- Updated dependencies [0940f5f]
+- Updated dependencies [d57d64c]
+- Updated dependencies [792b8ce]
+- Updated dependencies [e7c4229]
+- Updated dependencies [2fb6779]
+  - @wazootech/worlds-sdk@0.16.2
+  - @wazootech/worlds-sqlite@0.16.2
+
 ## 0.16.1
 
 ### Patch Changes

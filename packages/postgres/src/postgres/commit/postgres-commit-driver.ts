@@ -59,7 +59,7 @@ export async function lookupStoredKeys(
   });
   const rows = await sql.unsafe<QuadRow>(
     `SELECT q.skey, q.pkey, q.okey, q.gkey FROM ${quadsTableName} q ` +
-      "JOIN json_to_recordset($1::json) AS x(" +
+      "JOIN json_to_recordset($1::text::json) AS x(" +
       "skey TEXT, pkey TEXT, okey TEXT, gkey TEXT) " +
       "ON q.skey = x.skey AND q.pkey = x.pkey " +
       "AND q.okey = x.okey AND q.gkey = x.gkey",

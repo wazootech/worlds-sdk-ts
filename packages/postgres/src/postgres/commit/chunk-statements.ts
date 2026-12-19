@@ -53,7 +53,7 @@ export function buildChunkRowStatements(
         `INSERT INTO ${chunksTableName} ` +
         "(id, graph, subject, predicate, text, embedding) " +
         "SELECT id, graph, subject, predicate, text, embedding::vector " +
-        "FROM json_to_recordset($1::json) AS x(" +
+        "FROM json_to_recordset($1::text::json) AS x(" +
         "id TEXT, graph TEXT, subject TEXT, predicate TEXT, text TEXT, " +
         "embedding TEXT) " +
         "ON CONFLICT (id) DO UPDATE SET " +

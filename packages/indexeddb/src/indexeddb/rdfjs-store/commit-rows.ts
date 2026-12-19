@@ -1,3 +1,4 @@
+import type * as rdfjs from "@rdfjs/types";
 import type { ProvenanceRecord } from "@wazootech/worlds-sdk/quad-store";
 import { type ChunkWrite, writeChunks } from "./chunk-write.ts";
 import {
@@ -29,6 +30,17 @@ export interface CommitRows {
 
   /** history is the commit's history side: removed text to keep, or the end of history. */
   history?: HistoryWrite;
+
+  /**
+   * plan returns the rows that depend on `stored`, the stored quads the commit
+   * can change (see readTouched), in place of those given above. It runs inside
+   * the write transaction, so another tab cannot commit in between, and may
+   * await only requests on `tx`, or the transaction closes.
+   */
+  plan?: (
+    stored: rdfjs.Quad[],
+    tx: IDBTransaction,
+  ) => Promise<Pick<CommitRows, "provenance" | "history">>;
 }
 
 /** commitRowStores names the object stores `rows` writes to. */

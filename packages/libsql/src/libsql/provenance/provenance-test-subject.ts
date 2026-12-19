@@ -1,4 +1,4 @@
-import { createClient } from "@libsql/client";
+import { type Client, createClient } from "@libsql/client";
 import { collectQuadsFromStream } from "@wazootech/worlds-sdk/quad-store";
 import type { HistoryConformanceSubject } from "@wazootech/worlds-sdk/testing";
 import { SqlProvenanceStore } from "@wazootech/worlds-sqlite/sql-core";
@@ -58,22 +58,27 @@ export interface TestSubject extends HistoryConformanceSubject {
   connection: TestConnection;
 }
 
-/** TestSubjectOptions are the write limits of a test subject's quad store. */
+/** TestSubjectOptions are a test subject's database and its quad store's write limits. */
 export interface TestSubjectOptions {
+  /** client is the database to open (default: an empty one in memory). */
+  client?: Client;
   maxAtomicStatements?: number;
   maxWriteBatchSize?: number;
 }
 
-/** openSubject opens an empty in-memory database with provenance on. */
+/** openSubject opens a database with provenance on. */
 export async function openSubject(
   options: TestSubjectOptions = {},
 ): Promise<TestSubject> {
-  const connection = new TestConnection(createClient({ url: ":memory:" }));
+  const connection = new TestConnection(
+    options.client ?? createClient({ url: ":memory:" }),
+  );
   await initializeLibsqlSchema(connection, testLibsqlSchemaBuilder, true);
   const store = new LibsqlRdfjsStore({ connection });
   const searchQueryBuilder = testLibsqlSearchQueryBuilder;
   const quadStore = new LibsqlQuadStore({
-    ...options,
+    maxAtomicStatements: options.maxAtomicStatements,
+    maxWriteBatchSize: options.maxWriteBatchSize,
     connection,
     store,
     searchQueryBuilder,

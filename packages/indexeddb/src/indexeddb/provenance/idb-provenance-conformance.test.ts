@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DataFactory } from "@wazootech/sparql-engine";
 import {
-  type HistoryConformanceSubject,
+  checkConcurrentWriters,
   runHistoryConformanceSuite,
   runProvenanceConformanceSuite,
 } from "@wazootech/worlds-sdk/testing";
@@ -11,55 +11,12 @@ import {
   HISTORY_OFF_MESSAGE,
   PROVENANCE_OFF_MESSAGE,
 } from "@wazootech/worlds-sdk/quad-store";
-import { IndexeddbStore } from "@/indexeddb/rdfjs-store/indexeddb-store.ts";
 import { IdbChunkStore } from "@/indexeddb/search-index/idb-chunk-store.ts";
-import { createProjectingCommit } from "@/indexeddb/search-index/idb-projecting-commit.ts";
 import { toQuadRow } from "@/indexeddb/rdfjs-store/quad-record.ts";
 import { createIndexeddbWorldsSdk } from "@/indexeddb/sdk/create-indexeddb-sdk.ts";
-import { createIdbQuadStore } from "./create-idb-quad-store.ts";
+import { createSubject, failNextRecordAdd } from "./idb-provenance-subject.ts";
 
 const { namedNode, literal, quad } = DataFactory;
-
-/** failNextRecordAdd makes the next provenance record write throw once, after the quad writes of its transaction. */
-function failNextRecordAdd(): void {
-  const proto = IDBObjectStore.prototype;
-  const add = proto.add;
-  proto.add = function (this: IDBObjectStore, ...args) {
-    if (this.name !== "provenance") return add.apply(this, args);
-    proto.add = add;
-    throw new Error("injected provenance write failure");
-  };
-}
-
-/** createSubject opens a fresh database and wires the quad store as createIndexeddbWorldsSdk does. */
-async function createSubject(dbName = `prov-${crypto.randomUUID()}`) {
-  const store = new IndexeddbStore({ dbName });
-  const chunkStore = new IdbChunkStore({ dbName });
-  await chunkStore.openDb();
-  const commit = createProjectingCommit({
-    store,
-    chunkStore,
-    provenance: true,
-  });
-  const quadStore = createIdbQuadStore(store, commit, { enabled: true });
-  const subject: HistoryConformanceSubject = {
-    commit: async (patch, context) => {
-      await quadStore
-        .createTransaction()
-        .removeQuads(patch.deletions)
-        .addQuads(patch.insertions)
-        .commit(context);
-    },
-    storedQuads: () => store.getQuads(),
-    records: () => quadStore.provenanceStore.list(),
-    failNextWrite: failNextRecordAdd,
-    startHistory: () => quadStore.startHistory(),
-    stopHistory: () => quadStore.stopHistory(),
-    stateAt: (request) => quadStore.stateAt(request),
-    erase: (quads) => quadStore.erase({ quads }),
-  };
-  return { store, quadStore, subject };
-}
 
 type Report = Awaited<ReturnType<typeof runProvenanceConformanceSuite>>;
 
@@ -271,4 +228,13 @@ test("a commit racing another SDK's startHistory keeps its removed text", async 
     quads.map((q) => q.object.value),
     ["one"],
   );
+});
+
+test("several connections writing at once keep one true history", async () => {
+  const dbName = `writers-${crypto.randomUUID()}`;
+  const subjects = [];
+  for (let i = 0; i < 4; i++) {
+    subjects.push((await createSubject(dbName)).subject);
+  }
+  assert.deepStrictEqual(await checkConcurrentWriters(subjects), []);
 });

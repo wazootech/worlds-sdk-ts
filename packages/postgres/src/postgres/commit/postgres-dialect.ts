@@ -38,7 +38,7 @@ export function createPostgresDialect(
       sql:
         `DELETE FROM ${quads} ` +
         "WHERE (skey, pkey, okey, gkey) IN (" +
-        "SELECT * FROM json_to_recordset($1::json) AS x(" +
+        "SELECT * FROM json_to_recordset($1::text::json) AS x(" +
         "skey TEXT, pkey TEXT, okey TEXT, gkey TEXT))",
       params: [
         JSON.stringify(
@@ -70,7 +70,7 @@ export function createPostgresDialect(
       {
         sql:
           `INSERT INTO ${quads} (skey, pkey, okey, gkey, payload) ` +
-          "SELECT * FROM json_to_recordset($1::json) AS x(" +
+          "SELECT * FROM json_to_recordset($1::text::json) AS x(" +
           "skey TEXT, pkey TEXT, okey TEXT, gkey TEXT, payload JSONB) " +
           "ON CONFLICT (skey, pkey, okey, gkey) DO NOTHING",
         // The payload is an object, not a string, so the JSONB column stores a

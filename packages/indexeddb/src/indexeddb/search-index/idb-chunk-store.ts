@@ -6,7 +6,7 @@
  * The store is opened alongside the quad store's database so all Writes are
  * coordinated through the same IndexedDB version lifecycle.
  */
-import { DB_VERSION, upgradeSchema } from "@/indexeddb/schema.ts";
+import { openDatabase } from "@/indexeddb/open-database.ts";
 import { writeChunks } from "@/indexeddb/rdfjs-store/chunk-write.ts";
 
 /** SearchChunkRecord is one persisted search chunk in IndexedDB. */
@@ -70,31 +70,13 @@ export class IdbChunkStore {
    */
   public openDb(): Promise<IDBDatabase> {
     if (this.dbPromise) return this.dbPromise;
-    this.dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
-      const factory = globalThis.indexedDB;
-      if (!factory) {
-        reject(
-          new Error(
-            "IndexedDB is not available in this environment. " +
-              "In tests, import 'fake-indexeddb/auto' first.",
-          ),
-        );
-        return;
-      }
-      const request = factory.open(this.options.dbName, DB_VERSION);
-      request.onupgradeneeded = (event) =>
-        upgradeSchema(request, event.oldVersion, {
-          quadStoreName: this.options.storeName ?? "quads",
-          chunkStoreName: this.chunkStoreName,
-          provenanceStoreName: this.options.provenanceStoreName,
-        });
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () =>
-        reject(
-          request.error ??
-            new Error(`Failed to open IndexedDB ${this.options.dbName}`),
-        );
-    });
+    const names = {
+      quadStoreName: this.options.storeName ?? "quads",
+      chunkStoreName: this.chunkStoreName,
+      provenanceStoreName: this.options.provenanceStoreName,
+    };
+    const reopen = () => (this.dbPromise = null);
+    this.dbPromise = openDatabase(this.options.dbName, names, reopen);
     return this.dbPromise;
   }
 

@@ -41,7 +41,10 @@ import {
 } from "./rdfjs-quad-store-history.ts";
 
 export { recordPatchProvenance } from "./rdfjs-quad-store-provenance.ts";
-export { planPatchProvenance } from "./plan-patch-provenance.ts";
+export {
+  planPatchProvenance,
+  planStoredProvenance,
+} from "./plan-patch-provenance.ts";
 export type { PlannedProvenance } from "./plan-patch-provenance.ts";
 export { InMemoryHistory, lowerMark } from "./rdfjs-quad-store-history.ts";
 export type {

@@ -328,6 +328,7 @@
       "RdfjsSearchIndex",
       "lowerMark",
       "planPatchProvenance",
+      "planStoredProvenance",
       "recordPatchProvenance"
     ],
     "types": [
@@ -373,6 +374,8 @@
   },
   "./testing": {
     "values": [
+      "checkConcurrentWriters",
+      "checkHistoryAgrees",
       "chunkBoundaryWorld",
       "emptyWorld",
       "multiGraphWorld",
@@ -383,7 +386,8 @@
       "runHistoryConformanceSuite",
       "runParitySuite",
       "runProvenanceConformanceSuite",
-      "typedLiteralsWorld"
+      "typedLiteralsWorld",
+      "writeRandomCommits"
     ],
     "types": [
       "CommitConformanceContract",
@@ -391,6 +395,7 @@
       "CommitConformanceFactory",
       "CommitConformanceSubject",
       "CommitConformanceSuiteOptions",
+      "ConcurrentWritersOptions",
       "HistoryConformanceSubject",
       "HistoryConformanceSuiteOptions",
       "ParityCaseResult",

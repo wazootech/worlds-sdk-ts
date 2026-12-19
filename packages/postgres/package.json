@@ -81,6 +81,7 @@
     "@langchain/textsplitters": "^1.0.1",
     "@stryker-mutator/core": "10.1.1",
     "@types/node": "^26.0.0",
+    "postgres": "4.3.0",
     "tsdown": "0.23.10",
     "typescript": "^7.0.0"
   }

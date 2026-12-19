@@ -33,3 +33,4 @@ export type {
   HistoryConformanceSubject,
   HistoryConformanceSuiteOptions,
 } from "./history-conformance-types.ts";
+export * from "./check-concurrent-writers.ts";

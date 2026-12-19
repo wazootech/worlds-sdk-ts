@@ -1,3 +1,4 @@
+import type * as rdfjs from "@rdfjs/types";
 import type {
   Patch,
   ProvenanceRecord,
@@ -9,6 +10,8 @@ import {
   collectAllQuads,
   type RecordedProvenance,
   recordPatchProvenance,
+  type RecordPatchProvenanceOptions,
+  safeHashQuad,
   storedIds,
 } from "./rdfjs-quad-store-provenance.ts";
 
@@ -37,13 +40,46 @@ export async function planPatchProvenance(
     replacing ? priorQuads : [...patch.insertions, ...patch.deletions],
     replacing,
   );
-  const provenanceStore = new InMemoryProvenanceStore();
-  const recorded = await recordPatchProvenance({
-    provenanceStore,
+  return await planAgainst({ patch, context, priorQuads, existingQuadIds });
+}
+
+/**
+ * planStoredProvenance is planPatchProvenance for a store that read what the
+ * commit touches itself, in the commit's own transaction: `stored` is every
+ * stored quad for a replace import, else the patch's quads that are stored. It
+ * waits on nothing but itself, so an IndexedDB transaction stays open over it.
+ *
+ * `lastRecordedAt` is the time of the world's newest record. No record gets an
+ * earlier one, so times never go back when the writers' clocks disagree.
+ */
+export async function planStoredProvenance(
+  stored: readonly rdfjs.Quad[],
+  patch: Patch,
+  context?: TransactionContext,
+  lastRecordedAt = "",
+): Promise<PlannedProvenance> {
+  const ids = stored.map(safeHashQuad).filter((id) => id !== null);
+  const priorQuads = context?.importMode === "replace" ? [...stored] : [];
+  const existingQuadIds = new Set(ids);
+  const plan = await planAgainst({
     patch,
     context,
     priorQuads,
     existingQuadIds,
   });
+  const records = plan.records.map((record) =>
+    record.recordedAt < lastRecordedAt
+      ? { ...record, recordedAt: lastRecordedAt }
+      : record,
+  );
+  return { ...plan, records };
+}
+
+/** planAgainst collects the records recordPatchProvenance makes. */
+async function planAgainst(
+  options: Omit<RecordPatchProvenanceOptions, "provenanceStore">,
+): Promise<PlannedProvenance> {
+  const provenanceStore = new InMemoryProvenanceStore();
+  const recorded = await recordPatchProvenance({ ...options, provenanceStore });
   return { ...recorded, records: await provenanceStore.list() };
 }

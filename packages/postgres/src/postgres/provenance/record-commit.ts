@@ -3,12 +3,11 @@ import type {
   Patch,
   TransactionContext,
 } from "@wazootech/worlds-sdk/quad-store";
-import { MemoryStore } from "@wazootech/sparql-engine";
 import {
   hashQuad,
   isReplaceImportCommit,
 } from "@wazootech/worlds-sdk/quad-store";
-import { planPatchProvenance } from "@wazootech/worlds-sdk/rdfjs";
+import { planStoredProvenance } from "@wazootech/worlds-sdk/rdfjs";
 import { lookupStoredKeys } from "@/postgres/commit/postgres-commit-driver.ts";
 import { quadKey } from "@/postgres/rdfjs-store/quad-key.ts";
 import { PostgresProvenanceStore } from "./postgres-provenance-store.ts";
@@ -24,7 +23,8 @@ import {
  * planning and its transaction. Nothing was written; the commit runs again.
  */
 export class CommitConflictError extends Error {
-  public constructor() {
+  /** missing are the keys (see quadKey) of the planned quads no longer stored. */
+  public constructor(public readonly missing: readonly string[]) {
     super("A stored quad changed while the commit was planned.");
     this.name = "CommitConflictError";
   }
@@ -57,8 +57,7 @@ export function idOf(quad: rdfjs.Quad): string | null {
  * it there, so a failed commit leaves no records. It locks the world first and
  * reads what the commit touches after the lock, so overlapping commits from
  * other processes cannot make the records disagree with the quads. The SDK's
- * `planPatchProvenance` decides the records, as in every store, against an
- * in-memory copy of those quads read in one query.
+ * `planStoredProvenance` decides the records, as in every store, from those quads.
  * It returns the commit ID, absent when the commit changed nothing.
  */
 export async function recordCommit(
@@ -69,12 +68,18 @@ export async function recordCommit(
   const { tables, patch, context } = input;
   const mark = await lockWorld(tx, tables);
   const stored = await readTouched(tx, input);
-  for (const key of input.held) {
-    if (!stored.has(key)) throw new CommitConflictError();
-  }
-  const before = new MemoryStore();
-  for (const quad of stored.values()) before.addQuad(quad);
-  const plan = await planPatchProvenance(before, patch, context);
+  const missing = [...input.held].filter((key) => !stored.has(key));
+  if (missing.length > 0) throw new CommitConflictError(missing);
+  const before = [...stored.values()];
+  const [last] = await tx.unsafe<{ recorded_at: string }>(
+    `SELECT recorded_at FROM ${tables.records} ORDER BY record_id DESC LIMIT 1`,
+  );
+  const plan = await planStoredProvenance(
+    before,
+    patch,
+    context,
+    last?.recorded_at,
+  );
   await write();
   await new PostgresProvenanceStore({
     sql: tx,

@@ -28,7 +28,7 @@ export async function keepRemoved(
   }));
   await tx.unsafe(
     `INSERT INTO ${removedTable} (quad_id, payload)` +
-      " SELECT * FROM json_to_recordset($1::json) AS x(quad_id TEXT, payload JSONB)" +
+      " SELECT * FROM json_to_recordset($1::text::json) AS x(quad_id TEXT, payload JSONB)" +
       " ON CONFLICT (quad_id) DO NOTHING",
     [JSON.stringify(rows)],
   );

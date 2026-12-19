@@ -6,12 +6,13 @@ import type {
 import type { SearchIndexOnImport } from "@wazootech/worlds-sdk/search-index";
 import { prepareCommit } from "@wazootech/worlds-sdk/search-index";
 import {
-  planPatchProvenance,
+  planStoredProvenance,
   type RecordedProvenance,
 } from "@wazootech/worlds-sdk/rdfjs";
 import { provenanceStoreNameOf } from "@/indexeddb/provenance/idb-provenance-store.ts";
 import type { IndexeddbStore } from "@/indexeddb/rdfjs-store/indexeddb-store.ts";
 import { quadKey } from "@/indexeddb/rdfjs-store/quad-record.ts";
+import { readLastRecord } from "@/indexeddb/rdfjs-store/read-touched.ts";
 import { findStoredQuadKeys } from "@/indexeddb/rdfjs-store/stored-quad-keys.ts";
 import type { IdbChunkStore } from "./idb-chunk-store.ts";
 import {
@@ -46,7 +47,7 @@ export interface ProjectingCommitOptions extends QuadFilter {
 
   /**
    * provenance turns provenance on: every commit writes its records (see
-   * planPatchProvenance) to the store's provenance object store, in the same
+   * planStoredProvenance) to the store's provenance object store, in the same
    * transaction as its quads.
    */
   provenance?: boolean;
@@ -79,8 +80,8 @@ export type ProjectingCommit = (
  *    commit projects, since the store dedupes its own writes), and the
  *    chunking and embedding of the novel quads (an embedding failure throws
  *    here, by default, before anything is written);
- * 2. this function then works out the commit's provenance records, if on, and
- *    writes the quads, the deleted quads' chunks (all chunks on a replace
+ * 2. this function then works out the commit's provenance records, if on, from
+ *    what the store holds, and writes the quads, the deleted quads' chunks (all chunks on a replace
  *    import), the new chunk rows, the records and, with history on, the text
  *    of removed facts in ONE IndexedDB readwrite transaction;
  * 3. a deferred import reindexes once afterwards instead of projecting.
@@ -121,11 +122,9 @@ export function createProjectingCommit(
       insertions: prepared.insertions,
       deletions: prepared.deletions,
     };
-    await store.flush();
-    const recorded =
-      options.provenance && record
-        ? await planPatchProvenance(store, filtered, context)
-        : undefined;
+    const storeName = provenanceStoreNameOf(store);
+    const recording = options.provenance && record;
+    let recorded: RecordedProvenance = { removed: [] };
     await store.applyPatch(filtered, context, {
       chunks: {
         chunkStoreName: chunkStore.chunkStoreName,
@@ -133,15 +132,27 @@ export function createProjectingCommit(
         deleteQuadIds: [...prepared.deletionIds, ...novel.novelQuadIds],
         records: toChunkRecords(rows),
       },
-      provenance: recorded && {
-        storeName: provenanceStoreNameOf(store),
-        records: recorded.records,
-      },
-      history: endHistory
-        ? { end: true }
-        : recorded && { removed: recorded.removed },
+      provenance: recording ? { storeName, records: [] } : undefined,
+      history: recording || endHistory ? { end: endHistory } : undefined,
+      plan: recording
+        ? async (stored, tx) => {
+            const last = await readLastRecord(tx.objectStore(storeName));
+            const planned = await planStoredProvenance(
+              stored,
+              filtered,
+              context,
+              last?.recordedAt,
+            );
+            const { records, ...rest } = planned;
+            recorded = rest;
+            return {
+              provenance: { storeName, records },
+              history: endHistory ? { end: true } : { removed: rest.removed },
+            };
+          }
+        : undefined,
     });
     if (plan.reindexAfterCommit && projector) await options.reindex?.();
-    return recorded ?? { removed: [] };
+    return recorded;
   };
 }

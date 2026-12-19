@@ -11,7 +11,11 @@
  * — so the interface stays assignable from both drivers.
  */
 export interface PostgresSql {
-  /** unsafe runs a parameterized statement and returns its rows. */
+  /**
+   * unsafe runs a parameterized statement and returns its rows. Pass JSON as
+   * text and cast it twice, `$1::text::json`: postgres.js encodes a parameter
+   * typed `json` itself, so `$1::json` would turn the text into a JSON string.
+   */
   unsafe<T>(query: string, params?: unknown[]): Promise<T[]>;
 
   /**

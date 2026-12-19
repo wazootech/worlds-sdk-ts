@@ -10,7 +10,7 @@ function criteriaSql(
 ): string[] {
   const parts: string[] = [];
   const inJsonArray = (param: string): string =>
-    `IN (SELECT jsonb_array_elements_text(${param}::jsonb))`;
+    `IN (SELECT jsonb_array_elements_text(${param}::text::jsonb))`;
   if (criteria?.subjects?.length) {
     parts.push(
       `payload->'s'->>'v' ${inJsonArray(

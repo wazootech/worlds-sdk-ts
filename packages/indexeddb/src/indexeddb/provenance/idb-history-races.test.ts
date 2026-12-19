@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DataFactory } from "@wazootech/sparql-engine";
 import { createIndexeddbWorldsSdk } from "@/indexeddb/sdk/create-indexeddb-sdk.ts";
+import { IdbHistory } from "./idb-history.ts";
 import { IdbProvenanceStore } from "./idb-provenance-store.ts";
 
 const { namedNode, literal, quad } = DataFactory;
@@ -104,4 +105,22 @@ test("startHistory marks one moment while another SDK commits", async () => {
     quads.map((q) => q.object.value),
     ["new"],
   );
+});
+
+test("startHistory starts no earlier than the commits it counts", async () => {
+  const { first, write } = await openPair();
+  const proto = IdbHistory.prototype;
+  const { start } = proto;
+  let wroteAt = "";
+  // The commit lands after the caller picked a start time and before the mark is saved.
+  proto.start = async function (this: IdbHistory, mark) {
+    proto.start = start;
+    do wroteAt = new Date().toISOString();
+    while (wroteAt <= mark.startedAt);
+    await write("new", wroteAt);
+    return await start.call(this, mark);
+  };
+  const { startedAt } = await first.startHistory();
+  assert.ok(startedAt >= wroteAt, `${startedAt} is before ${wroteAt}`);
+  assert.deepStrictEqual(await first.historyStart(), { startedAt });
 });

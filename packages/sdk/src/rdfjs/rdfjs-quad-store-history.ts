@@ -50,8 +50,8 @@ export interface HistoryLog {
 
   /**
    * start saves `mark` unless history is already on, and returns the saved
-   * mark. A log that others can commit to meanwhile counts `fromRecord` again
-   * as it saves.
+   * mark. A log that others can commit to meanwhile takes the time and
+   * counts `fromRecord` again as it saves.
    */
   start(mark: HistoryMark): Promise<HistoryMark>;
 

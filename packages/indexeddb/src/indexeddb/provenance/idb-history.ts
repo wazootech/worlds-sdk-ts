@@ -43,7 +43,10 @@ export class IdbHistory implements HistoryLog {
     return (mark as HistoryMark | undefined) ?? null;
   }
 
-  /** start counts the records in the mark's own transaction, so no commit lands between. */
+  /**
+   * start takes the time and counts the records in the mark's own transaction,
+   * so no commit lands between.
+   */
   public async start(mark: HistoryMark): Promise<HistoryMark> {
     const recordStore = provenanceStoreNameOf(this.store);
     const tx = await this.transaction("readwrite", [recordStore]);
@@ -53,7 +56,9 @@ export class IdbHistory implements HistoryLog {
     const request = marks.get(MARK_KEY);
     const count = tx.objectStore(recordStore).count();
     count.onsuccess = () => {
-      saved = request.result ?? { ...mark, fromRecord: count.result };
+      const startedAt = new Date().toISOString();
+      const fresh = { ...mark, startedAt, fromRecord: count.result };
+      saved = request.result ?? fresh;
       marks.put(saved, MARK_KEY);
     };
     await done;

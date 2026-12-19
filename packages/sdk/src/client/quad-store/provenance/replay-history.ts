@@ -21,6 +21,13 @@ export interface ReplayHistoryInput {
   /** start is the history's start mark. */
   start: HistoryStart;
 
+  /**
+   * settled is how many of `records` were read before `stored` was. The rest
+   * landed during the read, so they are undone whatever the request names.
+   * Leave it out when everything was read at one moment.
+   */
+  settled?: number;
+
   /** request names the state to read; checkHistoryRequest has accepted it. */
   request: HistoryRequest;
 }
@@ -55,7 +62,8 @@ export function replayHistory(input: ReplayHistoryInput): rdfjs.Quad[] {
 
 /** lastKeptIndex is the index of the newest record the requested state includes. */
 function lastKeptIndex(input: ReplayHistoryInput): number {
-  const { records, request, start } = input;
+  const { request, start } = input;
+  const records = input.records.slice(0, input.settled);
   if (request.commitId !== undefined) {
     const index = lastIndexWhere(
       records,

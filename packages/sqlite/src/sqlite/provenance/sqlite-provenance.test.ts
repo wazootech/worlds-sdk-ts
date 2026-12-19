@@ -6,13 +6,11 @@ import {
   hashQuad,
 } from "@wazootech/worlds-sdk/quad-store";
 import {
+  listFailures,
   runHistoryConformanceSuite,
   runProvenanceConformanceSuite,
 } from "@wazootech/worlds-sdk/testing";
-import type {
-  HistoryConformanceSubject,
-  ParityReport,
-} from "@wazootech/worlds-sdk/testing";
+import type { HistoryConformanceSubject } from "@wazootech/worlds-sdk/testing";
 import { SqlProvenanceStore } from "@/sql-core/mod.ts";
 import { createSqliteWorldsSdk } from "@/sqlite/create-sqlite-sdk.ts";
 import { initializeSqliteSchema } from "@/sqlite/initialize-sqlite-schema.ts";
@@ -85,15 +83,12 @@ async function openSubject(): Promise<HistoryConformanceSubject> {
   };
 }
 
-const failures = (report: ParityReport) =>
-  report.results.flatMap((r) => r.failures.map((f) => `${r.name}: ${f}`));
-
 test("sqlite provenance: passes the SDK's provenance conformance suite", async () => {
   const report = await runProvenanceConformanceSuite({
     create: openSubject,
     randomCommits: 60,
   });
-  assertEquals(failures(report), []);
+  assertEquals(listFailures(report), []);
 });
 
 test("sqlite provenance: passes the SDK's history conformance suite", async () => {
@@ -101,7 +96,7 @@ test("sqlite provenance: passes the SDK's history conformance suite", async () =
     create: openSubject,
     randomCommits: 60,
   });
-  assertEquals(failures(report), []);
+  assertEquals(listFailures(report), []);
 });
 
 const fact = (value: string) =>

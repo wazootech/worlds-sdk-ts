@@ -289,9 +289,9 @@ export const rdfStarWorld: ParityFixture = {
 };
 
 /**
- * chunkBoundaryWorld exercises the search chunker with a literal far longer
- * than the reference's default 1000-char chunk size, plus a short needle
- * literal. Both Sdks must produce identical chunk-derived search result ids.
+ * chunkBoundaryWorld searches a literal longer than the 1000 characters some
+ * stores split text at, plus a short one. The in-memory reference never splits,
+ * so a store that does returns pieces and fails the search for the long literal.
  */
 export const chunkBoundaryWorld: ParityFixture = {
   name: "chunkBoundaryWorld",

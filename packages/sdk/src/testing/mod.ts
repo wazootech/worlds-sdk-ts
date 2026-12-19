@@ -34,3 +34,5 @@ export type {
   HistoryConformanceSuiteOptions,
 } from "./history-conformance-types.ts";
 export * from "./check-concurrent-writers.ts";
+export * from "./check-narrow-filters.ts";
+export * from "./list-failures.ts";

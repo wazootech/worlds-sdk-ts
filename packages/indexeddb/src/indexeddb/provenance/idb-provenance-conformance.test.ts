@@ -7,6 +7,10 @@ import {
   runHistoryConformanceSuite,
   runProvenanceConformanceSuite,
 } from "@wazootech/worlds-sdk/testing";
+import {
+  HISTORY_OFF_MESSAGE,
+  PROVENANCE_OFF_MESSAGE,
+} from "@wazootech/worlds-sdk/quad-store";
 import { IndexeddbStore } from "@/indexeddb/rdfjs-store/indexeddb-store.ts";
 import { IdbChunkStore } from "@/indexeddb/search-index/idb-chunk-store.ts";
 import { createProjectingCommit } from "@/indexeddb/search-index/idb-projecting-commit.ts";
@@ -37,7 +41,7 @@ async function createSubject(dbName = `prov-${crypto.randomUUID()}`) {
     chunkStore,
     provenance: true,
   });
-  const quadStore = createIdbQuadStore(store, commit);
+  const quadStore = createIdbQuadStore(store, commit, { enabled: true });
   const subject: HistoryConformanceSubject = {
     commit: async (patch, context) => {
       await quadStore
@@ -80,6 +84,8 @@ test("history suite - IndexedDB passes every case", async () => {
   assert.deepStrictEqual(report.results.length, 8);
 });
 
+const on = { enabled: true };
+
 const fact = (object: string) =>
   quad(namedNode("urn:s"), namedNode("urn:p"), literal(object));
 
@@ -119,7 +125,7 @@ test("records survive reopening the database", async () => {
 
 test("createIndexeddbWorldsSdk records imports and SPARQL updates durably", async () => {
   const dbName = `prov-${crypto.randomUUID()}`;
-  const sdk = await createIndexeddbWorldsSdk({ dbName });
+  const sdk = await createIndexeddbWorldsSdk({ dbName, provenance: on });
   await sdk.import({
     source: { kind: "quads", quads: [fact("one")] },
     provenance: { writer: "importer" },
@@ -128,7 +134,7 @@ test("createIndexeddbWorldsSdk records imports and SPARQL updates durably", asyn
     query:
       "DELETE DATA { <urn:s> <urn:p> 'one' } ; INSERT DATA { <urn:s> <urn:p> 'two' }",
   });
-  const reopened = await createIndexeddbWorldsSdk({ dbName });
+  const reopened = await createIndexeddbWorldsSdk({ dbName, provenance: on });
   const { results } = await reopened.provenance({});
   assert.deepStrictEqual(
     results.map((r) => [r.quad.object.value, r.records.map((x) => x.type)]),
@@ -177,4 +183,40 @@ test("a version 3 database upgrades in place and keeps its quads and chunks", as
     "old",
   ]);
   assert.deepStrictEqual((await subject.records()).length, 1);
+});
+
+test("history survives reopening the database", async () => {
+  const dbName = `prov-${crypto.randomUUID()}`;
+  const sdk = await createIndexeddbWorldsSdk({ dbName, provenance: on });
+  const start = await sdk.startHistory();
+  const { commitId } = await sdk.import({
+    source: { kind: "quads", quads: [fact("one")] },
+  });
+  await sdk.import({ source: { kind: "quads", quads: [] }, mode: "replace" });
+  const reopened = await createIndexeddbWorldsSdk({ dbName, provenance: on });
+  assert.deepStrictEqual(await reopened.historyStart(), start);
+  const { quads } = await reopened.stateAt({ commitId: commitId! });
+  assert.deepStrictEqual(
+    quads.map((q) => q.object.value),
+    ["one"],
+  );
+  await reopened.stopHistory();
+  const again = await createIndexeddbWorldsSdk({ dbName, provenance: on });
+  assert.deepStrictEqual(await again.historyStart(), null);
+});
+
+test("createIndexeddbWorldsSdk records nothing unless provenance is on", async () => {
+  const dbName = `prov-${crypto.randomUUID()}`;
+  const sdk = await createIndexeddbWorldsSdk({ dbName });
+  const result = await sdk.import({
+    source: { kind: "quads", quads: [fact("one")] },
+  });
+  assert.deepStrictEqual(result, {});
+  await assert.rejects(sdk.provenance({}), { message: PROVENANCE_OFF_MESSAGE });
+  await assert.rejects(sdk.startHistory(), { message: HISTORY_OFF_MESSAGE });
+  await assert.rejects(sdk.stateAt({ at: new Date().toISOString() }), {
+    message: HISTORY_OFF_MESSAGE,
+  });
+  const later = await createIndexeddbWorldsSdk({ dbName, provenance: on });
+  assert.deepStrictEqual((await later.provenance({})).results[0]?.records, []);
 });

@@ -37,6 +37,7 @@ test("RdfjsQuadStore - a recordingCommit records, and the store records nothing 
   const provenanceStore = new InMemoryProvenanceStore();
   const quadStore = new RdfjsQuadStore({
     store,
+    provenance: { enabled: true },
     provenanceStore,
     recordingCommit: async (patch, context) => {
       const plan = await planPatchProvenance(store, patch, context);

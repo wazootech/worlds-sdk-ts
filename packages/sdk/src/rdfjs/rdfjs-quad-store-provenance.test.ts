@@ -18,7 +18,10 @@ const fixtureQuad2 = quad(
 
 test("RdfjsQuadStore.import records write provenance for every quad", async () => {
   const store = new Store();
-  const quadStore = new RdfjsQuadStore({ store });
+  const quadStore = new RdfjsQuadStore({
+    provenance: { enabled: true },
+    store,
+  });
 
   await quadStore.import({
     source: { kind: "quads", quads: [fixtureQuad1, fixtureQuad2] },
@@ -40,7 +43,10 @@ test("RdfjsQuadStore.import records write provenance for every quad", async () =
 
 test("RdfjsQuadStore.import defaults recordedAt to write time when provenance is absent", async () => {
   const store = new Store();
-  const quadStore = new RdfjsQuadStore({ store });
+  const quadStore = new RdfjsQuadStore({
+    provenance: { enabled: true },
+    store,
+  });
 
   await quadStore.import({ source: { kind: "quads", quads: [fixtureQuad1] } });
 
@@ -54,7 +60,10 @@ test("RdfjsQuadStore.import defaults recordedAt to write time when provenance is
 
 test("RdfjsQuadStore.import serialized source records provenance too", async () => {
   const store = new Store();
-  const quadStore = new RdfjsQuadStore({ store });
+  const quadStore = new RdfjsQuadStore({
+    provenance: { enabled: true },
+    store,
+  });
 
   await quadStore.import({
     source: {
@@ -72,7 +81,10 @@ test("RdfjsQuadStore.import serialized source records provenance too", async () 
 
 test("RdfjsQuadStore.replace import records removal tombstones for wiped quads", async () => {
   const store = new Store();
-  const quadStore = new RdfjsQuadStore({ store });
+  const quadStore = new RdfjsQuadStore({
+    provenance: { enabled: true },
+    store,
+  });
   await quadStore.import({
     source: { kind: "quads", quads: [fixtureQuad1] },
     provenance: { writer: "first-writer" },
@@ -111,7 +123,10 @@ test("recordPatchProvenance links supersedesQuadId when a patch replaces a quad 
     namedNode("http://example.org/p1"),
     literal("new-value"),
   );
-  const quadStore = new RdfjsQuadStore({ store: new Store() });
+  const quadStore = new RdfjsQuadStore({
+    provenance: { enabled: true },
+    store: new Store(),
+  });
   await quadStore.import({ source: { kind: "quads", quads: [original] } });
 
   await recordPatchProvenance({
@@ -141,7 +156,10 @@ test("recordPatchProvenance links supersedesQuadId when a patch replaces a quad 
 
 test("RdfjsQuadStore.provenanceQuery pairs quads with records and history", async () => {
   const store = new Store();
-  const quadStore = new RdfjsQuadStore({ store });
+  const quadStore = new RdfjsQuadStore({
+    provenance: { enabled: true },
+    store,
+  });
   await quadStore.import({
     source: { kind: "quads", quads: [fixtureQuad1, fixtureQuad2] },
     provenance: { writer: "agent-7" },
@@ -163,7 +181,10 @@ test("RdfjsQuadStore.provenanceQuery pairs quads with records and history", asyn
 
 test("RdfjsQuadStore.provenanceQuery matches by object term", async () => {
   const store = new Store();
-  const quadStore = new RdfjsQuadStore({ store });
+  const quadStore = new RdfjsQuadStore({
+    provenance: { enabled: true },
+    store,
+  });
   await quadStore.import({
     source: { kind: "quads", quads: [fixtureQuad1, fixtureQuad2] },
   });
@@ -178,7 +199,10 @@ test("RdfjsQuadStore.provenanceQuery matches by object term", async () => {
 test("RdfjsQuadStore.provenanceQuery returns quads without records as written pre-provenance", async () => {
   const store = new Store();
   store.add(fixtureQuad1);
-  const quadStore = new RdfjsQuadStore({ store });
+  const quadStore = new RdfjsQuadStore({
+    provenance: { enabled: true },
+    store,
+  });
 
   const response = await quadStore.provenanceQuery({});
 
@@ -190,7 +214,10 @@ test("RdfjsQuadStore.provenanceQuery returns quads without records as written pr
 
 test("RdfjsQuadStore.provenanceQuery returns both quads of a merge correction", async () => {
   const store = new Store();
-  const quadStore = new RdfjsQuadStore({ store });
+  const quadStore = new RdfjsQuadStore({
+    provenance: { enabled: true },
+    store,
+  });
   const original = quad(
     namedNode("http://example.org/s1"),
     namedNode("http://example.org/p1"),
@@ -215,7 +242,10 @@ test("RdfjsQuadStore.provenanceQuery returns both quads of a merge correction", 
 
 test("RdfjsQuadStore records provenance for blank-node quads without failing", async () => {
   const store = new Store();
-  const quadStore = new RdfjsQuadStore({ store });
+  const quadStore = new RdfjsQuadStore({
+    provenance: { enabled: true },
+    store,
+  });
   const bnodeQuad = quad(
     blankNode("b1"),
     namedNode("http://example.org/p1"),
@@ -236,6 +266,7 @@ test("RdfjsQuadStore honors an injected provenanceStore", async () => {
   const store = new Store();
   const seen: string[] = [];
   const quadStore = new RdfjsQuadStore({
+    provenance: { enabled: true },
     store,
     provenanceStore: {
       record: (input) => {

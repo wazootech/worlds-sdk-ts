@@ -62,7 +62,7 @@ test("provenance: an import records time, writer and source, and a correction li
 test("provenance: matches the SDK's in-memory store over a chain of replacements", () =>
   withD1(async (substrate) => {
     const { sdk } = await openWorld(substrate);
-    const memory = new RdfjsQuadStore();
+    const memory = new RdfjsQuadStore({ provenance: { enabled: true } });
     for (const [writer, color] of ["red", "blue", "green", "red"].entries()) {
       const request = () =>
         importOf([fact("car", "color", color)], {
@@ -141,6 +141,11 @@ test("provenance: a world that opts in later keeps its old quads, with no made-u
     assert.equal(tables.rows.length, 0);
     const error = await rejected(() => old.sdk.provenance({}));
     assert.match(String(error), /Provenance is not configured/);
+    const historyError = await rejected(() => old.sdk.historyStart());
+    assert.equal(
+      (historyError as Error).message,
+      "History is not configured: turn on provenance.",
+    );
 
     const { sdk } = await openWorld(substrate);
     await sdk.import(importOf([red]));

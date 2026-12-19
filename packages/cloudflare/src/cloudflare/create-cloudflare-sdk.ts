@@ -1,6 +1,7 @@
 import { RecursiveCharacterTextSplitter } from "@langchain/textsplitters";
 import { WorldsSdk } from "@wazootech/worlds-sdk";
 import { DEFAULT_VECTOR_DIMENSIONS } from "@wazootech/worlds-sdk/search-index";
+import { HISTORY_OFF } from "@wazootech/worlds-sdk/quad-store";
 import type { WorldsSdkInterface } from "@wazootech/worlds-sdk";
 import {
   CloudflareSearchIndex,
@@ -135,5 +136,7 @@ export async function createCloudflareWorldsSdk(
     quadStore,
     searchIndex,
     sparqlEngine,
+    // D1 keeps no history yet; with provenance off, say what turns it on.
+    history: options.provenance?.enabled ? undefined : HISTORY_OFF,
   });
 }

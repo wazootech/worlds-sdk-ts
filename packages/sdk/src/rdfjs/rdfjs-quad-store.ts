@@ -12,19 +12,20 @@ import type {
   QuadStoreInterface,
   TransactionContext,
 } from "@/client/quad-store/mod.ts";
-import { collectQuadsFromStream } from "@/client/quad-store/rdf-media-transcoder.ts";
 import {
   checkHistoryRequest,
   createRdfjsStoreCommitHandler,
   exportFromRdfjsStore,
-  hashQuad,
+  HISTORY_OFF_MESSAGE,
   importViaTransaction,
   InMemoryProvenanceStore,
+  PROVENANCE_OFF_MESSAGE,
   Transaction,
 } from "@/client/quad-store/mod.ts";
 import { MemoryStore } from "@wazootech/sparql-engine";
 import type { RdfjsStoreLike } from "@/client/quad-store/rdfjs-store-like.ts";
 import type {
+  ProvenanceOptions,
   ProvenanceQueryRequest,
   ProvenanceQueryResponse,
   ProvenanceStore,
@@ -33,12 +34,20 @@ import {
   collectAllQuads,
   type RecordedProvenance,
 } from "./rdfjs-quad-store-provenance.ts";
+import { queryProvenance } from "./query-provenance.ts";
 import { planPatchProvenance } from "./plan-patch-provenance.ts";
-import { eraseFacts, InMemoryHistory } from "./rdfjs-quad-store-history.ts";
+import {
+  eraseFacts,
+  type HistoryLog,
+  InMemoryHistory,
+  readPastState,
+} from "./rdfjs-quad-store-history.ts";
 
 export { recordPatchProvenance } from "./rdfjs-quad-store-provenance.ts";
 export { planPatchProvenance } from "./plan-patch-provenance.ts";
 export type { PlannedProvenance } from "./plan-patch-provenance.ts";
+export { InMemoryHistory } from "./rdfjs-quad-store-history.ts";
+export type { HistoryLog, HistoryMark } from "./rdfjs-quad-store-history.ts";
 export type {
   RecordedProvenance,
   RecordPatchProvenanceOptions,
@@ -52,21 +61,27 @@ export interface RdfjsQuadStoreOptions {
   store?: RdfjsStoreLike;
 
   /** commit optionally overrides how transactions are persisted. */
-  commit?: (
-    patch: import("@/client/quad-store/mod.ts").Patch,
-    context?: import("@/client/quad-store/mod.ts").TransactionContext,
-  ) => Promise<void>;
+  commit?: (patch: Patch, context?: TransactionContext) => Promise<void>;
 
   /**
    * recordingCommit optionally persists a patch together with its provenance
    * records, for a durable store that writes both in one transaction (see
-   * planPatchProvenance). It returns what it recorded, and the store then
-   * records nothing itself. `commit` still runs erase's writes.
+   * planPatchProvenance). With `keepRemoved`, history is on and it also keeps
+   * the text of the facts it removed, as HistoryLog.keep does. It returns what
+   * it recorded, and the store then records nothing itself. `commit` still
+   * runs erase's writes, and every write while provenance is off.
    */
   recordingCommit?: (
     patch: Patch,
-    context?: TransactionContext,
+    context: TransactionContext | undefined,
+    keepRemoved: boolean,
   ) => Promise<RecordedProvenance>;
+
+  /**
+   * provenance turns provenance on. Off by default: no record is written,
+   * provenanceQuery rejects, and so does every history call.
+   */
+  provenance?: ProvenanceOptions;
 
   /**
    * provenanceStore optionally overrides the sidecar provenance store.
@@ -74,17 +89,20 @@ export interface RdfjsQuadStoreOptions {
    */
   provenanceStore?: ProvenanceStore;
 
-  /** history turns history on from construction (see startHistory). */
+  /** historyLog keeps the history; defaults to an InMemoryHistory. */
+  historyLog?: HistoryLog;
+
+  /** history turns history on from construction (see startHistory). It needs provenance. */
   history?: boolean;
 }
 
 /**
  * RdfjsQuadStore is the standard implementation of the QuadStoreInterface that uses
- * an underlying in-memory or compatible RDFJS Store. Every commit records
- * sidecar provenance for what it really changes: write records for quads it
- * adds, removal tombstones for quads it takes out (including replace-mode
- * wipes), and supersedesQuadId links when a commit replaces a quad sharing
- * subject, predicate, and graph. Commits run one at a time, because what one
+ * an underlying in-memory or compatible RDFJS Store. With provenance on, every
+ * commit records sidecar provenance for what it really changes: write records
+ * for quads it adds, removal tombstones for quads it takes out (including
+ * replace-mode wipes), and supersedesQuadId links when a commit replaces a
+ * quad sharing subject, predicate, and graph. Commits run one at a time, because what one
  * changes depends on the one before it. With history on, it also keeps the
  * text of removed facts, so past states can be read.
  */
@@ -95,42 +113,55 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
 
   private commitQueue: Promise<unknown> = Promise.resolve();
 
-  private readonly history = new InMemoryHistory();
+  private readonly history: HistoryLog;
+
+  private readonly recording: boolean;
 
   public constructor(private readonly options?: RdfjsQuadStoreOptions) {
     this.store = options?.store ?? new MemoryStore();
     this.provenanceStore =
       options?.provenanceStore ?? new InMemoryProvenanceStore();
+    this.history = options?.historyLog ?? new InMemoryHistory();
+    this.recording = options?.provenance?.enabled === true;
+    if (options?.history && !this.recording) {
+      throw new Error(HISTORY_OFF_MESSAGE);
+    }
     if (options?.history) void this.startHistory();
   }
 
   /** startHistory turns history on from now; see HistoryHandler. */
   public startHistory(): Promise<HistoryStart> {
-    return this.runInOrder(async () =>
-      this.history.start((await this.provenanceStore.list()).length),
-    );
+    return this.inHistory(async () => {
+      const fromRecord = (await this.provenanceStore.list()).length;
+      const startedAt = new Date().toISOString();
+      const mark = await this.history.start({ startedAt, fromRecord });
+      return { startedAt: mark.startedAt };
+    });
   }
 
   /** stopHistory turns history off; see HistoryHandler. */
   public stopHistory(): Promise<void> {
-    return this.runInOrder(() => Promise.resolve(this.history.stop()));
+    return this.inHistory(() => this.history.stop());
   }
 
   /** historyStart returns the start mark, or null while history is off. */
   public historyStart(): Promise<HistoryStart | null> {
-    return this.runInOrder(() => Promise.resolve(this.history.startMark()));
+    return this.inHistory(async () => {
+      const mark = await this.history.mark();
+      return mark && { startedAt: mark.startedAt };
+    });
   }
 
   /** stateAt reads one past state; see HistoryHandler. */
-  public async stateAt(request: HistoryRequest): Promise<HistoryResponse> {
-    checkHistoryRequest(request);
-    return await this.runInOrder(async () => ({
-      quads: this.history.stateAt(
-        request,
-        await collectAllQuads(this.store),
-        await this.provenanceStore.list(),
-      ),
-    }));
+  public stateAt(request: HistoryRequest): Promise<HistoryResponse> {
+    return this.inHistory(async () => {
+      checkHistoryRequest(request);
+      const stored = await collectAllQuads(this.store);
+      const records = await this.provenanceStore.list();
+      return {
+        quads: await readPastState(this.history, request, stored, records),
+      };
+    });
   }
 
   /** import commits the data and returns the commit's ID. */
@@ -156,7 +187,7 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
   public erase(request: EraseRequest): Promise<void> {
     const { provenanceStore, history } = this;
     const write = (patch: Patch) => this.write(patch);
-    return this.runInOrder(() =>
+    return this.inHistory(() =>
       eraseFacts({ write, provenanceStore, history }, request.quads),
     );
   }
@@ -165,33 +196,12 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
     return await exportFromRdfjsStore(this.store, request);
   }
 
-  /**
-   * provenanceQuery resolves quads matching the RDF pattern and pairs each
-   * with its sidecar records and supersedes chain. Quads written before
-   * provenance recording return with empty records rather than failing.
-   */
+  /** provenanceQuery returns the records of matching quads; see queryProvenance. */
   public async provenanceQuery(
     request: ProvenanceQueryRequest,
   ): Promise<ProvenanceQueryResponse> {
-    const stream = this.store.match(
-      request.subject ?? null,
-      request.predicate ?? null,
-      request.object ?? null,
-    );
-    const matches = await collectQuadsFromStream(stream);
-    const quads = matches.slice(0, request.limit);
-    const results = await Promise.all(
-      quads.map(async (quad) => {
-        const quadId = hashQuad(quad);
-        return {
-          quadId,
-          quad,
-          records: await this.provenanceStore.list({ quadId }),
-          history: await this.provenanceStore.history(quadId),
-        };
-      }),
-    );
-    return { results };
+    if (!this.recording) throw new Error(PROVENANCE_OFF_MESSAGE);
+    return await queryProvenance(this.store, this.provenanceStore, request);
   }
 
   /** commitPatch writes one patch, records its provenance and returns its ID. */
@@ -199,9 +209,11 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
     patch: Patch,
     context?: TransactionContext,
   ): Promise<CommitResult> {
+    if (!this.recording) return this.write(patch, context).then(() => ({}));
+    const keepRemoved = (await this.history.mark()) !== null;
     const commit = this.options?.recordingCommit ?? this.writeThenRecord;
-    const { commitId, removed } = await commit(patch, context);
-    this.history.keep(removed);
+    const { commitId, removed } = await commit(patch, context, keepRemoved);
+    if (!this.options?.recordingCommit) await this.history.keep(removed);
     return commitId === undefined ? {} : { commitId };
   }
 
@@ -222,6 +234,12 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
     const write =
       this.options?.commit ?? createRdfjsStoreCommitHandler(this.store);
     return write(patch, context);
+  }
+
+  /** inHistory runs a history task in order, or rejects while provenance is off. */
+  private inHistory<T>(task: () => Promise<T>): Promise<T> {
+    if (!this.recording) return Promise.reject(new Error(HISTORY_OFF_MESSAGE));
+    return this.runInOrder(task);
   }
 
   /** runInOrder runs `task` after every earlier commit has settled. */

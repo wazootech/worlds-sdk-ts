@@ -1,4 +1,8 @@
 import { expect, test } from "bun:test";
+import {
+  HISTORY_OFF_MESSAGE,
+  PROVENANCE_OFF_MESSAGE,
+} from "@/client/quad-store/mod.ts";
 import { createMemoryWorldsSdk } from "./create-memory-sdk.ts";
 
 const SEED = [
@@ -57,7 +61,7 @@ test("createMemoryWorldsSdk — each call returns an independent fresh topology"
 });
 
 test("createMemoryWorldsSdk — SPARQL UPDATE records provenance like an import", async () => {
-  const sdk = createMemoryWorldsSdk();
+  const sdk = createMemoryWorldsSdk({ provenance: { enabled: true } });
   await sdk.import({
     source: {
       kind: "serialized",
@@ -81,4 +85,30 @@ test("createMemoryWorldsSdk — SPARQL UPDATE records provenance like an import"
 
   const search = await sdk.search({ query: "blue" });
   expect(search.results?.map((hit) => hit.text)).toStrictEqual(["blue"]);
+});
+
+test("createMemoryWorldsSdk — provenance is off by default", async () => {
+  const sdk = createMemoryWorldsSdk();
+  const result = await sdk.import({
+    source: {
+      kind: "serialized",
+      data: SEED,
+      contentType: "application/n-quads",
+    },
+  });
+  expect(result).toStrictEqual({});
+  await expect(sdk.provenance({})).rejects.toThrow(PROVENANCE_OFF_MESSAGE);
+  const calls = [
+    () => sdk.startHistory(),
+    () => sdk.stopHistory(),
+    () => sdk.historyStart(),
+    () => sdk.stateAt({ at: new Date().toISOString() }),
+    () => sdk.erase({ quads: [] }),
+  ];
+  for (const call of calls) {
+    await expect(call()).rejects.toThrow(HISTORY_OFF_MESSAGE);
+  }
+  expect(() => createMemoryWorldsSdk({ history: true })).toThrow(
+    HISTORY_OFF_MESSAGE,
+  );
 });

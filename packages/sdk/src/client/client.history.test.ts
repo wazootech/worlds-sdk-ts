@@ -14,7 +14,10 @@ const colors = (response: { quads: { object: { value: string } }[] }) =>
   response.quads.map((quad) => quad.object.value);
 
 test("WorldsSdk history - reads the state before a SPARQL update, then erases", async () => {
-  const sdk = createMemoryWorldsSdk({ history: true });
+  const sdk = createMemoryWorldsSdk({
+    provenance: { enabled: true },
+    history: true,
+  });
   expect((await sdk.historyStart())?.startedAt).toBeString();
   const { commitId: imported } = await sdk.import({
     source: {
@@ -43,7 +46,7 @@ test("WorldsSdk history - reads the state before a SPARQL update, then erases", 
 });
 
 test("WorldsSdk history - startHistory turns it on in a world that had it off", async () => {
-  const sdk = createMemoryWorldsSdk();
+  const sdk = createMemoryWorldsSdk({ provenance: { enabled: true } });
   expect(await sdk.historyStart()).toBeNull();
   const start = await sdk.startHistory();
   expect(await sdk.historyStart()).toStrictEqual(start);
@@ -90,7 +93,10 @@ test("WorldsSdk history - a quad store missing any history method is not used", 
     "erase",
   ] as const;
   for (const missing of names) {
-    const quadStore = new RdfjsQuadStore({ store: new Store() });
+    const quadStore = new RdfjsQuadStore({
+      store: new Store(),
+      provenance: { enabled: true },
+    });
     Object.defineProperty(quadStore, missing, { value: undefined });
     const sdk = new WorldsSdk({ quadStore });
     await expect(sdk.historyStart()).rejects.toThrow(

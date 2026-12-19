@@ -9,23 +9,22 @@ import {
   preparePatch,
   selectNovelQuads,
 } from "@wazootech/worlds-sdk/quad-store";
-import type { D1CommitDriver } from "@/cloudflare/commit/d1-commit-driver.ts";
-import type { D1Statement } from "@/cloudflare/d1/d1-connection-driver.ts";
+import type { SqlStatement } from "@/sql-core/sql-statement.ts";
 import {
   type AddedQuad,
   buildRemoveRecords,
   buildWriteRecords,
 } from "./commit-records-sql.ts";
-import type { CommitScope } from "./commit-sql-parts.ts";
+import type { CommitScope, QuadsTableShape } from "./commit-sql-parts.ts";
 import { buildUndoRecords } from "./undo-records-sql.ts";
 
-/** D1ProvenancePlan is the provenance one commit writes alongside its quads. */
-export interface D1ProvenancePlan {
+/** SqlProvenancePlan is the provenance one commit writes alongside its quads. */
+export interface SqlProvenancePlan<S = SqlStatement> {
   /** records write the commit's records. They come before its first delete, because they look at what is stored. */
-  records: D1Statement[];
+  records: S[];
 
   /** lookupExisting answers the commit with the plan's own lookup, so both agree on the quads it inserts. */
-  lookupExisting: (ids: string[]) => Promise<Set<string>>;
+  lookupExisting: (keys: string[]) => Promise<Set<string>>;
 
   /**
    * commitId names the commit on each of its records. It is absent when the
@@ -35,42 +34,54 @@ export interface D1ProvenancePlan {
   commitId?: string;
 
   /** undo makes the records true again after a partial write; `recorded` says if all of `records` ran. */
-  undo: (recorded: boolean) => D1Statement[];
+  undo: (recorded: boolean) => S[];
 }
 
-/** PlanD1ProvenanceOptions scopes a plan to one world. */
-export interface PlanD1ProvenanceOptions extends QuadFilter {
+/** QuadPosition is a quad's subject, predicate and graph, as the `quads` table's position columns hold them. */
+export type QuadPosition = readonly [string, string, string];
+
+/** PlanSqlProvenanceOptions scopes a plan to one world and one table layout. */
+export interface PlanSqlProvenanceOptions extends QuadFilter {
   worldId?: string;
   inferenceEnabled?: boolean;
+
+  /** table is the shape of the `quads` table (default D1's). */
+  table?: QuadsTableShape;
+
+  /** positionOf returns what the position columns hold for a quad (default the term values). */
+  positionOf?: (quad: rdfjs.Quad) => QuadPosition;
+
+  /** keyOf is the identity `lookupExisting` takes (default the content hash). */
+  keyOf?: (quad: rdfjs.Quad, hash: string) => string;
 }
 
-/** positionOf names the statement a quad makes; a correction changes only the object. */
-function positionOf({ subject, predicate, graph }: rdfjs.Quad) {
-  return [subject.value, predicate.value, graph.value] as const;
+/** valuesOf names the statement a quad makes; a correction changes only the object. */
+function valuesOf({ subject, predicate, graph }: rdfjs.Quad): QuadPosition {
+  return [subject.value, predicate.value, graph.value];
 }
 
 /**
- * planD1Provenance builds the statements that record a commit. They decide what
- * the commit really adds and removes when its batch runs, not now, because
- * another commit may get in between. A quad the world already holds gets no new
- * record, so importing the same data again neither grows the table nor makes an
- * old quad look newly written. The SDK's in-memory store records every insertion
- * instead.
+ * planSqlProvenance builds the statements that record a commit. They decide
+ * what the commit really adds and removes when its batch runs, not now,
+ * because another commit may get in between. A quad the world already holds
+ * gets no new record, so importing the same data again neither grows the table
+ * nor makes an old quad look newly written.
  */
-export async function planD1Provenance(
+export async function planSqlProvenance(
   patch: Patch,
   context: TransactionContext | undefined,
-  driver: Pick<D1CommitDriver, "lookupExisting">,
-  options: PlanD1ProvenanceOptions,
-): Promise<D1ProvenancePlan> {
+  driver: { lookupExisting: (keys: string[]) => Promise<Set<string>> },
+  options: PlanSqlProvenanceOptions,
+): Promise<SqlProvenancePlan> {
   const replacing = isReplaceImportCommit(context);
   const prepared = preparePatch(patch, options);
   let existing: Promise<Set<string>> | undefined;
-  const lookupExisting = (ids: string[]) =>
-    (existing ??= driver.lookupExisting(ids));
+  const lookupExisting = (keys: string[]) =>
+    (existing ??= driver.lookupExisting(keys));
   const novel = await selectNovelQuads(prepared, {
     replacing,
     lookupExisting,
+    keyOf: options.keyOf,
   });
   const inserted = new Map(
     novel.novelQuadIds.map((id, i) => [id, novel.novelInsertions[i]!]),
@@ -80,6 +91,7 @@ export async function planD1Provenance(
       .map((id, i) => [id, prepared.deletions[i]!] as const)
       .filter(([id]) => !inserted.has(id)),
   );
+  const positionOf = options.positionOf ?? valuesOf;
   const key = (quad: rdfjs.Quad) => JSON.stringify(positionOf(quad));
   const freed = new Set([...deleted.values()].map(key));
   const filled = new Set([...inserted.values()].map(key));
@@ -96,6 +108,7 @@ export async function planD1Provenance(
     commitId: crypto.randomUUID(),
     worldId: options.worldId,
     inferenceEnabled: options.inferenceEnabled,
+    table: options.table,
   };
   const ids = [...inserted.keys()];
   const leaving = replacing ? "world" : [...deleted.keys()];

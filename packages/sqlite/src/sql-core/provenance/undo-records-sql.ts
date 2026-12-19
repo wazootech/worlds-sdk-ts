@@ -1,4 +1,4 @@
-import type { D1Statement } from "@/cloudflare/d1/d1-connection-driver.ts";
+import type { SqlStatement } from "@/sql-core/sql-statement.ts";
 import type { Leaving } from "./commit-records-sql.ts";
 import {
   asserted,
@@ -8,6 +8,7 @@ import {
   groupLists,
   insertRecords,
   latestRecord,
+  quadIdOf,
 } from "./commit-sql-parts.ts";
 
 /**
@@ -21,7 +22,7 @@ export function buildUndoRecords(
   addedIds: readonly string[],
   recorded: boolean,
   scope: CommitScope,
-): D1Statement[] {
+): SqlStatement[] {
   const added = groupLists(addedIds).map(fromLists);
   return [
     ...(leaving === "world" ? [leaving] : groupLists(leaving)).map((lists) =>
@@ -52,14 +53,14 @@ export function buildUndoRecords(
 function takeBackRemoves(
   lists: readonly string[] | "world",
   scope: CommitScope,
-): D1Statement {
+): SqlStatement {
   const stored = fromStored(lists, scope);
   const own = latestRecord(
     {
       sql: "CASE WHEN r.type = 'remove' AND r.recorded_at = ? THEN r.record_id END",
       args: [scope.recordedAt],
     },
-    "q.quad_id",
+    quadIdOf(scope),
     scope,
   );
   return {
@@ -87,7 +88,7 @@ function wasStored(recorded: boolean, scope: CommitScope) {
     sql: `COALESCE(${written.sql}, ${
       recorded
         ? "TRUE"
-        : `EXISTS (SELECT 1 FROM quads q WHERE q.quad_id = item.value${held.sql})`
+        : `EXISTS (SELECT 1 FROM quads q WHERE ${quadIdOf(scope)} = item.value${held.sql})`
     })`,
     args: [...written.args, ...(recorded ? [] : held.args)],
   };

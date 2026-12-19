@@ -1,15 +1,14 @@
 import type {
   ProvenanceQueryRequest,
   ProvenanceQueryResponse,
-  ProvenanceQueryResult,
 } from "@wazootech/worlds-sdk/quad-store";
+import { querySqlProvenance } from "@wazootech/worlds-sqlite/sql-core";
 import type { ProvenanceOptions } from "@/cloudflare/d1-client-base-options.ts";
 import { DEFAULT_D1_MATCH_PAGE_SIZE } from "@/cloudflare/quad-store/d1-quad-query-builder.ts";
 import {
   matchD1StoredPages,
   type StoredQuad,
 } from "@/cloudflare/rdfjs-store/match-d1-pages.ts";
-import { chunk } from "./d1-provenance-sql.ts";
 import {
   D1ProvenanceStore,
   type D1ProvenanceStoreOptions,
@@ -53,23 +52,9 @@ export async function queryD1Provenance(
   request: ProvenanceQueryRequest,
   options: QueryD1ProvenanceOptions,
 ): Promise<ProvenanceQueryResponse> {
-  const chains = options.provenance?.history !== false;
-  const provenance = new D1ProvenanceStore(options);
-  const quads = await matchQuads(request, options);
-  const ids = quads.map(({ quadId }) => quadId);
-  const results: ProvenanceQueryResult[] = [];
-  for (const group of chunk(ids)) {
-    const loaded = await provenance.load(group, chains);
-    for (const quadId of group) {
-      results.push({
-        quadId,
-        quad: quads[results.length]!.quad,
-        records: await loaded.list({ quadId }),
-        history: chains
-          ? await loaded.history(quadId)
-          : { quadId, supersedes: [], supersededBy: [] },
-      });
-    }
-  }
-  return { results };
+  return await querySqlProvenance(request, {
+    provenanceStore: new D1ProvenanceStore(options),
+    matchQuads: (pattern) => matchQuads(pattern, options),
+    chains: options.provenance?.history !== false,
+  });
 }

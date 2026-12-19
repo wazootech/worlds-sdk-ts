@@ -1,5 +1,6 @@
 import type { ProvenanceRecordType } from "@wazootech/worlds-sdk/quad-store";
-import type { ProvenanceStamp } from "./d1-provenance-sql.ts";
+import type { SqlBindValue } from "@/sql-core/sql-statement.ts";
+import type { ProvenanceStamp } from "./provenance-sql.ts";
 
 /**
  * MAX_LIST_LENGTH caps one JSON list, in characters. D1 refuses a value over
@@ -10,18 +11,44 @@ export const MAX_LIST_LENGTH = 500_000;
 /** LISTS_PER_STATEMENT keeps a statement inside D1's 100 parameters and a batch's byte budget. */
 const LISTS_PER_STATEMENT = 16;
 
+/**
+ * QuadsTableShape names the columns of the `quads` table the provenance SQL
+ * reads. The default is D1's: `quad_id`, and `s`, `p`, `g`.
+ */
+export interface QuadsTableShape {
+  /** id is the column holding each quad's content hash (its `q2.` ID). */
+  id: string;
+
+  /** position names the subject, predicate and graph columns; a correction keeps all three. */
+  position: readonly [string, string, string];
+}
+
+/** DEFAULT_QUADS_TABLE is the shape of D1's `quads` table, the default. */
+export const DEFAULT_QUADS_TABLE: QuadsTableShape = {
+  id: "quad_id",
+  position: ["s", "p", "g"],
+};
+
 /** CommitScope is what every statement of one commit shares. */
 export interface CommitScope extends ProvenanceStamp {
   worldId?: string;
 
   /** inferenceEnabled skips inferred rows: only assertions have provenance. */
   inferenceEnabled?: boolean;
+
+  /** table is the shape of the `quads` table (default DEFAULT_QUADS_TABLE). */
+  table?: QuadsTableShape;
+}
+
+/** quadIdOf names the ID column of the quads `q`. */
+export function quadIdOf(scope: CommitScope): string {
+  return `q.${(scope.table ?? DEFAULT_QUADS_TABLE).id}`;
 }
 
 /** Sql is part of a statement, with the parameters it names. */
 export interface Sql {
   sql: string;
-  args: unknown[];
+  args: SqlBindValue[];
 }
 
 /** packLists splits items over as many JSON lists as D1's value size needs, and at least one. */
@@ -115,7 +142,7 @@ export function fromStored(
   }
   const ids = fromLists(lists);
   return {
-    sql: `${ids.sql} CROSS JOIN quads q WHERE q.quad_id = item.value${held.sql}`,
+    sql: `${ids.sql} CROSS JOIN quads q WHERE ${quadIdOf(scope)} = item.value${held.sql}`,
     args: [...ids.args, ...held.args],
   };
 }

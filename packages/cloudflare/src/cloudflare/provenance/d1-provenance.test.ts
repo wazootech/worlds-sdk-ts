@@ -5,7 +5,7 @@ import { hashQuad, hashQuads } from "@wazootech/worlds-sdk/quad-store";
 import { RdfjsQuadStore } from "@wazootech/worlds-sdk/rdfjs";
 import { purgeWorld } from "@/cloudflare/purge-world.ts";
 import { rejected } from "../../../test/thrown.ts";
-import { MAX_LIST_LENGTH } from "./commit-sql-parts.ts";
+import { MAX_LIST_LENGTH } from "@wazootech/worlds-sqlite/sql-core";
 import {
   disagreements,
   EX,

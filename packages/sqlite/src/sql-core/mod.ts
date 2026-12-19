@@ -76,3 +76,4 @@ export type {
   SqlProjectionOptions,
   SqlQuadPage,
 } from "./commit/commit-types.ts";
+export * from "./provenance/mod.ts";

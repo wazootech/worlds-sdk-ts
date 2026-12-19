@@ -13,6 +13,7 @@ import type {
 } from "@/sqlite/sqlite-connection-driver.ts";
 import type { SqliteSearchQueryBuilder } from "@/sqlite/search-index/sqlite-search-query-builder.ts";
 import type { QuadKey } from "@/sqlite/quad-store/sqlite-quad-query-builder.ts";
+import { DEFAULT_LOOKUP_CHUNK_SIZE } from "@/sqlite/quad-store/select-existing-quad-keys.ts";
 import { createSqliteCommitDriver } from "./sqlite-commit-driver.ts";
 import { createSqliteCommitDialect } from "./sqlite-commit-dialect.ts";
 
@@ -54,7 +55,8 @@ export function createSqliteCommit(
 ): SqliteCommit {
   const { connection, searchQueryBuilder, textSplitter } = options;
   const keys = new Map<string, QuadKey>();
-  const lookupChunkSize = options.maxLookupChunkSize ?? 800;
+  const lookupChunkSize =
+    options.maxLookupChunkSize ?? DEFAULT_LOOKUP_CHUNK_SIZE;
   const filter = { include: options.include, exclude: options.exclude };
   return {
     driver: createSqliteCommitDriver({

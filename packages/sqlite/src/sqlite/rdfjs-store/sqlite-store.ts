@@ -55,8 +55,10 @@ import { ensureSqliteQuadsTable } from "@/sqlite/rdfjs-store/sqlite-quads-table.
 import { createNodeSqliteHandle } from "@/sqlite/node-sqlite-handle.ts";
 import {
   quadFromPayloadJson,
+  quadsFromRows,
   quadToPayloadJson,
 } from "@/sqlite/rdfjs-store/quad-payload.ts";
+import { hasManyQuads } from "@/sqlite/quad-store/select-existing-quad-keys.ts";
 import {
   buildCountQuadsQuery,
   buildMatchQuadsQuery,
@@ -88,13 +90,6 @@ export interface SqliteTransaction {
 
   /** rollback discards any uncommitted insertions and deletions. */
   rollback(): void;
-}
-
-/** quadsFromRows parses stored payloads one at a time, as they are pulled. */
-function* quadsFromRows(
-  rows: ReadonlyArray<{ payload: string }>,
-): IterableIterator<rdfjs.Quad> {
-  for (const row of rows) yield quadFromPayloadJson(row.payload);
 }
 
 /** SqliteStoreOptions configures SqliteStore. */
@@ -313,6 +308,11 @@ export class SqliteStore implements rdfjs.Store<rdfjs.Quad> {
     const row = this.db.prepare(sql).get(...args) as
       { count: number | bigint } | null | undefined;
     return Number(row?.count ?? 0);
+  }
+
+  /** hasMany says, for each of `quads`, whether it is stored, 800 quads a query. */
+  public hasMany(quads: readonly rdfjs.Quad[]): Promise<boolean[]> {
+    return hasManyQuads(this.db, quads);
   }
 
   /**

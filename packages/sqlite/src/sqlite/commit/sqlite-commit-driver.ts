@@ -11,10 +11,9 @@ import type {
 import { quadFromPayloadJson } from "@/sqlite/rdfjs-store/quad-payload.ts";
 import {
   buildMatchQuadsQuery,
-  buildSelectExistingQuadKeys,
   type QuadKey,
-  quadKeyString,
 } from "@/sqlite/quad-store/sqlite-quad-query-builder.ts";
+import { selectExistingQuadKeys } from "@/sqlite/quad-store/select-existing-quad-keys.ts";
 
 /** SqliteCommitDriverOptions configures the sqlite execution surface. */
 export interface SqliteCommitDriverOptions {
@@ -44,20 +43,12 @@ export function createSqliteCommitDriver(
     maxAtomicStatements: DEFAULT_MAX_ATOMIC_STATEMENTS,
     writeBatchSize: DEFAULT_WRITE_BATCH_SIZE,
     executeBatch: (statements) => connection.batch(statements),
-    async lookupExisting(keyStrings) {
-      const existing = new Set<string>();
-      for (let at = 0; at < keyStrings.length; at += lookupChunkSize) {
-        const chunk = keyStrings.slice(at, at + lookupChunkSize);
-        const { rows } = await connection.execute(
-          buildSelectExistingQuadKeys(chunk.map((key) => keys.get(key)!)),
-        );
-        for (const row of rows) {
-          const key = [row.skey, row.pkey, row.okey, row.gkey].map(String);
-          existing.add(quadKeyString(key as QuadKey));
-        }
-      }
-      return existing;
-    },
+    lookupExisting: (keyStrings) =>
+      selectExistingQuadKeys(
+        keyStrings.map((key) => keys.get(key)!),
+        lookupChunkSize,
+        async (query) => (await connection.execute(query)).rows,
+      ),
     async streamQuads({ after, pageSize }) {
       const { rows } = await connection.execute(
         buildMatchQuadsQuery(

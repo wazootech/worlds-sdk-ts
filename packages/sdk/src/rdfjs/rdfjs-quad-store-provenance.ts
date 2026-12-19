@@ -30,14 +30,15 @@ export async function recordPatchProvenance(
   const { provenanceStore, patch, context, priorQuads = [] } = options;
   const meta = context?.provenance;
   const existing = options.existingQuadIds;
+  const quadIdOf = options.quadIdOf ?? safeHashQuad;
   const inserted = new Map<string, rdfjs.Quad>();
   for (const quad of patch.insertions) {
-    const quadId = safeHashQuad(quad);
+    const quadId = quadIdOf(quad);
     if (quadId !== null) inserted.set(quadId, quad);
   }
   const removed = new Map<string, rdfjs.Quad>();
   for (const quad of [...patch.deletions, ...priorQuads]) {
-    const quadId = safeHashQuad(quad);
+    const quadId = quadIdOf(quad);
     if (quadId === null || inserted.has(quadId)) continue;
     if (existing && !existing.has(quadId)) continue;
     removed.set(quadId, quad);
@@ -118,6 +119,12 @@ export interface RecordPatchProvenanceOptions {
   existingQuadIds?: ReadonlySet<string>;
   /** commitId names the commit on every record; omitted, a new one is made. */
   commitId?: string;
+  /**
+   * quadIdOf returns a quad's ID, or null for one that has none. Given, it lets
+   * a caller that already hashed the quads share the IDs; omitted, each is
+   * hashed here.
+   */
+  quadIdOf?: (quad: rdfjs.Quad) => string | null;
 }
 
 /**
@@ -131,34 +138,6 @@ function spogKey(quad: rdfjs.Quad): string {
   return [quad.subject.value, quad.predicate.value, quad.graph.value].join(
     "\u0000",
   );
-}
-
-/**
- * storedIds returns the IDs of the given quads that `store` holds now.
- * `known` says the quads were just read from the store.
- */
-export async function storedIds(
-  store: RdfjsStoreLike,
-  quads: readonly rdfjs.Quad[],
-  known: boolean,
-): Promise<Set<string>> {
-  const ids = new Set<string>();
-  for (const quad of quads) {
-    const quadId = safeHashQuad(quad);
-    if (quadId === null || ids.has(quadId)) continue;
-    if (known || (await holds(store, quad))) ids.add(quadId);
-  }
-  return ids;
-}
-
-/** holds says whether `store` has exactly this quad. */
-async function holds(
-  store: RdfjsStoreLike,
-  quad: rdfjs.Quad,
-): Promise<boolean> {
-  const { subject, predicate, object, graph } = quad;
-  const stream = store.match(subject, predicate, object, graph);
-  return (await collectQuadsFromStream(stream)).length > 0;
 }
 
 /** collectAllQuads drains every quad currently in the store. */

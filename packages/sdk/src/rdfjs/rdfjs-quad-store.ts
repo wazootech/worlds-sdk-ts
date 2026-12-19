@@ -22,6 +22,7 @@ import {
   PROVENANCE_OFF_MESSAGE,
   Transaction,
 } from "@/client/quad-store/mod.ts";
+import type * as rdfjs from "@rdfjs/types";
 import { MemoryStore } from "@wazootech/sparql-engine";
 import type { RdfjsStoreLike } from "@/client/quad-store/rdfjs-store-like.ts";
 import type {
@@ -30,7 +31,10 @@ import type {
   ProvenanceQueryResponse,
   ProvenanceStore,
 } from "@/client/quad-store/mod.ts";
-import type { RecordedProvenance } from "./rdfjs-quad-store-provenance.ts";
+import {
+  type RecordedProvenance,
+  safeHashQuad,
+} from "./rdfjs-quad-store-provenance.ts";
 import { queryProvenance } from "./query-provenance.ts";
 import { planPatchProvenance } from "./plan-patch-provenance.ts";
 import {
@@ -73,12 +77,25 @@ export interface RdfjsQuadStoreOptions {
    * planPatchProvenance). While history is on, it also keeps the text of the
    * facts it removed, as HistoryLog.keep does, in the same write. It returns
    * what it recorded, and the store then records and keeps nothing itself.
-   * `commit` still runs erase's writes, and every write while provenance is off.
+   * `commit` still runs every write while provenance is off, and erase's
+   * writes unless `erase` is given.
    */
   recordingCommit?: (
     patch: Patch,
     context?: TransactionContext,
   ) => Promise<RecordedProvenance>;
+
+  /**
+   * erase optionally takes facts out for good, for a durable store that does
+   * it in one transaction: the facts, their provenance records, the links to
+   * them and their kept text, with the history start mark lowered by the
+   * records deleted from before it. It records nothing. `quadIds` are the IDs
+   * of `quads`, less any that has none and so no records.
+   */
+  erase?: (
+    quads: readonly rdfjs.Quad[],
+    quadIds: readonly string[],
+  ) => Promise<void>;
 
   /**
    * provenance turns provenance on. Off by default: no record is written,
@@ -188,8 +205,12 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
   public erase(request: EraseRequest): Promise<void> {
     const { provenanceStore, history } = this;
     const write = (patch: Patch) => this.write(patch);
-    return this.inHistory(() =>
-      eraseFacts({ write, provenanceStore, history }, request.quads),
+    const { quads } = request;
+    const quadIds = quads.flatMap((quad) => safeHashQuad(quad) ?? []);
+    return this.inHistory(
+      () =>
+        this.options?.erase?.(quads, quadIds) ??
+        eraseFacts({ write, provenanceStore, history }, quads, quadIds),
     );
   }
 

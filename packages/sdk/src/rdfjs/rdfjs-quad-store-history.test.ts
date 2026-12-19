@@ -70,6 +70,7 @@ test("eraseFacts - drops the kept text of an erased fact", async () => {
   await eraseFacts(
     { write: () => Promise.resolve(), provenanceStore, history },
     [a],
+    [hashQuad(a)],
   );
   await expect(readBeforeRemoval(history)).rejects.toThrow(
     HistoryUnavailableError,

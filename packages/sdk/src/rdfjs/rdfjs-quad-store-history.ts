@@ -12,10 +12,7 @@ import {
   replayHistory,
 } from "@/client/quad-store/mod.ts";
 import type { RdfjsStoreLike } from "@/client/quad-store/rdfjs-store-like.ts";
-import {
-  collectAllQuads,
-  safeHashQuad,
-} from "./rdfjs-quad-store-provenance.ts";
+import { collectAllQuads } from "./rdfjs-quad-store-provenance.ts";
 
 /** HistoryMark is a history start mark and where its records begin. */
 export interface HistoryMark extends HistoryStart {
@@ -63,9 +60,10 @@ export interface HistoryLog {
 
   /**
    * forget drops the kept text of these facts, and lowers the mark's
-   * fromRecord by `recordsBefore` (default 0), for records erased from before it.
+   * fromRecord by `recordsBefore` (default 0), for records erased from before
+   * it. A log whose store supplies its own `erase` does not need it.
    */
-  forget(quadIds: readonly string[], recordsBefore?: number): Promise<void>;
+  forget?(quadIds: readonly string[], recordsBefore?: number): Promise<void>;
 
   /** removedQuads returns the kept text of removed facts, by quad ID. */
   removedQuads(): Promise<ReadonlyMap<string, rdfjs.Quad>>;
@@ -166,16 +164,17 @@ export interface EraseTarget {
  * and the links to them, and drops their kept text. It records nothing. The
  * order keeps history readable if erasing stops partway: a mark lowered too
  * soon only replays records it need not, and text is needed until its records go.
+ * A store that others commit to meanwhile supplies its own `erase` instead.
  */
 export async function eraseFacts(
   target: EraseTarget,
   quads: readonly rdfjs.Quad[],
+  quadIds: readonly string[],
 ): Promise<void> {
   const { provenanceStore, history } = target;
-  if (!provenanceStore.erase) {
+  if (!provenanceStore.erase || !history.forget) {
     throw new Error("This provenance store cannot erase records.");
   }
-  const quadIds = quads.flatMap((quad) => safeHashQuad(quad) ?? []);
   const gone = new Set(quadIds);
   await target.write({ insertions: [], deletions: [...quads] });
   const mark = await history.mark();

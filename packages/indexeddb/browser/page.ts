@@ -11,6 +11,7 @@ import {
 import { createSubject } from "@/indexeddb/provenance/idb-provenance-subject.ts";
 import { createIndexeddbWorldsSdk } from "@/indexeddb/sdk/create-indexeddb-sdk.ts";
 import { DB_VERSION } from "@/indexeddb/schema.ts";
+import { eraseSteps } from "./erase-steps.ts";
 
 const { namedNode, literal, quad } = DataFactory;
 
@@ -54,6 +55,8 @@ const worldsTests = {
 
   historyAgrees: async (dbName: string) =>
     await checkHistoryAgrees((await createSubject(dbName)).subject),
+
+  ...eraseSteps,
 
   importFact: async (dbName: string, value: string) => {
     const sdk = await openSdk(dbName);

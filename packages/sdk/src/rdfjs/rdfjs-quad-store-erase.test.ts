@@ -1,7 +1,11 @@
 import { expect, test } from "bun:test";
 import { DataFactory } from "n3";
-import { InMemoryProvenanceStore } from "@/client/quad-store/mod.ts";
-import { InMemoryHistory, RdfjsQuadStore } from "./rdfjs-quad-store.ts";
+import { hashQuad, InMemoryProvenanceStore } from "@/client/quad-store/mod.ts";
+import {
+  type HistoryLog,
+  InMemoryHistory,
+  RdfjsQuadStore,
+} from "./rdfjs-quad-store.ts";
 
 const { quad, namedNode, literal } = DataFactory;
 
@@ -55,4 +59,40 @@ test("InMemoryHistory - forget without a count leaves the start mark alone", asy
   await history.start(mark);
   await history.forget([]);
   expect(await history.mark()).toStrictEqual(mark);
+});
+
+test("RdfjsQuadStore - a supplied erase runs instead, in turn, with the IDs the facts have", async () => {
+  const calls: unknown[] = [];
+  const store = new RdfjsQuadStore({
+    provenance: { enabled: true },
+    commit: () => {
+      calls.push("commit");
+      return Promise.resolve();
+    },
+    erase: (quads, quadIds) => {
+      calls.push({ quads, quadIds });
+      return Promise.resolve();
+    },
+  });
+  // A triple term as subject has no quad ID.
+  const odd = quad(fact("a") as never, namedNode("urn:p"), literal("odd"));
+  const committing = store.createTransaction().addQuad(fact("b")).commit();
+  await store.erase({ quads: [fact("a"), odd] });
+  await committing;
+  expect(calls).toStrictEqual([
+    "commit",
+    { quads: [fact("a"), odd], quadIds: [hashQuad(fact("a"))] },
+  ]);
+});
+
+test("RdfjsQuadStore - erase rejects when the history log cannot forget", async () => {
+  const historyLog: HistoryLog = new InMemoryHistory();
+  historyLog.forget = undefined;
+  const store = new RdfjsQuadStore({
+    provenance: { enabled: true },
+    historyLog,
+  });
+  await expect(store.erase({ quads: [fact("a")] })).rejects.toThrow(
+    "cannot erase",
+  );
 });

@@ -1,4 +1,5 @@
 import type { HistoryConformanceSubject } from "@wazootech/worlds-sdk/testing";
+import type { TextSplitterInterface } from "@wazootech/worlds-sdk/search-index/quad-chunker";
 import { IndexeddbStore } from "@/indexeddb/rdfjs-store/indexeddb-store.ts";
 import { IdbChunkStore } from "@/indexeddb/search-index/idb-chunk-store.ts";
 import { createProjectingCommit } from "@/indexeddb/search-index/idb-projecting-commit.ts";
@@ -15,14 +16,22 @@ export function failNextRecordAdd(): void {
   };
 }
 
-/** createSubject opens a database and wires the quad store as createIndexeddbWorldsSdk does. */
-export async function createSubject(dbName = `prov-${crypto.randomUUID()}`) {
+/**
+ * createSubject opens a database and wires the quad store as
+ * createIndexeddbWorldsSdk does. Commits write search chunks only if a
+ * `textSplitter` is given.
+ */
+export async function createSubject(
+  dbName = `prov-${crypto.randomUUID()}`,
+  textSplitter?: TextSplitterInterface,
+) {
   const store = new IndexeddbStore({ dbName });
   const chunkStore = new IdbChunkStore({ dbName });
   await chunkStore.openDb();
   const commit = createProjectingCommit({
     store,
     chunkStore,
+    projector: textSplitter && { chunkStore, textSplitter },
     provenance: true,
   });
   const quadStore = createIdbQuadStore(store, commit, { enabled: true });
@@ -42,5 +51,5 @@ export async function createSubject(dbName = `prov-${crypto.randomUUID()}`) {
     stateAt: (request) => quadStore.stateAt(request),
     erase: (quads) => quadStore.erase({ quads }),
   };
-  return { store, quadStore, subject };
+  return { store, chunkStore, quadStore, subject };
 }

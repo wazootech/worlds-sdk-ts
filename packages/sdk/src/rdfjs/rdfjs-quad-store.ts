@@ -30,28 +30,15 @@ import type {
   ProvenanceQueryResponse,
   ProvenanceStore,
 } from "@/client/quad-store/mod.ts";
-import type { RecordedProvenance } from "./rdfjs-quad-store-provenance.ts";
 import { queryProvenance } from "./query-provenance.ts";
 import { planPatchProvenance } from "./plan-patch-provenance.ts";
 import {
   eraseFacts,
-  type HistoryLog,
   InMemoryHistory,
   readPastState,
 } from "./rdfjs-quad-store-history.ts";
 
 export { recordPatchProvenance } from "./rdfjs-quad-store-provenance.ts";
-export {
-  planPatchProvenance,
-  planStoredProvenance,
-} from "./plan-patch-provenance.ts";
-export type { PlannedProvenance } from "./plan-patch-provenance.ts";
-export { InMemoryHistory, lowerMark } from "./rdfjs-quad-store-history.ts";
-export type {
-  HistoryLog,
-  HistoryMark,
-  HistorySnapshot,
-} from "./rdfjs-quad-store-history.ts";
 export type {
   RecordedProvenance,
   RecordPatchProvenanceOptions,
@@ -68,19 +55,6 @@ export interface RdfjsQuadStoreOptions {
   commit?: (patch: Patch, context?: TransactionContext) => Promise<void>;
 
   /**
-   * recordingCommit optionally persists a patch together with its provenance
-   * records, for a durable store that writes both in one transaction (see
-   * planPatchProvenance). While history is on, it also keeps the text of the
-   * facts it removed, as HistoryLog.keep does, in the same write. It returns
-   * what it recorded, and the store then records and keeps nothing itself.
-   * `commit` still runs erase's writes, and every write while provenance is off.
-   */
-  recordingCommit?: (
-    patch: Patch,
-    context?: TransactionContext,
-  ) => Promise<RecordedProvenance>;
-
-  /**
    * provenance turns provenance on. Off by default: no record is written,
    * provenanceQuery rejects, and so does every history call.
    */
@@ -91,9 +65,6 @@ export interface RdfjsQuadStoreOptions {
    * Defaults to an InMemoryProvenanceStore scoped to this store instance.
    */
   provenanceStore?: ProvenanceStore;
-
-  /** historyLog keeps the history; defaults to an InMemoryHistory. */
-  historyLog?: HistoryLog;
 
   /** history turns history on from construction (see startHistory). It needs provenance. */
   history?: boolean;
@@ -116,7 +87,7 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
 
   private commitQueue: Promise<unknown> = Promise.resolve();
 
-  private readonly history: HistoryLog;
+  private readonly history = new InMemoryHistory();
 
   private readonly recording: boolean;
 
@@ -124,7 +95,6 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
     this.store = options?.store ?? new MemoryStore();
     this.provenanceStore =
       options?.provenanceStore ?? new InMemoryProvenanceStore();
-    this.history = options?.historyLog ?? new InMemoryHistory();
     this.recording = options?.provenance?.enabled === true;
     if (options?.history && !this.recording) {
       throw new Error(HISTORY_OFF_MESSAGE);
@@ -211,24 +181,13 @@ export class RdfjsQuadStore implements QuadStoreInterface, HistoryHandler {
     context?: TransactionContext,
   ): Promise<CommitResult> {
     if (!this.recording) return this.write(patch, context).then(() => ({}));
-    const recordingCommit = this.options?.recordingCommit;
-    const commit = recordingCommit ?? this.writeThenRecord;
-    const { commitId, removed } = await commit(patch, context);
-    if (!recordingCommit) await this.history.keep(removed);
-    return commitId === undefined ? {} : { commitId };
-  }
-
-  /** writeThenRecord writes a patch, then appends its records to the provenance store. */
-  private readonly writeThenRecord = async (
-    patch: Patch,
-    context?: TransactionContext,
-  ): Promise<RecordedProvenance> => {
     const plan = await planPatchProvenance(this.store, patch, context);
     await this.write(patch, context);
     for (const record of plan.records)
       await this.provenanceStore.record(record);
-    return plan;
-  };
+    await this.history.keep(plan.removed);
+    return plan.commitId === undefined ? {} : { commitId: plan.commitId };
+  }
 
   /** write runs the configured write path, or writes straight to the store. */
   private write(patch: Patch, context?: TransactionContext): Promise<void> {

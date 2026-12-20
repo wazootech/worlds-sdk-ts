@@ -11,8 +11,8 @@
   <a href="https://deepwiki.com/wazootech/worlds-sdk-ts"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
 </p>
 
-- **Portable facade** — Unified `WorldsSdk` API that works across in-memory and
-  LibSQL/Turso backends.
+- **Portable facade** — Unified `WorldsSdk` API that works across in-memory,
+  SQLite and Cloudflare D1 backends.
 - **Search** — Hybrid retrieval combining keyword FTS5 and vector embeddings.
 - **Query** — The zero-dependency Wazoo SPARQL engine as the opinionated minimal
   default.
@@ -99,10 +99,8 @@ console.log(sparqlResponse);
 ```
 
 > [!TIP]
-> For production search and scale, use the durable LibSQL backend
-> (`@wazootech/worlds-libsql`). The Deno KV backend (`@worlds/denokv`) is
-> [archived](https://github.com/wazootech-archive/worlds-denokv); use `@wazootech/worlds-libsql`
-> instead.
+> To keep a world on disk, use `@wazootech/worlds-sqlite`. On Cloudflare, use
+> `@wazootech/worlds-cloudflare`.
 
 ## How a fact moves through a world
 
@@ -115,7 +113,7 @@ or API code (solid), an operator (dashed), or nothing at all while the fact sits
 in the world (dotted). Red marks steps that cannot be undone: world IDs are
 immutable, token secrets are shown once, and Worlds keeps no history of deleted
 triples yet. A commit skips triples the world already holds. Durable backends
-such as [`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql) index new
+such as [`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite) index new
 triples on commit and roll the commit back if indexing fails; indexing can also
 be deferred and run later with `reindex()`. Retrieval takes two hops: fuzzy
 search finds subject IRIs, then SPARQL fetches the exact facts about them.
@@ -167,22 +165,16 @@ the other packages in this repository, released at the same version:
 | Package                                                                                                                                                                           | Persistence                | Search                           | Status                                                                                               |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `@wazootech/worlds-sdk` (this package)                                                                                                                                            | In-memory (`MemoryStore`)  | RDF/JS keyword                   | Core client + in-memory backend                                                                      |
-| [`@wazootech/worlds-libsql`](https://www.npmjs.com/package/@wazootech/worlds-libsql) ([source](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql))             | SQLite / Turso Cloud       | Hybrid FTS5 + vector             | **Available** — full SDK factory (`createLibsqlWorldsSdk`)                                           |
 | [`@wazootech/worlds-sqlite`](https://www.npmjs.com/package/@wazootech/worlds-sqlite) ([source](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite))             | Local file (`node:sqlite`) | Hybrid FTS5 + sqlite-vec         | **Available** — full SDK factory (`createSqliteWorldsSdk`); SQLite-family `sql-core` source of truth |
-| [`@wazootech/worlds-postgres`](https://www.npmjs.com/package/@wazootech/worlds-postgres) ([source](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/postgres))       | PostgreSQL + pgvector      | Hybrid tsvector + pgvector       | **Available** — full SDK factory (`createPostgresWorldsSdk`)                                         |
 | [`@wazootech/worlds-cloudflare`](https://www.npmjs.com/package/@wazootech/worlds-cloudflare) ([source](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/cloudflare)) | D1 (miniflare)             | FTS5 keyword (Vectorize planned) | **Available** — full SDK factory (`createCloudflareWorldsSdk`)                                       |
-| [`@wazootech/worlds-indexeddb`](https://www.npmjs.com/package/@wazootech/worlds-indexeddb) ([source](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/indexeddb))    | Browser IndexedDB          | JS hybrid TF-IDF + cosine        | **Available** — full SDK factory (`createIndexeddbWorldsSdk`)                                        |
 
-**Backend maturity:** All five durable backends now ship full SDK factories and
-parity-green CI suites. Each assembles a quad store, hybrid search index, and
-SPARQL engine through the standard `create*WorldsSdk` factory. The Deno KV
-backend (`@worlds/denokv`) is
-[archived](https://github.com/wazootech-archive/worlds-denokv); use `@wazootech/worlds-libsql`.
+**Choosing persistence:** use SQLite for a local file and D1 on Cloudflare. Both
+pass the same shared test suites.
 
-**Choosing persistence:** LibSQL is the default for hybrid FTS/vector search and
-faster cold quad index preload at scale. See
-[discussion #69](https://github.com/wazootech/worlds-sdk-ts/discussions/69) for
-benchmark methodology.
+**Parked:** `@wazootech/worlds-postgres`, `@wazootech/worlds-libsql` and
+`@wazootech/worlds-indexeddb` stay on npm at 0.16.3, for SDK 0.16.3, and get no more
+releases. See
+[Parked backends](https://github.com/wazootech/worlds-sdk-ts/blob/main/ARCHITECTURE.md#parked-backends).
 
 ### In-memory (dev, tests, demos)
 
@@ -210,8 +202,8 @@ Run these in `packages/sdk`, with any `.env` file there.
 | TF.js Universal Sentence Encoder | Offline TF.js USE embedding service                                 | `bun run example:tfjs-universal-sentence-encoder` |
 | Holon registries                 | Named-graph registries, a projection, an ASK gate and a SHACL check | `bun run example:holon-registries`                |
 
-For LibSQL examples, see
-[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql).
+For examples with a file on disk, see
+[`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite).
 
 Agent evaluation and memory benchmarking lives in [wazoobench](https://github.com/wazootech/wazoobench),
 successor to the archived worlds-client-evals eval harness.
@@ -245,9 +237,8 @@ Worlds client."_
 hybrid retrieval. See [AGENTS.md](../../AGENTS.md) and
 [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
-**LibSQL benchmarks**: Quad index performance methodology, regression policy,
-and comparison tables live in
-[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql).
+**Benchmarks**: see
+[`packages/sqlite/benchmarks`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite/benchmarks).
 
 ## Development workflow
 

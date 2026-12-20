@@ -16,8 +16,7 @@ concurrency:
 # (.changeset/config.json) gives them one shared version.
 env:
   PACKAGES: >-
-    packages/sdk packages/tools packages/sqlite packages/libsql
-    packages/indexeddb packages/postgres packages/cloudflare
+    packages/sdk packages/tools packages/sqlite packages/cloudflare
 
 jobs:
   publish:

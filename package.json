@@ -1,7 +1,7 @@
 {
   "name": "worlds-core",
   "private": true,
-  "description": "The Worlds core: @wazootech/worlds-sdk and, as they move in, its storage packages, released together at one version.",
+  "description": "The Worlds core: @wazootech/worlds-sdk, its tools and its storage packages, released together at one version.",
   "license": "MIT",
   "type": "module",
   "packageManager": "bun@1.4.5",

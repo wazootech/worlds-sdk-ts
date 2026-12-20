@@ -1,6 +1,7 @@
 import type * as rdfjs from "@rdfjs/types";
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import {
+  buildMatchFewQuads,
   buildMatchQuadsPage,
   buildSelectQuadsById,
 } from "@/cloudflare/quad-store/d1-quad-page-sql.ts";
@@ -52,23 +53,41 @@ export async function* matchD1StoredPages(
     graph: graph ?? null,
   };
   const limit = Math.max(1, Math.floor(matchPageSize));
+  const page = { limit, maxRowBytes: readBytes / limit };
+  async function* whole(rows: Row[]): AsyncGenerator<StoredQuad> {
+    const large = new LargeRows(connection, rows, worldId, readBytes);
+    for (const [index, row] of rows.entries()) {
+      const read = row.large_bytes === null ? row : await large.read(index);
+      if (read) yield { quadId: String(row.id), quad: quadFromD1Row(read) };
+    }
+  }
+
+  // Paging in id order reads the whole world, so look for a small match first.
+  // A predicate or graph alone rarely has one.
+  if (pattern.subject || pattern.object) {
+    const { rows } = await connection.execute<Row>(
+      buildMatchFewQuads(pattern, page, worldId),
+    );
+    if (Number(rows[0]?.scanned) < limit) {
+      yield* whole(rows.filter((row) => row.id !== null).sort(byId));
+      return;
+    }
+  }
+
   let afterQuadId: string | undefined;
   for (;;) {
     const { rows } = await connection.execute<Row>(
-      buildMatchQuadsPage(
-        pattern,
-        { afterQuadId, limit, maxRowBytes: readBytes / limit },
-        worldId,
-      ),
+      buildMatchQuadsPage(pattern, { ...page, afterQuadId }, worldId),
     );
-    const large = new LargeRows(connection, rows, worldId, readBytes);
-    for (const [index, row] of rows.entries()) {
-      const whole = row.large_bytes === null ? row : await large.read(index);
-      if (whole) yield { quadId: String(row.id), quad: quadFromD1Row(whole) };
-    }
+    yield* whole(rows);
     if (rows.length < limit) return;
     afterQuadId = String(rows[rows.length - 1]!.id);
   }
+}
+
+/** byId sorts rows as `ORDER BY quad_id` does. */
+function byId(a: Row, b: Row): number {
+  return String(a.id) < String(b.id) ? -1 : 1;
 }
 
 /**

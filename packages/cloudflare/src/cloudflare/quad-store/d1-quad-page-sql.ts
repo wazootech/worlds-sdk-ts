@@ -1,3 +1,4 @@
+import { fromRdfjsTerm } from "@wazootech/worlds-sdk/quad-store";
 import type { D1QuadPattern } from "./d1-quad-sql-types.ts";
 import {
   buildD1QuadPatternWhereClause,
@@ -60,16 +61,64 @@ export function buildMatchQuadsPage(
     args.push(page.afterQuadId);
   }
   args.push(String(Math.max(1, Math.floor(page.limit))));
-  const fits = `${ROW_BYTES} <= ${Math.max(0, Math.floor(page.maxRowBytes))}`;
-  const text = TEXT_COLUMNS.map(
-    (column) => `CASE WHEN ${fits} THEN ${column} END AS ${column}`,
-  ).join(", ");
   return {
-    sql: `SELECT quad_id AS id, s_type, o_type, g_type, ${text}, CASE WHEN NOT (${fits}) THEN ${ROW_BYTES} END AS large_bytes FROM quads ${
+    sql: `SELECT ${pageColumns(page.maxRowBytes)} FROM quads ${
       conditions.length > 0 ? `WHERE ${conditions.join(" AND ")} ` : ""
     }ORDER BY quad_id ASC LIMIT ?`,
     args,
   };
+}
+
+/**
+ * buildMatchFewQuads reads all the quads matching the pattern, in any order, if
+ * an index finds them within `limit` rows. Every row has the number of rows
+ * checked as `scanned`, and one row with a null id says nothing matched. When
+ * `scanned` reaches `limit`, matches may be missing.
+ *
+ * The limit applies to the subject, predicate and object alone. The indexes do
+ * not hold the world, so a common term could otherwise read the rows of every
+ * other world. With the graph, SQLite would scan the default graph's rows.
+ */
+export function buildMatchFewQuads(
+  pattern: D1QuadPattern,
+  page: Omit<MatchQuadsPageOptions, "afterQuadId">,
+  worldId?: string,
+): { sql: string; args: (string | null)[] } {
+  const terms = [
+    ["s", pattern.subject],
+    ["p", pattern.predicate],
+    ["o", pattern.object],
+  ] as const;
+  const bound = terms.flatMap(([column, term]) =>
+    term ? [{ column, value: fromRdfjsTerm(term).value }] : [],
+  );
+  const { conditions, args } = buildD1QuadPatternWhereClause(pattern);
+  if (worldId) {
+    conditions.push("world_id = ?");
+    args.push(worldId);
+  }
+  return {
+    sql: `WITH near AS MATERIALIZED (SELECT rowid AS near_row FROM quads WHERE ${bound
+      .map(({ column }) => `${column} = ?`)
+      .join(" AND ")} LIMIT ${Math.max(1, Math.floor(page.limit))})
+      SELECT total.scanned, matched.*
+      FROM (SELECT COUNT(*) AS scanned FROM near) AS total
+      LEFT JOIN (
+        SELECT ${pageColumns(page.maxRowBytes)}
+        FROM near CROSS JOIN quads ON quads.rowid = near_row
+        WHERE ${conditions.join(" AND ")}
+      ) AS matched ON TRUE`,
+    args: [...bound.map(({ value }) => value), ...args],
+  };
+}
+
+/** pageColumns selects a row, or its size as `large_bytes` if its text is too long. */
+function pageColumns(maxRowBytes: number): string {
+  const fits = `${ROW_BYTES} <= ${Math.max(0, Math.floor(maxRowBytes))}`;
+  const text = TEXT_COLUMNS.map(
+    (column) => `CASE WHEN ${fits} THEN ${column} END AS ${column}`,
+  ).join(", ");
+  return `quad_id AS id, s_type, o_type, g_type, ${text}, CASE WHEN NOT (${fits}) THEN ${ROW_BYTES} END AS large_bytes`;
 }
 
 /**

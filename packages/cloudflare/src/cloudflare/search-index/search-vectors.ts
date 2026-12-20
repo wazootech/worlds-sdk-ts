@@ -5,6 +5,7 @@ import {
 } from "@wazootech/worlds-sdk/search-index";
 import type { CloudflareSearchIndexOptions } from "./cloudflare-search-index-options.ts";
 import { filterVectorHits } from "./filter-vector-hits.ts";
+import { keepStoredHits } from "./keep-stored-hits.ts";
 import {
   type FilterCandidate,
   readFilterCandidates,
@@ -15,7 +16,8 @@ import type { VectorSearchHit } from "./vector-search/mod.ts";
  * searchVectors returns the chunks nearest to the request's query, best first,
  * at most `topK`. The vector index can only filter on `world_id`, so a filter
  * that leaves few chunks is answered by scoring those chunks here. Any other
- * filter runs on the index's nearest `topK` chunks of the whole world.
+ * filter runs on the index's nearest `topK` chunks of the whole world, and
+ * chunks of deleted facts are dropped from those.
  */
 export async function searchVectors(
   options: CloudflareSearchIndexOptions,
@@ -44,7 +46,7 @@ export async function searchVectors(
     topK,
     ...(worldId ? { filter: { world_id: worldId } } : {}),
   });
-  return filterVectorHits(nearest, request);
+  return keepStoredHits(options, filterVectorHits(nearest, request));
 }
 
 /** scoreCandidates ranks every candidate that has a vector. The index does the same with cosine. */

@@ -1,5 +1,13 @@
 # @wazootech/worlds-cloudflare
 
+## 0.16.6
+
+### Patch Changes
+
+- aee1691: Vector search no longer returns the text of a deleted fact. Its vector can stay in Vectorize for a while, or longer when deleting it fails, so search now checks that D1 still stores the fact.
+- @wazootech/worlds-sdk@0.16.6
+  - @wazootech/worlds-sqlite@0.16.6
+
 ## 0.16.5
 
 ### Patch Changes

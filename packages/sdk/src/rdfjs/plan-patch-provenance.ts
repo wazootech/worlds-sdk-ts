@@ -1,4 +1,3 @@
-import type * as rdfjs from "@rdfjs/types";
 import type {
   Patch,
   ProvenanceRecord,
@@ -10,8 +9,6 @@ import {
   collectAllQuads,
   type RecordedProvenance,
   recordPatchProvenance,
-  type RecordPatchProvenanceOptions,
-  safeHashQuad,
 } from "./rdfjs-quad-store-provenance.ts";
 import { rememberQuadIds, storedIds } from "./stored-quad-ids.ts";
 
@@ -23,10 +20,9 @@ export interface PlannedProvenance extends RecordedProvenance {
 
 /**
  * planPatchProvenance works out the records recordPatchProvenance makes for
- * `patch` against what `store` holds now, without recording them. A durable
- * store writes them in the same transaction as the quads, so a failed commit
- * leaves none. Run it in the commit's turn: what a commit changes depends on
- * the one before it.
+ * `patch` against what `store` holds now, without recording them, so a write
+ * that fails leaves none. Run it in the commit's turn: what a commit changes
+ * depends on the one before it.
  */
 export async function planPatchProvenance(
   store: RdfjsStoreLike,
@@ -40,52 +36,14 @@ export async function planPatchProvenance(
   const existingQuadIds = replacing
     ? new Set(priorQuads.map(quadIdOf).filter((id) => id !== null))
     : await storedIds(store, touched, quadIdOf);
-  return await planAgainst({
+  const provenanceStore = new InMemoryProvenanceStore();
+  const recorded = await recordPatchProvenance({
+    provenanceStore,
     patch,
     context,
     priorQuads,
     existingQuadIds,
     quadIdOf,
   });
-}
-
-/**
- * planStoredProvenance is planPatchProvenance for a store that read what the
- * commit touches itself, in the commit's own transaction: `stored` is every
- * stored quad for a replace import, else the patch's quads that are stored. It
- * waits on nothing but itself, so an IndexedDB transaction stays open over it.
- *
- * `lastRecordedAt` is the time of the world's newest record. No record gets an
- * earlier one, so times never go back when the writers' clocks disagree.
- */
-export async function planStoredProvenance(
-  stored: readonly rdfjs.Quad[],
-  patch: Patch,
-  context?: TransactionContext,
-  lastRecordedAt = "",
-): Promise<PlannedProvenance> {
-  const ids = stored.map(safeHashQuad).filter((id) => id !== null);
-  const priorQuads = context?.importMode === "replace" ? [...stored] : [];
-  const existingQuadIds = new Set(ids);
-  const plan = await planAgainst({
-    patch,
-    context,
-    priorQuads,
-    existingQuadIds,
-  });
-  const records = plan.records.map((record) =>
-    record.recordedAt < lastRecordedAt
-      ? { ...record, recordedAt: lastRecordedAt }
-      : record,
-  );
-  return { ...plan, records };
-}
-
-/** planAgainst collects the records recordPatchProvenance makes. */
-async function planAgainst(
-  options: Omit<RecordPatchProvenanceOptions, "provenanceStore">,
-): Promise<PlannedProvenance> {
-  const provenanceStore = new InMemoryProvenanceStore();
-  const recorded = await recordPatchProvenance({ ...options, provenanceStore });
   return { ...recorded, records: await provenanceStore.list() };
 }

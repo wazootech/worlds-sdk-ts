@@ -323,20 +323,12 @@
   "./rdfjs": {
     "values": [
       "AsyncQuadStream",
-      "InMemoryHistory",
       "RdfjsQuadStore",
       "RdfjsSearchIndex",
-      "lowerMark",
-      "planPatchProvenance",
-      "planStoredProvenance",
       "recordPatchProvenance"
     ],
     "types": [
       "AsyncQuadStreamOptions",
-      "HistoryLog",
-      "HistoryMark",
-      "HistorySnapshot",
-      "PlannedProvenance",
       "QuadSource",
       "RdfjsQuadStoreOptions",
       "RecordPatchProvenanceOptions",

@@ -1,5 +1,15 @@
 # @wazootech/worlds-cloudflare
 
+## 0.16.5
+
+### Patch Changes
+
+- f867d71: Looking up a subject or an object reads about as many D1 rows as it returns, not every quad in the world, when an index finds it within one page (1,000 rows). Larger matches are read as before, plus at most one page of work.
+- 60f467c: Keyword search no longer returns the text of a deleted fact. Its search row can stay until vector cleanup runs, so search now checks that the fact is still stored.
+- 88b87bf: Hybrid search ranks keyword and vector results on one scale. Before, a weak keyword match almost always came before the best vector match. Every hybrid result is now scored by its ranks with `scoreType: "rrf"`, and a result found by only one of the two searches scores at most 0.5, so check any `minScore` above that.
+- @wazootech/worlds-sdk@0.16.5
+  - @wazootech/worlds-sqlite@0.16.5
+
 ## 0.16.4
 
 ### Patch Changes

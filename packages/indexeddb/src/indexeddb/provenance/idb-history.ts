@@ -4,6 +4,7 @@ import {
   type HistoryLog,
   type HistoryMark,
   type HistorySnapshot,
+  lowerMark,
 } from "@wazootech/worlds-sdk/rdfjs";
 import {
   type IndexeddbStore,
@@ -31,7 +32,6 @@ import { provenanceStoreNameOf } from "./idb-provenance-store.ts";
  * facts live in the database's history object stores, so history survives a
  * reload. A commit keeps its removed text in its own transaction (see
  * createProjectingCommit and writeHistory); `keep` is for writes outside one.
- * Erasing lowers the mark and drops kept text in its own (see createIdbErase).
  */
 export class IdbHistory implements HistoryLog {
   public constructor(private readonly store: IndexeddbStore) {}
@@ -75,6 +75,22 @@ export class IdbHistory implements HistoryLog {
   public async keep(quads: readonly rdfjs.Quad[]): Promise<void> {
     const tx = await this.transaction("readwrite");
     writeHistory(tx, { removed: quads });
+    await txDone(tx);
+  }
+
+  public async forget(
+    quadIds: readonly string[],
+    recordsBefore = 0,
+  ): Promise<void> {
+    const tx = await this.transaction("readwrite");
+    const removed = tx.objectStore(HISTORY_REMOVED_STORE);
+    for (const quadId of quadIds) removed.delete(quadId);
+    const marks = tx.objectStore(HISTORY_START_STORE);
+    const request = marks.get(MARK_KEY);
+    request.onsuccess = () => {
+      const mark = request.result as HistoryMark | undefined;
+      if (mark) marks.put(lowerMark(mark, recordsBefore), MARK_KEY);
+    };
     await txDone(tx);
   }
 

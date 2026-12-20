@@ -10,7 +10,6 @@ import {
   type IndexeddbStore,
   txDone,
 } from "@/indexeddb/rdfjs-store/indexeddb-store.ts";
-import { eraseRecords } from "@/indexeddb/rdfjs-store/erase-rows.ts";
 
 /** provenanceStoreNameOf is the object store holding `store`'s provenance records. */
 export function provenanceStoreNameOf(store: IndexeddbStore): string {
@@ -21,8 +20,7 @@ export function provenanceStoreNameOf(store: IndexeddbStore): string {
  * IdbProvenanceStore is the durable ProvenanceStore over the provenance object
  * store, in the quad store's database. Commits do not go through `record`: they
  * write their records in the same transaction as the quads (see
- * createProjectingCommit). Neither does the SDK's erase go through `erase`
- * (see createIdbErase). Records are append-only, in the order they were made.
+ * createProjectingCommit). Records are append-only, in the order they were made.
  */
 export class IdbProvenanceStore implements ProvenanceStore {
   public constructor(private readonly store: IndexeddbStore) {}
@@ -63,9 +61,20 @@ export class IdbProvenanceStore implements ProvenanceStore {
 
   /** erase deletes the records of `quadIds` and the links other records have to them. */
   public async erase(quadIds: readonly string[]): Promise<void> {
+    const gone = new Set(quadIds);
     const objectStore = await this.objectStore("readwrite");
     const done = txDone(objectStore.transaction);
-    eraseRecords(objectStore, new Set(quadIds));
+    const request = objectStore.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      const { supersedesQuadId, ...rest } = cursor.value as ProvenanceRecord;
+      if (gone.has(rest.quadId)) cursor.delete();
+      else if (supersedesQuadId !== undefined && gone.has(supersedesQuadId)) {
+        cursor.update(rest);
+      }
+      cursor.continue();
+    };
     await done;
   }
 

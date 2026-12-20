@@ -1,7 +1,6 @@
 import type * as rdfjs from "@rdfjs/types";
 import type { ProvenanceRecord } from "@wazootech/worlds-sdk/quad-store";
 import { type ChunkWrite, writeChunks } from "./chunk-write.ts";
-import { eraseRows, type EraseWrite } from "./erase-rows.ts";
 import {
   HISTORY_STORES,
   type HistoryWrite,
@@ -32,9 +31,6 @@ export interface CommitRows {
   /** history is the commit's history side: removed text to keep, or the end of history. */
   history?: HistoryWrite;
 
-  /** erase is what erasing the patch's deletions also takes out (see eraseRows). */
-  erase?: EraseWrite;
-
   /**
    * plan returns the rows that depend on `stored`, the stored quads the commit
    * can change (see readTouched), in place of those given above. It runs inside
@@ -52,8 +48,7 @@ export function commitRowStores(rows?: CommitRows): string[] {
   return [
     rows?.chunks?.chunkStoreName,
     rows?.provenance?.storeName,
-    rows?.erase?.recordStoreName,
-    ...(rows?.history || rows?.erase ? HISTORY_STORES : []),
+    ...(rows?.history ? HISTORY_STORES : []),
   ].filter((name): name is string => name !== undefined);
 }
 
@@ -61,7 +56,6 @@ export function commitRowStores(rows?: CommitRows): string[] {
 export function writeCommitRows(tx: IDBTransaction, rows?: CommitRows): void {
   if (rows?.chunks) writeChunks(tx, rows.chunks);
   if (rows?.history) writeHistory(tx, rows.history);
-  if (rows?.erase) eraseRows(tx, rows.erase);
   if (!rows?.provenance) return;
   const store = tx.objectStore(rows.provenance.storeName);
   for (const record of rows.provenance.records) store.add(toStored(record));

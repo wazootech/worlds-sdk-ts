@@ -12,7 +12,10 @@ import {
   replayHistory,
 } from "@/client/quad-store/mod.ts";
 import type { RdfjsStoreLike } from "@/client/quad-store/rdfjs-store-like.ts";
-import { collectAllQuads } from "./rdfjs-quad-store-provenance.ts";
+import {
+  collectAllQuads,
+  safeHashQuad,
+} from "./rdfjs-quad-store-provenance.ts";
 
 /** HistoryMark is a history start mark and where its records begin. */
 export interface HistoryMark extends HistoryStart {
@@ -151,12 +154,24 @@ export async function readPastState(
   });
 }
 
+/**
+ * EraseWriter takes facts out for good in one write. `quadIds` are the IDs of
+ * `quads`, less any that has none and so no records.
+ */
+export type EraseWriter = (
+  quads: readonly rdfjs.Quad[],
+  quadIds: readonly string[],
+) => Promise<void>;
+
 /** EraseTarget is what eraseFacts changes in one RdfjsQuadStore. */
 export interface EraseTarget {
   /** write runs the store's write path, without provenance. */
   write: (patch: Patch) => Promise<void>;
   provenanceStore: ProvenanceStore;
   history: HistoryLog;
+
+  /** erase does the whole erase itself, if given. */
+  erase?: EraseWriter;
 }
 
 /**
@@ -164,13 +179,14 @@ export interface EraseTarget {
  * and the links to them, and drops their kept text. It records nothing. The
  * order keeps history readable if erasing stops partway: a mark lowered too
  * soon only replays records it need not, and text is needed until its records go.
- * A store that others commit to meanwhile supplies its own `erase` instead.
+ * A store that others commit to meanwhile supplies `erase`, which runs instead.
  */
 export async function eraseFacts(
   target: EraseTarget,
   quads: readonly rdfjs.Quad[],
-  quadIds: readonly string[],
 ): Promise<void> {
+  const quadIds = quads.flatMap((quad) => safeHashQuad(quad) ?? []);
+  if (target.erase) return await target.erase(quads, quadIds);
   const { provenanceStore, history } = target;
   if (!provenanceStore.erase || !history.forget) {
     throw new Error("This provenance store cannot erase records.");

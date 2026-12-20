@@ -57,7 +57,7 @@ export const eraseSteps = {
 
   /** writeIndexed makes random commits that also write search chunks. */
   writeIndexed: async (dbName: string, seed: number) => {
-    await writeRandomCommits((await open(dbName)).subject, seed, 40);
+    await writeRandomCommits((await open(dbName)).subject, seed, 120);
     return [];
   },
 
@@ -70,9 +70,9 @@ export const eraseSteps = {
       for (const fact of await subject.storedQuads()) {
         seen.set(hashQuad(fact), fact as (typeof doomed)[number]);
       }
+      // Half of them each time, so a commit often writes a fact being erased.
       const facts = [...seen.values()];
-      const fact = facts[(seed * 7 + step * 5) % (facts.length || 1)];
-      if (fact) await subject.erase([fact]);
+      await subject.erase(facts.filter((_, i) => (i + step + seed) % 2 === 0));
       await subject.stateAt({ at: new Date().toISOString() });
     }
     return [];

@@ -55,14 +55,16 @@ export interface ProjectingCommitOptions extends QuadFilter {
 
 /**
  * ProjectingCommit commits one patch and returns the provenance it recorded.
- * With provenance on, it also keeps the text of the facts it records as
- * removed, if history is on, in the same transaction. With provenance off, it
- * ends any history a recording SDK started on this database, since no past
- * state is complete after an unrecorded write.
+ * Recording, it also keeps the text of the facts it records as removed, if
+ * history is on, in the same transaction. With `record` false it records
+ * none, as erasing needs; with `endHistory` it also turns history off, as a
+ * write made with provenance off must, since no past state is complete.
  */
 export type ProjectingCommit = (
   patch: Patch,
   context?: TransactionContext,
+  record?: boolean,
+  endHistory?: boolean,
 ) => Promise<RecordedProvenance>;
 
 /**
@@ -95,7 +97,7 @@ export function createProjectingCommit(
   options: ProjectingCommitOptions,
 ): ProjectingCommit {
   const { store, chunkStore, projector } = options;
-  return async (patch, context) => {
+  return async (patch, context, record = true, endHistory = false) => {
     // ftsValueOf and vectorDimensions are not forwarded on purpose: either
     // would change the vectors IndexedDB stores (see buildChunkRecords).
     const { prepared, plan, novel, rows, replacing } = await prepareCommit(
@@ -121,6 +123,7 @@ export function createProjectingCommit(
       deletions: prepared.deletions,
     };
     const storeName = provenanceStoreNameOf(store);
+    const recording = options.provenance && record;
     let recorded: RecordedProvenance = { removed: [] };
     await store.applyPatch(filtered, context, {
       chunks: {
@@ -129,9 +132,9 @@ export function createProjectingCommit(
         deleteQuadIds: [...prepared.deletionIds, ...novel.novelQuadIds],
         records: toChunkRecords(rows),
       },
-      provenance: options.provenance ? { storeName, records: [] } : undefined,
-      history: { end: !options.provenance },
-      plan: options.provenance
+      provenance: recording ? { storeName, records: [] } : undefined,
+      history: recording || endHistory ? { end: endHistory } : undefined,
+      plan: recording
         ? async (stored, tx) => {
             const last = await readLastRecord(tx.objectStore(storeName));
             const planned = await planStoredProvenance(
@@ -144,7 +147,7 @@ export function createProjectingCommit(
             recorded = rest;
             return {
               provenance: { storeName, records },
-              history: { removed: rest.removed },
+              history: endHistory ? { end: true } : { removed: rest.removed },
             };
           }
         : undefined,

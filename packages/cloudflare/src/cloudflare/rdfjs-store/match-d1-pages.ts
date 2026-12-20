@@ -1,6 +1,7 @@
 import type * as rdfjs from "@rdfjs/types";
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import {
+  buildMatchFewQuads,
   buildMatchQuadsPage,
   buildSelectQuadsById,
 } from "@/cloudflare/quad-store/d1-quad-page-sql.ts";
@@ -34,7 +35,10 @@ export async function* matchD1Pages(
   for await (const { quad } of matchD1StoredPages(...args)) yield quad;
 }
 
-/** matchD1StoredPages is matchD1Pages, yielding each quad with its stored id. */
+/**
+ * matchD1StoredPages is matchD1Pages, yielding each quad with its stored id.
+ * `scanLimit` is how many rows an index may take to find a small match.
+ */
 export async function* matchD1StoredPages(
   connection: D1ConnectionDriver,
   matchPageSize: number,
@@ -44,6 +48,7 @@ export async function* matchD1StoredPages(
   object?: rdfjs.Term | null,
   graph?: rdfjs.Term | null,
   readBytes: number = D1_READ_BYTES,
+  scanLimit: number = matchPageSize,
 ): AsyncGenerator<StoredQuad> {
   const pattern = {
     subject: subject ?? null,
@@ -52,6 +57,30 @@ export async function* matchD1StoredPages(
     graph: graph ?? null,
   };
   const limit = Math.max(1, Math.floor(matchPageSize));
+  async function* whole(rows: Row[]): AsyncGenerator<StoredQuad> {
+    const large = new LargeRows(connection, rows, worldId, readBytes);
+    for (const [index, row] of rows.entries()) {
+      const read = row.large_bytes === null ? row : await large.read(index);
+      if (read) yield { quadId: String(row.id), quad: quadFromD1Row(read) };
+    }
+  }
+
+  // Paging in id order reads the whole world, so look for a small match first.
+  // A predicate or graph alone rarely has one.
+  if (pattern.subject || pattern.object) {
+    const { rows } = await connection.execute<Row>(
+      buildMatchFewQuads(
+        pattern,
+        { limit: scanLimit, maxRowBytes: readBytes / scanLimit },
+        worldId,
+      ),
+    );
+    if (Number(rows[0]?.scanned) < scanLimit) {
+      yield* whole(rows.filter((row) => row.id !== null).sort(byId));
+      return;
+    }
+  }
+
   let afterQuadId: string | undefined;
   for (;;) {
     const { rows } = await connection.execute<Row>(
@@ -61,14 +90,15 @@ export async function* matchD1StoredPages(
         worldId,
       ),
     );
-    const large = new LargeRows(connection, rows, worldId, readBytes);
-    for (const [index, row] of rows.entries()) {
-      const whole = row.large_bytes === null ? row : await large.read(index);
-      if (whole) yield { quadId: String(row.id), quad: quadFromD1Row(whole) };
-    }
+    yield* whole(rows);
     if (rows.length < limit) return;
     afterQuadId = String(rows[rows.length - 1]!.id);
   }
+}
+
+/** byId sorts rows as `ORDER BY quad_id` does. */
+function byId(a: Row, b: Row): number {
+  return String(a.id) < String(b.id) ? -1 : 1;
 }
 
 /**

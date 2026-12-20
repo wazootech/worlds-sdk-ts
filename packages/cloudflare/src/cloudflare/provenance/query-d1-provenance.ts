@@ -35,6 +35,9 @@ async function matchQuads(
     request.subject,
     request.predicate,
     request.object,
+    undefined,
+    undefined,
+    pageSize,
   )) {
     quads.push(quad);
     if (quads.length >= limit) break;

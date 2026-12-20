@@ -1,5 +1,9 @@
 # SQL commit core: design and outcome (layer 2 of #265)
 
+> Postgres, libSQL and IndexedDB were
+> [parked](../ARCHITECTURE.md#parked-backends) on 2026-12-19. This record still
+> describes them; only the SQLite and D1 parts match `main`.
+
 **Status:** Implemented in every SQL backend; two deliberate divergences remain
 (section 8) · **Designed:** 2026-11-19 · **Updated:** 2026-11-21 · **Issues:**
 [#265](https://github.com/wazootech/worlds-sdk-ts/issues/265) (tracking),

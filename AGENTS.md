@@ -15,15 +15,8 @@ release together at one version (a Changesets `fixed` group, see
 - `packages/sdk`: `@wazootech/worlds-sdk`. Paths such as `src/`, `scripts/`,
   `examples/`, `tsconfig.json` and `package.json` in the sections below are
   relative to this folder.
-- `packages/libsql`: `@wazootech/worlds-libsql`, moved in from
-  `wazootech-archive/worlds-libsql` with its history. It has its own
-  [`AGENTS.md`](packages/libsql/AGENTS.md).
 - `packages/tools`: `@wazootech/tools`, moved in from `wazootech-archive/wazoo-tools`
   with its history. It has its own [`AGENTS.md`](packages/tools/AGENTS.md).
-- `packages/indexeddb`: `@wazootech/worlds-indexeddb`, moved in from `wazootech-archive/worlds-indexeddb`
-  with its history.
-- `packages/postgres`: `@wazootech/worlds-postgres`, moved in from `wazootech-archive/worlds-postgres`
-  with its history. It has its own [`AGENTS.md`](packages/postgres/AGENTS.md).
 - `packages/cloudflare`: `@wazootech/worlds-cloudflare`, moved in from `wazootech-archive/worlds-cloudflare`
   with its history. It has its own [`AGENTS.md`](packages/cloudflare/AGENTS.md).
 - `packages/sqlite`: `@wazootech/worlds-sqlite`, moved in from `wazootech-archive/worlds-sqlite`
@@ -31,6 +24,10 @@ release together at one version (a Changesets `fixed` group, see
 
 Every package releases at one shared version (a Changesets `fixed` group), and
 `PACKAGES` in `publish.yml` lists them in publish order. A new package joins both.
+
+The Postgres, libSQL and IndexedDB stores are parked, not forgotten. Don't add one
+back, or code only they would need, without meeting the rule in
+[Parked backends](ARCHITECTURE.md#parked-backends).
 
 The root `package.json` is private. Its scripts run formatting and linting for
 the whole repository, and `check`, `test`, `build` and `check:package` in
@@ -70,8 +67,8 @@ the client-side edge semantic environments:
 ### Graph store
 
 The in-memory RDF surface used by adapters and the SPARQL engine (the Wazoo
-engine). Durable backends (LibSQL/Turso) query **persistent hexastore** stores
-(`LibsqlRdfjsStore`) in their respective packages. The Deno KV backend
+engine). Durable backends query **persistent hexastore** stores (`SqliteStore`,
+`D1RdfjsStore`) in their own packages. The Deno KV backend
 (`@worlds/denokv`, `DenokvRdfjsStore`) is
 [archived](https://github.com/wazootech-archive/worlds-denokv). This package provides
 the engine's zero-dependency `MemoryStore` for local development and tests.
@@ -80,7 +77,7 @@ the engine's zero-dependency `MemoryStore` for local development and tests.
 
 **In-memory RDF/JS** (`RdfjsQuadStore` over the engine's `MemoryStore`) is the
 intentional local-dev and test topology in this package. Durable backends
-([`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql)) wire hexastore
+([`packages/sqlite`](packages/sqlite) and [`packages/cloudflare`](packages/cloudflare)) wire hexastore
 `*RdfjsStore` implementations and read durable indexes directly with no
 per-query in-memory mirror. Historical **libsql-n3** (hydrate durable quads into
 an N3 store, then query) was removed; see [CHANGELOG.md](packages/sdk/CHANGELOG.md) and
@@ -137,7 +134,7 @@ mathematical brevity.
 
 - **Direct file-symbol alignment:** The name of source files must strictly match
   the dominant exported symbol using lowercase kebab-case identifiers.
-  - Example: `LibsqlSearchIndex` MUST live in `libsql-search-index.ts`.
+  - Example: `SqliteSearchIndex` MUST live in `sqlite-search-index.ts`.
 
 - **Deterministic prefixes:** Use active verb modifiers when establishing
   asynchronous action boundaries (e.g., `fetchData`, `persistState`).
@@ -146,7 +143,7 @@ mathematical brevity.
   (functions, interfaces, properties, methods) MUST begin directly with the
   symbol's exact name and form a complete, descriptive sentence.
   - ✅ **Good:**
-    `/** SyncLibsqlOptions provides configurations for executing updates against LibSQL durable stores. */`
+    `/** SqliteStoreOptions configures SqliteStore. */`
   - ❌ **Bad:** `/** The underlying database connection. */`
   - ✅ **Corrected:** `/** client is the underlying database connection. */`
 
@@ -160,7 +157,7 @@ mathematical brevity.
   - ✅ **Prefer:**
     ```typescript
     public constructor(
-      private readonly options: LibsqlSearchIndexOptions,
+      private readonly options: SqliteSearchIndexOptions,
     ) {}
     ```
 
@@ -219,13 +216,13 @@ output file. `scripts/package-exports.json` lists every exported name of every
 subpath: update it when you add or remove one on purpose. Mirror the file path
 under `@/client/...` for in-repo imports. Shared topology-agnostic patch buffering
 is exported from `@wazootech/worlds-sdk/quad-store`. Durable adapter `*RdfjsStore`
-implementations live in the storage packages, such as `packages/libsql`.
+implementations live in the storage packages, such as `packages/sqlite`.
 
 ### Packaging and dependencies
 
 `packages/sdk` ships only the core client abstractions and the in-memory RDF/JS
 backend. Durable backends are the other packages in this repository, such as
-`packages/libsql`. The Deno KV
+`packages/sqlite`. The Deno KV
 backend (`@worlds/denokv`) is
 [archived](https://github.com/wazootech-archive/worlds-denokv).
 
@@ -324,8 +321,7 @@ green-passing integration pipeline runs:
   formats, and passes operational invariants without errors prior to opening
   pull requests.
 
-- **Benchmarks:** suites live in the storage packages (`packages/libsql`,
-  `packages/sqlite`) and in
+- **Benchmarks:** suites live in `packages/sqlite` and in
   [discussion #69](https://github.com/wazootech/worlds-sdk-ts/discussions/69).
   Only `packages/sqlite` has a CI regression gate (`bench:check`); see its
   [benchmarks README](packages/sqlite/benchmarks/README.md).
@@ -349,18 +345,17 @@ green-passing integration pipeline runs:
 
 Public graph persistence facades must use explicit suffixes:
 
-- **`*RdfjsStore`** — implements `rdfjs.Store` (e.g. `LibsqlRdfjsStore`). File
-  name: `rdfjs-store/libsql-rdfjs-store.ts`.
-- **`*QuadStore`** — implements `QuadStoreInterface` (e.g. `LibsqlQuadStore`,
-  in-memory `RdfjsQuadStore`). File name: `quad-store/libsql-quad-store.ts`.
-- **No bare `*Store`** names on public graph classes (`LibsqlStore`).
+- **`*RdfjsStore`** — implements `rdfjs.Store` (e.g. `D1RdfjsStore`). File
+  name: `rdfjs-store/d1-rdfjs-store.ts`.
+- **`*QuadStore`** — implements `QuadStoreInterface` (e.g. `D1QuadStore`,
+  in-memory `RdfjsQuadStore`). File name: `quad-store/d1-quad-store.ts`.
+- **No bare `*Store`** names on new public graph classes.
 
-LibSQL: `client.import` → `LibsqlQuadStore` → `LibsqlRdfjsStore.commit()`.
 Advanced assembly uses explicit
 `new WorldsSdk({ quadStore, searchIndex, sparqlEngine? })` with the suffixed
 stores.
 
-> These conventions apply to the storage packages, such as `packages/libsql`.
+> These conventions apply to the storage packages, such as `packages/cloudflare`.
 > `packages/sdk` only ships the in-memory `RdfjsQuadStore` and `RdfjsSearchIndex`.
 
 ## Architecture
@@ -406,8 +401,7 @@ Agents MUST NOT assume which retrieval mode is active. Results always return
 
 - `chunks.value`: the object literal returned as `SearchResult.text`.
 - `chunks.fts_value`: the text keyword search indexes and the embedding service
-  embeds. Every store keeps only the object literal here (`buildChunkFtsValue`;
-  IndexedDB lowercases it). Subject and predicate IRIs and label aliases are
+  embeds. Every store keeps only the object literal here (`buildChunkFtsValue`). Subject and predicate IRIs and label aliases are
   never searchable.
 - Each distinct `fts_value` is embedded once.
 - Search discovers subject IRIs; SPARQL disambiguates. To find an entity by its
@@ -423,21 +417,8 @@ await client.reindex({
 });
 ```
 
-After renaming an entity, refresh chunks for affected subjects:
-
-```typescript
-import { refreshSearchChunksForSubjects } from "@wazootech/worlds-libsql";
-
-await refreshSearchChunksForSubjects(["http://example.org/Aurelia"], {
-  client: db,
-  textSplitter,
-  libsqlQueryBuilder,
-  embeddingService,
-});
-```
-
-Advanced: `rebuildLibsqlSearchIndexFromQuads` in `@wazootech/worlds-libsql` remains
-available without a `WorldsSdk` instance.
+After renaming an entity, pass `include: { subjects: [...] }` instead to rebuild
+only that subject's chunks.
 
 ### Alignment with eval harness
 

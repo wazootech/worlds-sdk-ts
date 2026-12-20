@@ -5,10 +5,7 @@
   "fixed": [
     [
       "@wazootech/worlds-sdk",
-      "@wazootech/worlds-libsql",
       "@wazootech/tools",
-      "@wazootech/worlds-indexeddb",
-      "@wazootech/worlds-postgres",
       "@wazootech/worlds-cloudflare",
       "@wazootech/worlds-sqlite"
     ]

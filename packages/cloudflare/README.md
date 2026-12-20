@@ -8,9 +8,8 @@ Durable backend for the Worlds client
 deployments: **D1** first, with optional **Vectorize** (semantic search) and
 **Workers AI** (embeddings) integrations.
 
-Part of the Worlds durable-backend family alongside
-[`@wazootech/worlds-libsql`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql) and
-[`@wazootech/worlds-postgres`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/postgres). The
+Its sibling for a local file is
+[`@wazootech/worlds-sqlite`](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite). The
 provider-strategy vocabulary is backend-internal (per the de-escalated seam
 decision,
 [worlds-sdk-ts#170](https://github.com/wazootech/worlds-sdk-ts/issues/170));

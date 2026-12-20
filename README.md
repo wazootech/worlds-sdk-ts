@@ -7,14 +7,14 @@ version.
 | Package                        | Folder                                       | npm                                                                                          |
 | ------------------------------ | -------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `@wazootech/worlds-sdk`        | [`packages/sdk`](packages/sdk)               | [`@wazootech/worlds-sdk`](https://www.npmjs.com/package/@wazootech/worlds-sdk)               |
-| `@wazootech/worlds-libsql`     | [`packages/libsql`](packages/libsql)         | [`@wazootech/worlds-libsql`](https://www.npmjs.com/package/@wazootech/worlds-libsql)         |
 | `@wazootech/tools`             | [`packages/tools`](packages/tools)           | [`@wazootech/tools`](https://www.npmjs.com/package/@wazootech/tools)                         |
-| `@wazootech/worlds-indexeddb`  | [`packages/indexeddb`](packages/indexeddb)   | [`@wazootech/worlds-indexeddb`](https://www.npmjs.com/package/@wazootech/worlds-indexeddb)   |
-| `@wazootech/worlds-postgres`   | [`packages/postgres`](packages/postgres)     | [`@wazootech/worlds-postgres`](https://www.npmjs.com/package/@wazootech/worlds-postgres)     |
 | `@wazootech/worlds-cloudflare` | [`packages/cloudflare`](packages/cloudflare) | [`@wazootech/worlds-cloudflare`](https://www.npmjs.com/package/@wazootech/worlds-cloudflare) |
 | `@wazootech/worlds-sqlite`     | [`packages/sqlite`](packages/sqlite)         | [`@wazootech/worlds-sqlite`](https://www.npmjs.com/package/@wazootech/worlds-sqlite)         |
 
 Start with the [SDK's README](packages/sdk/README.md).
+
+The Postgres, libSQL and IndexedDB stores are
+[parked](ARCHITECTURE.md#parked-backends).
 
 ## Develop
 

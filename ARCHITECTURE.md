@@ -25,34 +25,46 @@ at the same version.
 
 | Package                                                                                                                                                                         | Persistence                | Search                      | Status                                                                                                                                          |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`@wazootech/worlds-libsql`](https://www.npmjs.com/package/@wazootech/worlds-libsql) ([repo](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/libsql))             | SQLite / Turso Cloud       | Hybrid FTS5 + vector        | **Available** — full SDK factory (`createLibsqlWorldsSdk`); consumes `@wazootech/worlds-sqlite/sql-core`                                        |
 | [`@wazootech/worlds-sqlite`](https://www.npmjs.com/package/@wazootech/worlds-sqlite) ([repo](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite))             | Local file (`node:sqlite`) | Hybrid FTS5 + sqlite-vec    | **Available** — full SDK factory (`createSqliteWorldsSdk`); canonical SQLite-family source of truth via its driver-free `./sql-core` plan layer |
-| [`@wazootech/worlds-postgres`](https://www.npmjs.com/package/@wazootech/worlds-postgres) ([repo](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/postgres))       | PostgreSQL + pgvector      | Hybrid tsvector + pgvector  | **Available** — full SDK factory (`createPostgresWorldsSdk`); PostgreSQL-native search; commits through `@wazootech/worlds-sqlite/sql-core`     |
 | [`@wazootech/worlds-cloudflare`](https://www.npmjs.com/package/@wazootech/worlds-cloudflare) ([repo](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/cloudflare)) | D1 (miniflare-tested)      | FTS5 keyword via `sql-core` | **Available** — full SDK factory (`createCloudflareWorldsSdk`); consumes `@wazootech/worlds-sqlite/sql-core`; Vectorize planned                 |
-| [`@wazootech/worlds-indexeddb`](https://www.npmjs.com/package/@wazootech/worlds-indexeddb) ([repo](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/indexeddb))    | Browser IndexedDB          | JS hybrid TF-IDF + cosine   | **Available** — full SDK factory (`createIndexeddbWorldsSdk`)                                                                                   |
 
 The Deno KV backend (`@worlds/denokv`) is
-[archived](https://github.com/wazootech-archive/worlds-denokv); `@wazootech/worlds-libsql` (Turso)
+[archived](https://github.com/wazootech-archive/worlds-denokv); `@wazootech/worlds-cloudflare` (D1)
 is the supported cloud durable backend. Backend maturity: every durable backend
 ships a full SDK factory through the standard `create*WorldsSdk` assembly.
 `@wazootech/worlds-sqlite` is additionally the **source of truth for SQLite-family SQL
 logic** — it is the easiest backend to test locally (synchronous `node:sqlite`)
-and publishes the shared, driver-free `./sql-core` layer that `@wazootech/worlds-libsql`,
-`@wazootech/worlds-cloudflare` and `@wazootech/worlds-postgres` consume for the commit sequence
+and publishes the shared, driver-free `./sql-core` layer that
+`@wazootech/worlds-cloudflare` consumes for the commit sequence
 (`commitSqlPatch`, `rebuildSqlSearchIndex`), FTS sanitization, chunk DDL,
 keyword branch plans, search-result identity, and the quad pattern SQL that
-the column-per-position tables of libsql and D1 share (see
+D1's column-per-position table uses (see
 [docs/sql-driver-design.md](docs/sql-driver-design.md)). Quad storage layout and
-each vector-search dialect intentionally stay backend-local: `@wazootech/worlds-postgres`
-implements PostgreSQL-native search (generated `tsvector`, pgvector cosine, RRF
-fusion) behind the shared commit; `@wazootech/worlds-indexeddb` runs entirely in-browser
-and uses the layer 1 helpers in one IndexedDB transaction. Per the
+each vector-search dialect intentionally stay backend-local. Per the
 [de-escalated durable-backend seam decision](#durable-backend-seam-removed-from-worldssdk-de-escalated)
 below, the provider-strategy vocabulary stays backend-internal.
 
 Durable backends implement the same quad store, search index, and SPARQL
-interfaces. The LibSQL backend ships its own factory (`createLibsqlWorldsSdk`)
-that assembles a `WorldsSdk` internally.
+interfaces. Each ships its own factory, such as `createSqliteWorldsSdk`, that
+assembles a `WorldsSdk` internally.
+
+### Parked backends
+
+Three stores were parked on 2026-12-19 so that a storage change lands in two
+durable backends instead of five:
+
+| Package                       | Why it was parked                                                                                                                |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `@wazootech/worlds-postgres`  | No known user. Parallel imports sometimes fail with `deadlock detected`.                                                         |
+| `@wazootech/worlds-libsql`    | SQLite covers the local file. Parallel writers sometimes fail with `database is locked`.                                         |
+| `@wazootech/worlds-indexeddb` | It can't share the SQL code. Erase runs in several transactions ([#446](https://github.com/wazootech/worlds-sdk-ts/issues/446)). |
+
+Version 0.16.3 of each stays on npm and works with version 0.16.3 of the SDK. It gets
+no more releases. The code and its tests are at the tag
+[`parked-stores-2026-12-19`](https://github.com/wazootech/worlds-sdk-ts/tree/parked-stores-2026-12-19).
+
+One comes back when a named user needs it, and when it passes the shared tests,
+`checkConcurrentWriters` among them, on a real server or browser in CI.
 
 ### Where a change lands
 
@@ -62,11 +74,8 @@ each is published before the next can use it:
 ```text
 sparql-engine
   └─ worlds-sdk          interfaces, in-memory reference, @wazootech/worlds-sdk/testing
-       ├─ worlds-sqlite  sql-core: the shared SQL commit
-       │    ├─ worlds-libsql
-       │    ├─ worlds-postgres
-       │    └─ worlds-cloudflare  (+ reasoner)  ← worlds-api runs on this one
-       └─ worlds-indexeddb
+       └─ worlds-sqlite  sql-core: the shared SQL commit
+            └─ worlds-cloudflare  (+ reasoner)  ← worlds-api runs on this one
 ```
 
 A change to storage behavior goes down the layers in this order:
@@ -74,8 +83,8 @@ A change to storage behavior goes down the layers in this order:
 1. **`worlds-sdk`**: the interface, the in-memory reference, and cases in the
    shared tests (`runCommitConformanceSuite`, `runParitySuite`,
    `runProvenanceConformanceSuite` and `runHistoryConformanceSuite`).
-2. **`worlds-sqlite`**: `sql-core`, which the three SQL backends below it reuse.
-3. **Each backend**, which runs the shared tests and adds only what its storage
+2. **`worlds-sqlite`**: `sql-core`, which `worlds-cloudflare` reuses.
+3. **`worlds-cloudflare`**, which runs the shared tests and adds only what D1
    needs.
 
 Starting from the hosted backend instead leaves the others behind. This
@@ -137,7 +146,7 @@ Durable backends wrap their own `*QuadStore`, `*SearchIndex`, and `*RdfjsStore`
 implementations inside the factory:
 
 ```typescript
-import { createLibsqlWorldsSdk } from "@wazootech/worlds-libsql";
+import { createSqliteWorldsSdk } from "@wazootech/worlds-sqlite";
 ```
 
 The factory returns the same `WorldsSdkInterface` contract. Application code
@@ -190,7 +199,7 @@ The single engine shipped today is:
   the opinionated minimal default. It is a zero-runtime-dependency SPARQL 1.1 &
   1.2 engine that implements `SparqlEngineInterface`, drops into a `WorldsSdk`
   unchanged, and runs over any `rdfjs.Store` (the engine's `MemoryStore` here;
-  `LibsqlRdfjsStore` in the LibSQL backend). It covers SELECT / ASK / CONSTRUCT
+  `SqliteStore` in the SQLite backend). It covers SELECT / ASK / CONSTRUCT
   / DESCRIBE plus UPDATE, enforces `timeoutMs`, and accepts a request-level
   `baseIri`.
 
@@ -265,7 +274,7 @@ is premature public abstraction (YAGNI):
 - **The sdk ships zero SQL.** A published vocabulary contract with one consumer
   is premature public abstraction.
 
-The three concrete strategy classes live on as **private worlds-libsql
+The three concrete strategy classes lived on as **private worlds-libsql
 vocabulary** (`LibsqlConnectionDriver`, `LibsqlSchemaBuilder`,
 `LibsqlSearchQueryBuilder`) — backend-internal, not a published sdk contract.
 Cross-backend composition remains at the `WorldsSdk` seam (`QuadStoreInterface`
@@ -279,7 +288,7 @@ recorded in
 
 - The hosted Worlds API client (`@wazootech/worlds-sdk/wazoo`) is available via
   `createWazooSdk`, backed by `@wazootech/worlds-client`.
-- Durable/immediate persistent backends (LibSQL) are not implemented inside this
+- Durable/immediate persistent backends (SQLite, D1) are not implemented inside this
   package. They ship as the other packages in this repository, with their own
   dependency profiles.
 - Provider-specific embedding implementations (e.g. OpenAI, Anthropic,

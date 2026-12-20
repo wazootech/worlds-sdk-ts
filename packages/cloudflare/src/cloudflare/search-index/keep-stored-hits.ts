@@ -24,22 +24,21 @@ export async function keepStoredHits(
     metadata?.graph,
     metadata?.value,
   ]);
-  const sameFact = `quads.s = hit.value ->> 0 AND quads.p = hit.value ->> 1 AND quads.g = hit.value ->> 2${
-    worldId ? " AND quads.world_id = ?2" : ""
-  }`;
+  // Only a text fact has chunks, so a number that looks the same does not count.
+  const storedChunk = `
+    SELECT 1 FROM quads INDEXED BY idx_quads_spog
+    CROSS JOIN chunks ON chunks.quad_id = quads.quad_id${
+      worldId ? " AND chunks.world_id = quads.world_id" : ""
+    }
+    WHERE quads.s = hit.value ->> 0 AND quads.p = hit.value ->> 1
+      AND quads.g = hit.value ->> 2 AND chunks.value = hit.value ->> 3${
+        worldId ? " AND quads.world_id = ?2" : ""
+      }`;
   const { rows } = await connection.execute<{ position: number }>({
     sql: `
       SELECT hit.key AS position FROM json_each(?1) AS hit
-      WHERE EXISTS (
-        SELECT 1 FROM quads INDEXED BY idx_quads_spog
-        WHERE ${sameFact} AND quads.o = hit.value ->> 3
-      ) OR EXISTS (
-        SELECT 1 FROM quads INDEXED BY idx_quads_spog
-        CROSS JOIN chunks ON chunks.quad_id = quads.quad_id${
-          worldId ? " AND chunks.world_id = quads.world_id" : ""
-        }
-        WHERE ${sameFact} AND chunks.value = hit.value ->> 3
-      )`,
+      WHERE EXISTS (${storedChunk} AND quads.o = hit.value ->> 3)
+        OR EXISTS (${storedChunk})`,
     args: [JSON.stringify(facts), ...(worldId ? [worldId] : [])],
   });
   const stored = new Set(rows.map(({ position }) => Number(position)));

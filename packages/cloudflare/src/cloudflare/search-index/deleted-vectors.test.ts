@@ -92,6 +92,20 @@ test("vector search: text stays while another fact still has it", () =>
     assert.deepStrictEqual((await world.search()).results, []);
   }));
 
+test("vector search: a number does not keep a deleted text", () =>
+  withD1(async (d1) => {
+    const world = await openWorld(d1, new LimitedVectorize());
+    const number = quad(
+      namedNode("urn:a"),
+      namedNode("urn:note"),
+      literal("42", namedNode("http://www.w3.org/2001/XMLSchema#integer")),
+    );
+    await world.add(note("urn:a", "42"), number);
+    assert.strictEqual((await world.search()).results?.length, 1);
+    await world.remove('DELETE DATA { <urn:a> <urn:note> "42" }');
+    assert.deepStrictEqual((await world.search()).results, []);
+  }));
+
 test("vector search: another world's fact does not keep a deleted one", () =>
   withD1(async (d1) => {
     const vectorize = new LimitedVectorize();

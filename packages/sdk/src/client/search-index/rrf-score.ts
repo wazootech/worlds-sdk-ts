@@ -23,16 +23,15 @@ export type SearchScoreType = "rrf" | "cosine" | "unranked";
  * The raw RRF formula `1 / (k + rank)` tops out near 0.017 for realistic
  * result pools (k = 60, rank 0), which makes any caller-side `minScore` floor
  * meaningless. This mapper is the single normalization point for all backends
- * (sqlite, libsql, indexeddb, cloudflare) so that:
+ * (sqlite, cloudflare) so that:
  *
  * - rank 0 → 1.0 (best possible score)
  * - scores are strictly decreasing in rank
  * - scores are always > 0 for any finite rank, approaching 0 asymptotically
  * - the transform is rank-monotone: result ordering is unchanged
  *
- * The hybrid fused-list factor for multi-list RRF is deliberately deferred
- * (Phase C, worlds-cloudflare#30) — no hybrid backend exists on the hosted
- * path yet, so single-list normalization is all the contract needs today.
+ * This scores one ranked list. A hybrid search combines the scores a result has
+ * in its keyword and vector lists.
  *
  * @param rank zero-based result rank (0 = best hit).
  * @param k reciprocal rank fusion constant; must be a finite number > 0.

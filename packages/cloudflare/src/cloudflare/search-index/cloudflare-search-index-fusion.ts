@@ -16,10 +16,10 @@ interface RankedCandidate {
  *
  * - Keyword-only: every hit is `rrf` with its normalized keyword rank score.
  * - Vec-only (semantic): every hit is `cosine` with `max(0, cosine)`.
- * - Hybrid: hits present in BOTH lists score the mean of their normalized
- *   keyword and vector ranks (rank 0 in both → 1.0) as `rrf` (fused
- *   reciprocal rank); hits only in the vector list stay `cosine`; hits only
- *   in the keyword list stay `rrf`. Final order is score-descending (stable).
+ * - Hybrid: every hit is `rrf` with the mean of its normalized ranks in the two
+ *   lists, where a list without the hit adds 0. Rank 0 in both lists scores 1,
+ *   and a hit in one list scores at most 0.5. A cosine never ranks next to
+ *   these, because the two scales do not compare. Best score first (stable).
  *
  * `mode` reports what actually ran so consumers never assume semantic.
  */
@@ -42,39 +42,22 @@ export function fuseRankedLists(
     return { mode: "semantic", results };
   }
 
-  const keywordById = new Map(keywordHits.map((hit) => [hit.id, hit]));
-  const results: RankedCandidate[] = [];
-
-  for (let vectorRank = 0; vectorRank < vectorHits.length; vectorRank++) {
-    const hit = vectorHits[vectorRank];
-    const keywordMatch = keywordById.get(hit.id);
-    if (keywordMatch) {
-      // Present in both lists: mean of normalized ranks (rank 0 in both → 1.0).
-      const fused = (keywordMatch.score + normalizeRrfScore(vectorRank)) / 2;
-      results.push({
-        score: fused,
-        result: {
-          id: keywordMatch.id,
-          subject: keywordMatch.subject,
-          predicate: keywordMatch.predicate,
-          graph: keywordMatch.graph,
-          text: keywordMatch.text,
-          score: fused,
-          scoreType: "rrf",
-        },
-      });
-      keywordById.delete(hit.id);
-    } else {
-      results.push({
-        score: clampCosine(hit.score),
-        result: hitToSearchResult(hit),
-      });
-    }
+  const byId = new Map<string, RankedCandidate>();
+  const add = (result: SearchResult, rankScore: number) => {
+    const score = (byId.get(result.id)?.score ?? 0) + rankScore / 2;
+    byId.set(result.id, {
+      score,
+      result: { ...result, score, scoreType: "rrf" },
+    });
+  };
+  vectorHits.forEach((hit, rank) =>
+    add(hitToSearchResult(hit), normalizeRrfScore(rank)),
+  );
+  // The keyword hit comes second, so a hit in both lists has its stored text.
+  for (const { rankIndex, ...hit } of keywordHits) {
+    add(hit, normalizeRrfScore(rankIndex));
   }
-
-  for (const keywordOnly of keywordById.values()) {
-    results.push({ score: keywordOnly.score, result: keywordOnly });
-  }
+  const results = [...byId.values()];
 
   // Stable descending order by emitted score.
   results.sort((a, b) => b.score - a.score);

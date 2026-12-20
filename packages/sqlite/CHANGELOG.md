@@ -1,5 +1,17 @@
 # @wazootech/worlds-sqlite
 
+## 0.16.4
+
+### Patch Changes
+
+- 4ddaa86: With provenance on, `RdfjsQuadStore` over a `SqliteStore` imports about 1.8 times as fast. It looks a commit's quads up in one query per 800 quads instead of one per quad, and computes each quad's ID once instead of twice. Any store passed to `RdfjsQuadStore` can do the same by adding the new optional `hasMany` method; one without it works as before. Imports with provenance off, the default, are unchanged.
+- Updated dependencies [37eefa7]
+- Updated dependencies [4ddaa86]
+- Updated dependencies [22a37a1]
+- Updated dependencies [d4af0a6]
+- Updated dependencies [ff7eaca]
+  - @wazootech/worlds-sdk@0.16.4
+
 ## 0.16.3
 
 ### Patch Changes

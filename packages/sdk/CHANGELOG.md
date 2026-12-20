@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.4
+
+### Patch Changes
+
+- 37eefa7: `/rdfjs` drops what only `@wazootech/worlds-indexeddb` used: the `recordingCommit` and `historyLog` options of `RdfjsQuadStore`, and the exports `planPatchProvenance`, `planStoredProvenance`, `InMemoryHistory`, `lowerMark`, `HistoryLog`, `HistoryMark`, `HistorySnapshot` and `PlannedProvenance`.
+- 4ddaa86: With provenance on, `RdfjsQuadStore` over a `SqliteStore` imports about 1.8 times as fast. It looks a commit's quads up in one query per 800 quads instead of one per quad, and computes each quad's ID once instead of twice. Any store passed to `RdfjsQuadStore` can do the same by adding the new optional `hasMany` method; one without it works as before. Imports with provenance off, the default, are unchanged.
+- 22a37a1: `@wazootech/worlds-postgres`, `@wazootech/worlds-libsql` and `@wazootech/worlds-indexeddb` are parked. 0.16.3 is their last release; use it with SDK 0.16.3. `@wazootech/worlds-sqlite` and `@wazootech/worlds-cloudflare` continue.
+- d4af0a6: Add `listFailures`, `checkNarrowFilters` and `narrowFilterFacts` to `@wazootech/worlds-sdk/testing`. `listFailures` turns a suite report into readable lines. `checkNarrowFilters` checks that a store's search applies its filter before its result limit.
+- ff7eaca: Let `@wazootech/worlds-sdk/tfjs-use` bundle for browsers. It no longer imports `node:fs`, `node:path` and `node:url`.
+
 ## 0.16.3
 
 ### Patch Changes

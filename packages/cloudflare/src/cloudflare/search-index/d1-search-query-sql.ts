@@ -17,7 +17,11 @@ const CHUNKS_TABLE_COLUMNS: ColumnMapping = {
   graphs: "chunks.graph",
 };
 
-/** buildD1KeywordSearchStatement builds the keyword FTS5 chunk query (or the empty-result statement). */
+/**
+ * buildD1KeywordSearchStatement builds the keyword FTS5 chunk query (or the
+ * empty-result statement). A deleted fact can leave its chunk behind, because
+ * the chunk records which vector to remove, so only chunks of stored facts match.
+ */
 export function buildD1KeywordSearchStatement(
   request: SearchRequest,
   limit: number,
@@ -31,9 +35,12 @@ export function buildD1KeywordSearchStatement(
     whereClauses.push("chunks.world_id = ?");
     filterArgs.push(worldId);
   }
-
-  const whereFilter =
-    whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
+  whereClauses.push(
+    `EXISTS (SELECT 1 FROM quads WHERE quads.quad_id = chunks.quad_id${
+      worldId ? " AND quads.world_id = chunks.world_id" : ""
+    })`,
+  );
+  const whereFilter = `WHERE ${whereClauses.join(" AND ")}`;
 
   const hasQuery = !!request.query && request.query.trim().length > 0;
   const sanitizedQuery = hasQuery ? sanitizeFtsQuery(request.query) : "";

@@ -35,7 +35,10 @@ export async function* matchD1Pages(
   for await (const { quad } of matchD1StoredPages(...args)) yield quad;
 }
 
-/** matchD1StoredPages is matchD1Pages, yielding each quad with its stored id. */
+/**
+ * matchD1StoredPages is matchD1Pages, yielding each quad with its stored id.
+ * `scanLimit` is how many rows an index may take to find a small match.
+ */
 export async function* matchD1StoredPages(
   connection: D1ConnectionDriver,
   matchPageSize: number,
@@ -45,6 +48,7 @@ export async function* matchD1StoredPages(
   object?: rdfjs.Term | null,
   graph?: rdfjs.Term | null,
   readBytes: number = D1_READ_BYTES,
+  scanLimit: number = matchPageSize,
 ): AsyncGenerator<StoredQuad> {
   const pattern = {
     subject: subject ?? null,
@@ -53,7 +57,6 @@ export async function* matchD1StoredPages(
     graph: graph ?? null,
   };
   const limit = Math.max(1, Math.floor(matchPageSize));
-  const page = { limit, maxRowBytes: readBytes / limit };
   async function* whole(rows: Row[]): AsyncGenerator<StoredQuad> {
     const large = new LargeRows(connection, rows, worldId, readBytes);
     for (const [index, row] of rows.entries()) {
@@ -66,9 +69,13 @@ export async function* matchD1StoredPages(
   // A predicate or graph alone rarely has one.
   if (pattern.subject || pattern.object) {
     const { rows } = await connection.execute<Row>(
-      buildMatchFewQuads(pattern, page, worldId),
+      buildMatchFewQuads(
+        pattern,
+        { limit: scanLimit, maxRowBytes: readBytes / scanLimit },
+        worldId,
+      ),
     );
-    if (Number(rows[0]?.scanned) < limit) {
+    if (Number(rows[0]?.scanned) < scanLimit) {
       yield* whole(rows.filter((row) => row.id !== null).sort(byId));
       return;
     }
@@ -77,7 +84,11 @@ export async function* matchD1StoredPages(
   let afterQuadId: string | undefined;
   for (;;) {
     const { rows } = await connection.execute<Row>(
-      buildMatchQuadsPage(pattern, { ...page, afterQuadId }, worldId),
+      buildMatchQuadsPage(
+        pattern,
+        { afterQuadId, limit, maxRowBytes: readBytes / limit },
+        worldId,
+      ),
     );
     yield* whole(rows);
     if (rows.length < limit) return;

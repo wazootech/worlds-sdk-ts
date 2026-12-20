@@ -75,7 +75,7 @@ test("PhaseC - hybrid search fuses keyword + vector lists and reports mode + sco
   }
 });
 
-test("PhaseC - hybrid mode keeps vector-only hits as cosine", async () => {
+test("PhaseC - hybrid mode scores a vector-only hit by its rank", async () => {
   const { searchIndex, quadStore, dispose } = await createHybridContext();
   try {
     await quadStore.import({
@@ -100,8 +100,9 @@ test("PhaseC - hybrid mode keeps vector-only hits as cosine", async () => {
       true,
       "vector-only hit present",
     );
-    assert.deepStrictEqual(vectorOnly?.scoreType, "cosine");
-    assert.deepStrictEqual(vectorOnly?.score, 1.0); // clamped cosine (identical vectors)
+    assert.deepStrictEqual(vectorOnly?.scoreType, "rrf");
+    // Rank 1 of the vector list alone, whatever its cosine is.
+    assert.deepStrictEqual(vectorOnly?.score, 60 / 61 / 2);
     assert.deepStrictEqual(vectorOnly?.text, "unrelated wording");
   } finally {
     await dispose();

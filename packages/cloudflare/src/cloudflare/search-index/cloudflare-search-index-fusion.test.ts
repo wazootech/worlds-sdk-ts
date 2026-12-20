@@ -60,6 +60,20 @@ test("a hit in both lists keeps the text that the keyword query read", () => {
   assert.strictEqual(results[0]!.result.text, "text of a");
 });
 
+test("a hit that a list repeats counts once, at its best rank", () => {
+  const { results } = fuseRankedLists(
+    keywordList(["a", "a", "b"]),
+    vectorList(["a", "a"]),
+  );
+  assert.deepStrictEqual(
+    results.map(({ score, result }) => [result.id, score]),
+    [
+      ["a", 1],
+      ["b", normalizeRrfScore(2) / 2],
+    ],
+  );
+});
+
 test("vector hits alone keep their cosine", () => {
   const { mode, results } = fuseRankedLists([], vectorList(["v"]));
   assert.strictEqual(mode, "semantic");

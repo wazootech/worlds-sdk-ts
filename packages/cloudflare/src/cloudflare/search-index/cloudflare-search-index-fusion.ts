@@ -43,20 +43,30 @@ export function fuseRankedLists(
   }
 
   const byId = new Map<string, RankedCandidate>();
-  const add = (result: SearchResult, rankScore: number) => {
-    const score = (byId.get(result.id)?.score ?? 0) + rankScore / 2;
-    byId.set(result.id, {
-      score,
-      result: { ...result, score, scoreType: "rrf" },
-    });
+  const addList = (list: { result: SearchResult; rank: number }[]) => {
+    const seen = new Set<string>();
+    for (const { result, rank } of list) {
+      // Repeated text has one id, and counts once, at its best rank.
+      if (seen.has(result.id)) continue;
+      seen.add(result.id);
+      const score =
+        (byId.get(result.id)?.score ?? 0) + normalizeRrfScore(rank) / 2;
+      byId.set(result.id, {
+        score,
+        result: { ...result, score, scoreType: "rrf" },
+      });
+    }
   };
-  vectorHits.forEach((hit, rank) =>
-    add(hitToSearchResult(hit), normalizeRrfScore(rank)),
+  addList(
+    vectorHits.map((hit, rank) => ({ result: hitToSearchResult(hit), rank })),
   );
-  // The keyword hit comes second, so a hit in both lists has its stored text.
-  for (const { rankIndex, ...hit } of keywordHits) {
-    add(hit, normalizeRrfScore(rankIndex));
-  }
+  // The keyword hits come second, so a hit in both lists has its stored text.
+  addList(
+    keywordHits.map(({ rankIndex, ...result }) => ({
+      result,
+      rank: rankIndex,
+    })),
+  );
   const results = [...byId.values()];
 
   // Stable descending order by emitted score.

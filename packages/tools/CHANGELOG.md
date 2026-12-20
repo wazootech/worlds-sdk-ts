@@ -1,5 +1,16 @@
 # @wazootech/tools
 
+## 0.16.4
+
+### Patch Changes
+
+- Updated dependencies [37eefa7]
+- Updated dependencies [4ddaa86]
+- Updated dependencies [22a37a1]
+- Updated dependencies [d4af0a6]
+- Updated dependencies [ff7eaca]
+  - @wazootech/worlds-sdk@0.16.4
+
 ## 0.16.3
 
 ### Patch Changes

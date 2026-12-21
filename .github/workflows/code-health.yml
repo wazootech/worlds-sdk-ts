@@ -35,8 +35,6 @@ jobs:
           packages/sqlite/src/sqlite/rdfjs-store/sqlite-store.ts 204
           packages/sqlite/src/sqlite/runtime-portability/sqlite-runtime-portability-suite.ts 266
           packages/sqlite/src/sqlite/search-index/sqlite-search-index.test.ts 373
-          packages/sqlite/src/sqlite/search-index/sqlite-search-index.ts 130
-          packages/sqlite/src/sqlite/search-index/sqlite-search-query-builder.ts 154
           ALLOW
           fail=0
           while read -r f; do

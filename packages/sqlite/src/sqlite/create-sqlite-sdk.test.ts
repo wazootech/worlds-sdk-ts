@@ -119,6 +119,9 @@ test("createSqliteWorldsSdk - hybrid search works when sqlite-vec loads, degrade
     // both rows. The keyword hit ranks first.
     assertEquals(search.results?.length, 2);
     assertEquals(search.results?.[0].text, "alpha beta gamma");
+    // The one-service form has no named model, so results name none.
+    assertEquals(search.results?.[0].model, undefined);
+    assertEquals(search.results?.[0].scoreType, "rrf");
   } finally {
     sdk.close();
   }

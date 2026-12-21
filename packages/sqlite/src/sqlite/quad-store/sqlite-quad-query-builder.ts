@@ -172,14 +172,14 @@ export function buildDeleteQuadsByQuadKeys(keys: QuadKey[]): {
  */
 export function buildWipeAllGraphDataStatements(options?: {
   vectorSupported?: boolean;
+  /** vectorTables are the vec0 tables to clear; `chunks_vec` when omitted. */
+  vectorTables?: readonly string[];
 }): Array<{ sql: string; args: [] }> {
-  const statements: Array<{ sql: string; args: [] }> = [];
-  if (options?.vectorSupported) {
-    statements.push({ sql: "DELETE FROM chunks_vec", args: [] });
-  }
-  statements.push(
-    { sql: "DELETE FROM chunks", args: [] },
-    { sql: "DELETE FROM quads", args: [] },
-  );
-  return statements;
+  const vectorTables = options?.vectorSupported
+    ? (options.vectorTables ?? ["chunks_vec"])
+    : [];
+  return [...vectorTables, "chunks", "quads"].map((table) => ({
+    sql: `DELETE FROM ${table}`,
+    args: [],
+  }));
 }

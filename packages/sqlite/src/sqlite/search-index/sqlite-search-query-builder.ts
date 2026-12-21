@@ -1,61 +1,48 @@
 import type { SearchRequest } from "@wazootech/worlds-sdk";
-import {
-  buildIncludeExcludeFilterClauses,
-  buildKeywordFtsStatement,
-  generatePlaceholders,
-  sanitizeFtsQuery,
-} from "@/sql-core/mod.ts";
-import type { ColumnMapping } from "@/sql-core/mod.ts";
+import { generatePlaceholders, sanitizeFtsQuery } from "@/sql-core/mod.ts";
 import type { SqlStatement } from "@/sqlite/sqlite-connection-driver.ts";
-import { buildSqliteVectorStatement } from "./sqlite-vector-search-sql.ts";
+import {
+  buildSqliteSearchPlan,
+  type SqliteSearchPlan,
+  type SqliteSearchPlanOptions,
+} from "./sqlite-search-plan.ts";
+import {
+  checkVectorTable,
+  LEGACY_VECTOR_TABLE,
+  legacyVectorTables,
+  SQLITE_MAX_VECTOR_DIMENSIONS,
+  type SqliteVectorTable,
+} from "./sqlite-vector-tables.ts";
 
-/** CHUNKS_TABLE_COLUMNS maps QuadFilter fields to chunks table column names. */
-const CHUNKS_TABLE_COLUMNS: ColumnMapping = {
-  subjects: "chunks.subject",
-  predicates: "chunks.predicate",
-  graphs: "chunks.graph",
-};
-
-/**
- * SqliteSearchPlan is the executable plan SqliteSearchIndex consumes. The
- * hybrid mode runs the keyword and vector branches separately and fuses them
- * with JS-side reciprocal rank fusion (per the Layer 2 plan); the single
- * modes execute one branch directly.
- */
-export type SqliteSearchPlan =
-  | {
-      mode: "hybrid";
-      keyword: SqlStatement;
-      vector: SqlStatement;
-      limit: number;
-    }
-  | { mode: "keyword"; statement: SqlStatement; limit: number }
-  | { mode: "vector"; statement: SqlStatement; limit: number }
-  | { mode: "none"; limit: number };
+export type {
+  SqliteQueryVector,
+  SqliteSearchPlan,
+  SqliteVectorPlan,
+} from "./sqlite-search-plan.ts";
 
 /** SqliteSearchQueryBuilderOptions configures vector SQL generation. */
 export interface SqliteSearchQueryBuilderOptions {
   /**
    * vectorSupported gates every vec0 statement. When false the builder never
-   * references chunks_vec (keyword-only degradation).
+   * references a vec0 table (keyword-only degradation).
    */
   vectorSupported?: boolean;
+
+  /** vectorTables are the vec0 tables deletes cover; one `chunks_vec` by default. */
+  vectorTables?: readonly SqliteVectorTable[];
 }
 
-/** Maximum embedding dimensions accepted by SqliteSearchQueryBuilder. */
-const SQLITE_QUERY_BUILDER_MAX_VECTOR_DIMENSIONS = 1536;
-
 /**
- * SqliteSearchQueryBuilder emits dimension-aware SQL for the L2 search
- * surface: FTS5 keyword queries over chunks_fts (via the shared sql-core
- * keyword plan), sqlite-vec queries over chunks_vec, and hybrid plans for
- * JS-side RRF fusion. The chunks columns (subject/predicate/graph/value)
- * always ride along so the search index can build SearchResults without a
- * second round-trip.
+ * SqliteSearchQueryBuilder emits the SQL of the L2 search surface: FTS5
+ * keyword queries over chunks_fts (via the shared sql-core keyword plan),
+ * sqlite-vec queries over each model's vec0 table, and the chunk writes and
+ * deletes that keep every table in step. Result rows carry the chunks columns
+ * so the search index needs no second round-trip.
  */
 export class SqliteSearchQueryBuilder {
   public readonly vectorDimensions: number;
   public readonly vectorSupported: boolean;
+  public readonly vectorTables: readonly SqliteVectorTable[];
 
   public constructor(
     vectorDimensions: number,
@@ -65,16 +52,18 @@ export class SqliteSearchQueryBuilder {
     if (
       !Number.isFinite(dimensions) ||
       dimensions < 1 ||
-      dimensions > SQLITE_QUERY_BUILDER_MAX_VECTOR_DIMENSIONS
+      dimensions > SQLITE_MAX_VECTOR_DIMENSIONS
     ) {
       throw new Error(
-        `vectorDimensions must be a finite integer in [1, ${SQLITE_QUERY_BUILDER_MAX_VECTOR_DIMENSIONS}], received: ${String(
+        `vectorDimensions must be a finite integer in [1, ${SQLITE_MAX_VECTOR_DIMENSIONS}], received: ${String(
           vectorDimensions,
         )}`,
       );
     }
     this.vectorDimensions = dimensions;
     this.vectorSupported = options?.vectorSupported ?? false;
+    this.vectorTables = options?.vectorTables ?? legacyVectorTables(dimensions);
+    this.vectorTables.forEach(checkVectorTable);
   }
 
   /** sanitizeFtsQuery exposes the FTS5 query sanitizer for callers and tests. */
@@ -83,8 +72,8 @@ export class SqliteSearchQueryBuilder {
   }
 
   /**
-   * buildInsertChunk builds one chunks insert. When a vector follows, the next
-   * statement is buildInsertVecForLastChunk, which pairs with this row.
+   * buildInsertChunk builds one chunks insert. Vector inserts for the chunk
+   * follow it, through buildInsertVecForLastChunk.
    */
   public buildInsertChunk(insertOptions: {
     quad_id: string;
@@ -94,136 +83,80 @@ export class SqliteSearchQueryBuilder {
     value: string;
     fts_value: string;
   }): SqlStatement {
+    const { quad_id, subject, predicate, graph, value, fts_value } =
+      insertOptions;
     return {
       sql: `INSERT INTO chunks (quad_id, subject, predicate, graph, value, fts_value)
           VALUES (?, ?, ?, ?, ?, ?)`,
-      args: [
-        insertOptions.quad_id,
-        insertOptions.subject,
-        insertOptions.predicate,
-        insertOptions.graph,
-        insertOptions.value,
-        insertOptions.fts_value,
-      ],
+      args: [quad_id, subject, predicate, graph, value, fts_value],
     };
   }
 
   /**
-   * buildInsertVecForLastChunk inserts one embedding into the vec0 chunks_vec
-   * table, keyed by the chunks row the previous statement on the same
-   * connection inserted (`last_insert_rowid()`; the FTS trigger does not
-   * change it). That pairing lets chunk and vec rows share one atomic batch.
+   * buildInsertVecForLastChunk inserts one embedding into a vec0 table, keyed
+   * by the chunks row inserted last on the same connection
+   * (`last_insert_rowid()`). Neither the FTS trigger nor a vec0 insert changes
+   * it, so a chunk's vectors for several models can follow it in one batch.
    */
-  public buildInsertVecForLastChunk(vectorJson: string): SqlStatement {
+  public buildInsertVecForLastChunk(
+    vectorJson: string,
+    table: string = LEGACY_VECTOR_TABLE,
+  ): SqlStatement {
+    checkVectorTable({ table, dimensions: 1, cosine: false });
     return {
-      sql: "INSERT INTO chunks_vec (rowid, embedding) VALUES (last_insert_rowid(), ?)",
+      sql: `INSERT INTO ${table} (rowid, embedding) VALUES (last_insert_rowid(), ?)`,
       args: [vectorJson],
     };
   }
 
-  /** buildClearChunks removes every chunk row (and vec row), for a full rebuild. */
+  /** buildClearChunks removes every chunk row and vector, for a full rebuild. */
   public buildClearChunks(): SqlStatement[] {
     return [
-      ...(this.vectorSupported
-        ? [{ sql: "DELETE FROM chunks_vec", args: [] }]
-        : []),
+      ...this.liveTables().map((table) => ({
+        sql: `DELETE FROM ${table}`,
+        args: [],
+      })),
       { sql: "DELETE FROM chunks", args: [] },
     ];
   }
 
   /**
-   * buildDeleteByQuadIds builds the statements that sweep every chunk (and
-   * its vec row) for the given content-addressed quad ids. FTS rows are
-   * removed by the chunks_ad trigger. Vec statements are only emitted when
-   * the vec0 table exists.
+   * buildDeleteByQuadIds builds the statements that sweep every chunk of the
+   * given content-addressed quad ids, and its vector in every table. FTS rows
+   * are removed by the chunks_ad trigger.
    */
   public buildDeleteByQuadIds(quadIds: string[]): SqlStatement[] {
     const placeholders = generatePlaceholders(quadIds.length);
-    const statements: SqlStatement[] = [];
-    if (this.vectorSupported) {
-      statements.push({
-        sql: `DELETE FROM chunks_vec WHERE rowid IN (SELECT id FROM chunks WHERE quad_id IN (${placeholders}))`,
+    return [
+      ...this.liveTables().map((table) => ({
+        sql: `DELETE FROM ${table} WHERE rowid IN (SELECT id FROM chunks WHERE quad_id IN (${placeholders}))`,
         args: [...quadIds],
-      });
-    }
-    statements.push({
-      sql: `DELETE FROM chunks WHERE quad_id IN (${placeholders})`,
-      args: [...quadIds],
-    });
-    return statements;
+      })),
+      {
+        sql: `DELETE FROM chunks WHERE quad_id IN (${placeholders})`,
+        args: [...quadIds],
+      },
+    ];
   }
 
   /**
-   * buildSearchQuery returns the executable plan for a search request:
-   * hybrid (both branches, JS-side RRF), keyword-only, vector-only, or none
-   * (a present query with no searchable tokens and no vector).
+   * buildSearchQuery returns the plan for a search request: the keyword
+   * statement when the query has searchable tokens, and one KNN statement per
+   * query vector. `vectorJson` alone searches `chunks_vec`.
    */
   public buildSearchQuery(
     request: SearchRequest,
-    searchBuildOptions: { vectorJson?: string; limit: number },
+    options: Omit<SqliteSearchPlanOptions, "vectorSupported">,
   ): SqliteSearchPlan {
-    const { vectorJson, limit } = searchBuildOptions;
+    return buildSqliteSearchPlan(request, {
+      ...options,
+      vectorSupported: this.vectorSupported,
+    });
+  }
 
-    const { whereClauses, filterArgs } = buildIncludeExcludeFilterClauses(
-      request,
-      CHUNKS_TABLE_COLUMNS,
-    );
-
-    const whereFilter =
-      whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
-
-    const hasVector = !!vectorJson && this.vectorSupported;
-    const hasQuery = !!request.query && request.query.trim().length > 0;
-    const sanitizedQuery = hasQuery ? sanitizeFtsQuery(request.query) : "";
-    // A present query with zero searchable tokens (pure punctuation, emoji)
-    // must not emit `MATCH ""` — FTS5 crashes on the empty match string.
-    const hasKeyword = sanitizedQuery.length > 0;
-
-    if (hasVector && hasKeyword) {
-      return {
-        mode: "hybrid",
-        keyword: buildKeywordFtsStatement({
-          sanitizedQuery,
-          limit,
-          whereFilter,
-          filterArgs,
-        }),
-        vector: buildSqliteVectorStatement({
-          vectorJson,
-          limit,
-          whereFilter,
-          filterArgs,
-        }),
-        limit,
-      };
-    }
-
-    if (hasVector) {
-      return {
-        mode: "vector",
-        statement: buildSqliteVectorStatement({
-          vectorJson,
-          limit,
-          whereFilter,
-          filterArgs,
-        }),
-        limit,
-      };
-    }
-
-    if (hasKeyword) {
-      return {
-        mode: "keyword",
-        statement: buildKeywordFtsStatement({
-          sanitizedQuery,
-          limit,
-          whereFilter,
-          filterArgs,
-        }),
-        limit,
-      };
-    }
-
-    return { mode: "none", limit };
+  private liveTables(): string[] {
+    return this.vectorSupported
+      ? this.vectorTables.map((vectorTable) => vectorTable.table)
+      : [];
   }
 }

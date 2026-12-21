@@ -18,7 +18,7 @@ import {
 const { quad, namedNode, literal } = DataFactory;
 
 test("SqliteSchemaBuilder - validates vector dimensions", () => {
-  const invalidDimensions = [0, 1537, Number.NaN, -1];
+  const invalidDimensions = [0, 8193, Number.NaN, -1];
   for (const dimensions of invalidDimensions) {
     let threw = false;
     try {

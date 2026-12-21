@@ -8,9 +8,12 @@ import {
   SQLITE_QUADS_INDEXES,
   SQLITE_QUADS_TABLE_DDL,
 } from "@/sqlite/rdfjs-store/sqlite-quads-ddl.ts";
-
-/** Maximum embedding dimensions accepted by SqliteSchemaBuilder (resource guardrail). */
-const SQLITE_SCHEMA_BUILDER_MAX_VECTOR_DIMENSIONS = 1536;
+import {
+  checkVectorTable,
+  legacyVectorTables,
+  SQLITE_MAX_VECTOR_DIMENSIONS,
+  type SqliteVectorTable,
+} from "@/sqlite/search-index/sqlite-vector-tables.ts";
 
 /** SqliteSchemaBuilderOptions configures schema DDL generation. */
 export interface SqliteSchemaBuilderOptions {
@@ -20,6 +23,12 @@ export interface SqliteSchemaBuilderOptions {
    * keyword-only and no vec SQL is ever emitted.
    */
   vectorSupported?: boolean;
+
+  /**
+   * vectorTables are the vec0 tables to create, one per embedding model.
+   * Defaults to one `chunks_vec` table at `vectorDimensions`.
+   */
+  vectorTables?: readonly SqliteVectorTable[];
 }
 
 /**
@@ -36,6 +45,7 @@ export interface SqliteSchemaBuilderOptions {
 export class SqliteSchemaBuilder {
   public readonly vectorDimensions: number;
   public readonly vectorSupported: boolean;
+  public readonly vectorTables: readonly SqliteVectorTable[];
 
   public constructor(
     vectorDimensions: number,
@@ -45,16 +55,18 @@ export class SqliteSchemaBuilder {
     if (
       !Number.isFinite(dimensions) ||
       dimensions < 1 ||
-      dimensions > SQLITE_SCHEMA_BUILDER_MAX_VECTOR_DIMENSIONS
+      dimensions > SQLITE_MAX_VECTOR_DIMENSIONS
     ) {
       throw new Error(
-        `vectorDimensions must be a finite integer in [1, ${SQLITE_SCHEMA_BUILDER_MAX_VECTOR_DIMENSIONS}], received: ${String(
+        `vectorDimensions must be a finite integer in [1, ${SQLITE_MAX_VECTOR_DIMENSIONS}], received: ${String(
           vectorDimensions,
         )}`,
       );
     }
     this.vectorDimensions = dimensions;
     this.vectorSupported = options?.vectorSupported ?? false;
+    this.vectorTables = options?.vectorTables ?? legacyVectorTables(dimensions);
+    this.vectorTables.forEach(checkVectorTable);
   }
 
   /**
@@ -68,7 +80,7 @@ export class SqliteSchemaBuilder {
       this.buildSqliteChunksTable(),
     ];
     if (this.vectorSupported) {
-      tables.push(this.buildSqliteChunksVecTable());
+      tables.push(...this.vectorTables.map(buildVecTable));
     }
     return tables;
   }
@@ -126,12 +138,19 @@ export class SqliteSchemaBuilder {
   }
 
   /**
-   * buildSqliteChunksVecTable returns the sqlite-vec vec0 virtual table for
-   * vector search. Only emitted when the extension is available.
+   * buildSqliteChunksVecTable returns the DDL of the first vec0 table, which
+   * is `chunks_vec` unless `vectorTables` says otherwise. Only emitted when
+   * the extension is available.
    */
   public buildSqliteChunksVecTable(): string {
-    return `CREATE VIRTUAL TABLE IF NOT EXISTS chunks_vec USING vec0(
-    embedding float[${this.vectorDimensions}]
-  )`;
+    return buildVecTable(this.vectorTables[0]!);
   }
+}
+
+/** buildVecTable returns one vec0 table's DDL, keyed by `chunks.id`. */
+function buildVecTable(vectorTable: SqliteVectorTable): string {
+  const metric = vectorTable.cosine ? " distance_metric=cosine" : "";
+  return `CREATE VIRTUAL TABLE IF NOT EXISTS ${vectorTable.table} USING vec0(
+    embedding float[${vectorTable.dimensions}]${metric}
+  )`;
 }

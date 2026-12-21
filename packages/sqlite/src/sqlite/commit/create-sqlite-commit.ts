@@ -1,5 +1,8 @@
 import type { QuadFilter } from "@wazootech/worlds-sdk/quad-store";
-import type { EmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
+import type {
+  EmbeddingModel,
+  EmbeddingService,
+} from "@wazootech/worlds-sdk/search-index/embedding-service";
 import type { TextSplitterInterface } from "@wazootech/worlds-sdk/search-index/quad-chunker";
 import {
   buildChunkFtsValue,
@@ -30,6 +33,12 @@ export interface SqliteCommitCoreOptions extends QuadFilter {
 
   /** embeddingService optionally projects chunk text into vectors (ignored without sqlite-vec). */
   embeddingService?: EmbeddingService;
+
+  /**
+   * embeddingModels embeds chunk text once per model, each into its own vec0
+   * table (ignored without sqlite-vec). Set it or embeddingService, not both.
+   */
+  embeddingModels?: readonly EmbeddingModel[];
 
   /** maxLookupChunkSize caps IN-clause widths (default 800). */
   maxLookupChunkSize?: number;
@@ -73,12 +82,23 @@ export function createSqliteCommit(
     filter,
     projection: textSplitter && {
       textSplitter,
-      // Keyword-only degradation: with no vec0 table there is nowhere to store vectors.
-      embeddingService: searchQueryBuilder.vectorSupported
-        ? options.embeddingService
-        : undefined,
+      ...vectorProjection(options),
       ftsValueOf: buildChunkFtsValue,
-      vectorDimensions: searchQueryBuilder.vectorDimensions,
     },
+  };
+}
+
+/**
+ * vectorProjection chooses how chunks are embedded: once per model, with the
+ * one service at `chunks_vec`'s width, or not at all when there is no vec0
+ * table to store vectors in (keyword-only degradation).
+ */
+function vectorProjection(options: SqliteCommitCoreOptions) {
+  const { searchQueryBuilder, embeddingModels, embeddingService } = options;
+  if (!searchQueryBuilder.vectorSupported) return {};
+  if (embeddingModels?.length) return { embeddingModels };
+  return {
+    embeddingService,
+    vectorDimensions: searchQueryBuilder.vectorDimensions,
   };
 }

@@ -20,6 +20,7 @@
       "awaitDrainRemoveMatches",
       "buildChunkFtsValue",
       "buildSearchResultId",
+      "checkEmbeddingModels",
       "checkHistoryRequest",
       "chunkAndEmbedQuads",
       "chunkQuads",
@@ -38,6 +39,7 @@
       "fromQuadRecord",
       "fromRdfjsQuad",
       "fromRdfjsTerm",
+      "fuseRanks",
       "getFormat",
       "hashQuad",
       "hashQuads",
@@ -46,6 +48,7 @@
       "isReplaceImportCommit",
       "isTextualLiteral",
       "materializeImportQuads",
+      "modelKey",
       "normalizeRrfScore",
       "parseQuads",
       "planSearchIndexing",
@@ -261,6 +264,7 @@
       "cosineSimilarity",
       "extractRdfLocalLabel",
       "formatPredicatePhrase",
+      "fuseRanks",
       "normalizeRrfScore",
       "planSearchIndexing",
       "prepareCommit",
@@ -292,7 +296,7 @@
     ]
   },
   "./search-index/embedding-service": {
-    "values": ["FakeEmbeddingService"],
+    "values": ["FakeEmbeddingService", "checkEmbeddingModels", "modelKey"],
     "types": ["EmbeddingService"]
   },
   "./search-index/quad-chunker": {

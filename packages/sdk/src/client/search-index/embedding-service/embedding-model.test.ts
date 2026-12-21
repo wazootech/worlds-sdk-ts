@@ -6,8 +6,10 @@ const service = new FakeEmbeddingService(2);
 
 test("modelKey - is stable, so stored vectors stay findable", () => {
   // Pinned values: changing them orphans every stored vector.
-  expect(modelKey("openai/text-embedding-3-small")).toBe(
-    modelKey("openai/text-embedding-3-small"),
+  // Expected keys computed independently (Python, FNV-1a 64 over UTF-8).
+  expect(modelKey("openai/text-embedding-3-small")).toBe("m1m4bfxso1rb2l");
+  expect(modelKey("nomic-embed-text:v1.5/\u65e5\u672c\u8a9e-\xe9")).toBe(
+    "m2avqlfpqo0b47",
   );
   expect(modelKey("")).toBe(
     `m${0xcbf29ce484222325n.toString(36).padStart(13, "0")}`,

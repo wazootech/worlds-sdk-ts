@@ -1,5 +1,13 @@
 # @wazootech/worlds-cloudflare
 
+## 0.16.9
+
+### Patch Changes
+
+- 68e0bc9: Worlds with `embeddingModels` write the first model's vector to `chunks.vector` again. worlds-api uses that column to find the chunks whose vectors its cleanup deletes; 0.16.8 left it empty for these worlds.
+- @wazootech/worlds-sdk@0.16.9
+  - @wazootech/worlds-sqlite@0.16.9
+
 ## 0.16.8
 
 ### Patch Changes

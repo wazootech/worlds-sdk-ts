@@ -1,5 +1,15 @@
 # @wazootech/worlds-cloudflare
 
+## 0.16.8
+
+### Patch Changes
+
+- da2c95b: Cloudflare worlds take `embeddingModels`: every model's vectors share the one Vectorize index, padded with zeros to its width (`vectorizeDimensions`, default 1536) and kept apart by a `model_key` metadata tag and id suffix. Search picks models with `model` or `models` and fuses the lists by rank; deletes and reindex cover every model. Worlds configured with `embeddingService` are unchanged. Filtering on `model_key` needs a Vectorize metadata index on it.
+- Updated dependencies [83ae8ed]
+- Updated dependencies [a5cae0e]
+  - @wazootech/worlds-sdk@0.16.8
+  - @wazootech/worlds-sqlite@0.16.8
+
 ## 0.16.7
 
 ### Patch Changes

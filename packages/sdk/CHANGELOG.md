@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.8
+
+### Patch Changes
+
+- 83ae8ed: Add `EmbeddingModel` and `modelKey` for worlds with several embedding models of any width, `embeddingModels` in `chunkAndEmbedQuads`, `model` / `models` on search requests, `model` on results and reindex requests, and `fuseRanks` to merge any number of ranked lists. `FakeEmbeddingService` takes a width. Stores adopt these in later releases (#411).
+
 ## 0.16.7
 
 ### Patch Changes

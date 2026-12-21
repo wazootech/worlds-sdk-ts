@@ -4,7 +4,7 @@ import {
   type SearchResult,
 } from "@wazootech/worlds-sdk/search-index";
 import { buildSearchResultId } from "@/sql-core/mod.ts";
-import { LEGACY_MODEL_ID } from "./sqlite-vector-tables.ts";
+import { LEGACY_VECTOR_TABLE } from "./sqlite-vector-tables.ts";
 
 /** SearchRow is one result row of a keyword or vector statement. */
 export interface SearchRow {
@@ -19,6 +19,9 @@ export interface SearchRow {
 export interface RankedRows {
   /** modelId is the model whose vector table ranked the rows; absent for keyword rows. */
   modelId?: string;
+
+  /** table is that model's vec0 table; `chunks_vec` holds the unnamed `embeddingService` model. */
+  table?: string;
   rows: SearchRow[];
 }
 
@@ -48,7 +51,7 @@ export async function fuseSearchRows(
   );
   const vectorLists = lists.filter((list) => list.modelId !== undefined);
   const soleModel =
-    vectorLists.length === 1 && vectorLists[0]!.modelId !== LEGACY_MODEL_ID
+    vectorLists.length === 1 && vectorLists[0]!.table !== LEGACY_VECTOR_TABLE
       ? vectorLists[0]
       : undefined;
   const soleModelIds = new Set(

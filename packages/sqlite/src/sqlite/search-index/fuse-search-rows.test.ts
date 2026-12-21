@@ -2,7 +2,7 @@ import { test } from "node:test";
 import { assertEquals } from "@std/assert";
 import { fuseRanks } from "@wazootech/worlds-sdk/search-index";
 import { fuseSearchRows, type SearchRow } from "./fuse-search-rows.ts";
-import { LEGACY_MODEL_ID } from "./sqlite-vector-tables.ts";
+import { LEGACY_MODEL_ID, vectorTableFor } from "./sqlite-vector-tables.ts";
 
 const row = (id: number, subject = `urn:s${id}`): SearchRow => ({
   chunk_id: id,
@@ -86,10 +86,16 @@ test("fuseSearchRows - names the model only when one named model ran", async () 
     true,
   );
   const legacy = await fuseSearchRows(
-    [{ modelId: LEGACY_MODEL_ID, rows: [row(1)] }],
+    [{ modelId: LEGACY_MODEL_ID, table: "chunks_vec", rows: [row(1)] }],
     all,
   );
   assertEquals("model" in legacy.results[0]!, false);
+  // A model may be named "default" too; only chunks_vec's model is unnamed.
+  const named = await fuseSearchRows(
+    [{ modelId: "default", table: vectorTableFor("default"), rows: [row(1)] }],
+    all,
+  );
+  assertEquals(named.results[0]!.model, "default");
 });
 
 test("fuseSearchRows - mode follows the lists that ran", async () => {

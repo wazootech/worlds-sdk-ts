@@ -109,6 +109,7 @@ export class SqliteSearchIndex implements SearchIndexInterface {
     for (const vector of plan.vectors) {
       lists.push({
         modelId: vector.modelId,
+        table: vector.table,
         rows: await run(vector.statement),
       });
     }

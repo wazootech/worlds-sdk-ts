@@ -24,6 +24,9 @@ export interface SqliteVectorPlan {
   /** modelId is the model whose table the statement reads. */
   modelId: string;
 
+  /** table is that model's vec0 table. */
+  table: string;
+
   /** statement returns the nearest chunks, best first. */
   statement: SqlStatement;
 }
@@ -82,6 +85,7 @@ export function buildSqliteSearchPlan(
   const vectors = options.vectorSupported
     ? queryVectorsOf(options).map(({ modelId, table, vectorJson }) => ({
         modelId,
+        table,
         statement: buildSqliteVectorStatement({
           table,
           vectorJson,

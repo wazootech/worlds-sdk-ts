@@ -21,15 +21,15 @@ test("SqliteSearchQueryBuilder - keyword plan with filters and limits", () => {
   );
   assertEquals(plan.mode, "keyword");
   if (plan.mode === "keyword") {
-    assertEquals(plan.statement.sql.includes("chunks_fts MATCH ?"), true);
+    assertEquals(plan.keyword!.sql.includes("chunks_fts MATCH ?"), true);
     assertEquals(
-      plan.statement.sql.includes(
+      plan.keyword!.sql.includes(
         "chunks.graph IN (SELECT value FROM json_each(?))",
       ),
       true,
     );
     // The filter binds come before the candidate limit: it applies first.
-    assertEquals(plan.statement.args, ['"needle"', '["urn:g"]', 5, 5]);
+    assertEquals(plan.keyword!.args, ['"needle"', '["urn:g"]', 5, 5]);
   }
 });
 
@@ -41,12 +41,12 @@ test("SqliteSearchQueryBuilder - vector-only plan when no keyword tokens", () =>
   assertEquals(plan.mode, "vector");
   if (plan.mode === "vector") {
     assertEquals(
-      plan.statement.sql.includes("embedding MATCH ? AND k = ?"),
+      plan.vectors[0]!.statement.sql.includes("embedding MATCH ? AND k = ?"),
       true,
     );
     // Without a filter, the KNN query has no rowid constraint.
-    assertEquals(plan.statement.sql.includes("rowid IN"), false);
-    assertEquals(plan.statement.args, ["[0,0]", 10, 10]);
+    assertEquals(plan.vectors[0]!.statement.sql.includes("rowid IN"), false);
+    assertEquals(plan.vectors[0]!.statement.args, ["[0,0]", 10, 10]);
   }
 });
 
@@ -57,14 +57,19 @@ test("SqliteSearchQueryBuilder - filtered vector plan filters inside the KNN que
   );
   assertEquals(plan.mode, "vector");
   if (plan.mode === "vector") {
-    const [knn] = plan.statement.sql.split("final AS");
+    const [knn] = plan.vectors[0]!.statement.sql.split("final AS");
     assertEquals(
       knn.includes(
         "k = ? AND rowid IN (SELECT chunks.id FROM chunks WHERE chunks.subject NOT IN",
       ),
       true,
     );
-    assertEquals(plan.statement.args, ["[0,0]", 10, '["urn:s"]', 10]);
+    assertEquals(plan.vectors[0]!.statement.args, [
+      "[0,0]",
+      10,
+      '["urn:s"]',
+      10,
+    ]);
   }
 });
 
@@ -75,8 +80,11 @@ test("SqliteSearchQueryBuilder - hybrid plan emits both branches", () => {
   );
   assertEquals(plan.mode, "hybrid");
   if (plan.mode === "hybrid") {
-    assertEquals(plan.keyword.sql.includes("chunks_fts MATCH ?"), true);
-    assertEquals(plan.vector.sql.includes("embedding MATCH ? AND k = ?"), true);
+    assertEquals(plan.keyword!.sql.includes("chunks_fts MATCH ?"), true);
+    assertEquals(
+      plan.vectors[0]!.statement.sql.includes("embedding MATCH ? AND k = ?"),
+      true,
+    );
     assertEquals(plan.limit, 10);
   }
 });
@@ -99,7 +107,7 @@ test("SqliteSearchQueryBuilder - keyword-only builder never emits vec0 SQL", () 
   // Vector JSON is ignored when the vec0 table does not exist.
   assertEquals(plan.mode, "keyword");
   if (plan.mode === "keyword") {
-    assertEquals(plan.statement.sql.includes("chunks_vec"), false);
+    assertEquals(plan.keyword!.sql.includes("chunks_vec"), false);
   }
   const deletions = keywordOnly.buildDeleteByQuadIds(["q1"]);
   for (const statement of deletions) {

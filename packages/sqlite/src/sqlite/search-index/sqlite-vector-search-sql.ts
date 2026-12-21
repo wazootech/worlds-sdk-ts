@@ -1,8 +1,12 @@
 import { RRF_FUSION_K } from "@/sql-core/mod.ts";
 import type { SqlStatement } from "@/sqlite/sqlite-connection-driver.ts";
+import { checkVectorTable } from "./sqlite-vector-tables.ts";
 
 /** SqliteVectorStatementOptions configures the vector branch plan. */
 export interface SqliteVectorStatementOptions {
+  /** table is the model's vec0 table, `chunks_vec` by default. */
+  table?: string;
+
   /** vectorJson is the query embedding as a JSON array. */
   vectorJson: string;
 
@@ -17,8 +21,8 @@ export interface SqliteVectorStatementOptions {
 }
 
 /**
- * buildSqliteVectorStatement emits the sqlite-vec branch plan over
- * `chunks_vec`, joined back to chunks and scored with reciprocal rank fusion.
+ * buildSqliteVectorStatement emits the sqlite-vec branch plan over one
+ * model's vec0 table, joined back to chunks, nearest first.
  * With a filter, the KNN query takes the matching chunk ids as a
  * `rowid IN (...)` constraint, so vec0 picks its nearest `k` among them
  * instead of filtering its nearest `k` afterwards.
@@ -27,6 +31,8 @@ export function buildSqliteVectorStatement(
   options: SqliteVectorStatementOptions,
 ): SqlStatement {
   const { vectorJson, limit, whereFilter, filterArgs } = options;
+  const table = options.table ?? "chunks_vec";
+  checkVectorTable({ table, dimensions: 1, cosine: false });
   const inFilter =
     whereFilter.length > 0
       ? ` AND rowid IN (SELECT chunks.id FROM chunks ${whereFilter})`
@@ -38,7 +44,7 @@ export function buildSqliteVectorStatement(
           rowid,
           row_number() OVER (ORDER BY distance) AS rank_number
         FROM
-          chunks_vec
+          ${table}
         WHERE
           embedding MATCH ? AND k = ?${inFilter}
       ), final AS (

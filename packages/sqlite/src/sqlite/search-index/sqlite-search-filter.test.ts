@@ -44,7 +44,7 @@ async function createFilteredSearch() {
       { limit: 300 },
     );
     if (plan.mode !== "keyword") throw new Error(`unexpected ${plan.mode}`);
-    const parameters = plan.statement.args?.length ?? 0;
+    const parameters = plan.keyword!.args?.length ?? 0;
     assertEquals(parameters <= D1_MAX_PARAMETERS, true, `${parameters} bound`);
     const { results } = await searchIndex.search({
       query: "bagels",

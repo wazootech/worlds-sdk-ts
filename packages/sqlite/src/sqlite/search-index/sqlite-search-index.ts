@@ -4,24 +4,25 @@ import type {
   SearchIndexInterface,
   SearchRequest,
   SearchResponse,
-  SearchResult,
 } from "@wazootech/worlds-sdk/search-index";
-import { buildSearchResultId } from "@/sql-core/mod.ts";
 import type { SqliteConnectionDriver } from "@/sqlite/sqlite-connection-driver.ts";
+import type { SqliteCommitCoreOptions } from "@/sqlite/commit/create-sqlite-commit.ts";
 import type { SqliteSearchQueryBuilder } from "./sqlite-search-query-builder.ts";
 import type { SqliteSearchPlan } from "./sqlite-search-query-builder.ts";
 import { rebuildSqliteSearchIndexFromQuads } from "./rebuild-sqlite-search-index-from-quads.ts";
-import type { SqliteCommitCoreOptions } from "@/sqlite/commit/create-sqlite-commit.ts";
-
-/**
- * SearchRequestWithProfile extends SearchRequest with memory profile
- * overrides for topK and minScore. These fields will be added to the upstream
- * SearchRequest interface in a future release.
- */
-interface SearchRequestWithProfile extends SearchRequest {
-  topK?: number;
-  minScore?: number;
-}
+import {
+  fuseSearchRows,
+  type RankedRows,
+  type SearchRow,
+} from "./fuse-search-rows.ts";
+import {
+  embedQueryVectors,
+  selectVectorSpaces,
+} from "./sqlite-query-vectors.ts";
+import {
+  sqliteVectorSpaces,
+  type SqliteVectorSpace,
+} from "./sqlite-vector-tables.ts";
 
 /** SqliteSearchIndexOptions configures the sqlite search engine. */
 export interface SqliteSearchIndexOptions extends SqliteCommitCoreOptions {
@@ -35,98 +36,50 @@ export interface SqliteSearchIndexOptions extends SqliteCommitCoreOptions {
   limit?: number;
 }
 
-/** SearchRow is one result row returned by the keyword/vector SQL branches. */
-interface SearchRow {
-  chunk_id: unknown;
-  subject: unknown;
-  predicate: unknown;
-  graph: unknown;
-  value: unknown;
-  combined_rank: unknown;
-}
-
 /**
  * SqliteSearchIndex implements the query pathway of the L2 search surface:
- * FTS5 keyword search, sqlite-vec vector search, and a hybrid mode that runs
- * both branches and fuses them with JS-side reciprocal rank fusion (the
- * sqlite-vec counterpart of libsql's SQL-side RRF).
+ * FTS5 keyword search and sqlite-vec vector search in each model's table,
+ * merged by rank with `fuseRanks`. `request.model` or `request.models` picks
+ * the models; the first model is the default.
  *
- * Keyword-only degradation is layered: an embedding-service failure falls back
- * to FTS5 keyword search (like the libsql reference), and a missing sqlite-vec
- * extension disables the vector branch entirely (no vec0 SQL is ever emitted).
+ * Search degrades instead of failing: a model whose query embedding fails is
+ * left out, and without the sqlite-vec extension no vec0 SQL is emitted.
  */
 export class SqliteSearchIndex implements SearchIndexInterface {
-  public constructor(private readonly options: SqliteSearchIndexOptions) {}
+  private readonly spaces: SqliteVectorSpace[];
+
+  public constructor(private readonly options: SqliteSearchIndexOptions) {
+    this.spaces = sqliteVectorSpaces({
+      embeddingModels: options.embeddingModels,
+      embeddingService: options.embeddingService,
+      vectorDimensions: options.searchQueryBuilder.vectorDimensions,
+    });
+  }
 
   /**
    * search executes a keyword and vector hybrid query against the current
    * index.
    */
   public async search(request: SearchRequest): Promise<SearchResponse> {
-    const profileRequest = request as SearchRequestWithProfile;
-    let vectorJson: string | undefined;
-
-    if (
-      this.options.embeddingService &&
-      this.options.connection.hasVectorSupport()
-    ) {
-      try {
-        const [vector] = await this.options.embeddingService.embed([
-          request.query,
-        ]);
-        const embeddingLength = vector.length;
-        if (
-          embeddingLength !== this.options.searchQueryBuilder.vectorDimensions
-        ) {
-          throw new Error(
-            `query embedding length ${embeddingLength} does not match vectorDimensions ${this.options.searchQueryBuilder.vectorDimensions}`,
-          );
-        }
-        vectorJson = JSON.stringify(Array.from(vector));
-      } catch (error) {
-        // Gracefully degrade to keyword-only search if the embedding service fails.
-        console.warn(
-          `[Search Warning] Embedding service failure. Degrading to keyword-only search fallback. Reason: ${
-            (error as Error).message
-          }`,
-        );
-      }
-    }
-
-    const searchLimit = profileRequest.topK ?? this.options.limit ?? 100;
-
+    const spaces = selectVectorSpaces(this.spaces, request);
+    const vectors = this.options.connection.hasVectorSupport()
+      ? await embedQueryVectors(spaces, request.query)
+      : [];
+    const limit = request.topK ?? this.options.limit ?? 100;
     const plan = this.options.searchQueryBuilder.buildSearchQuery(request, {
-      vectorJson,
-      limit: searchLimit,
+      vectors,
+      limit,
     });
-
-    const rows = await this.executePlan(plan);
-    const minScore = profileRequest.minScore ?? 0;
-    const results: SearchResult[] = [];
-
-    for (const row of rows) {
-      const score = Number(row.combined_rank);
-      if (score < minScore) continue;
-
-      const searchResultBase = {
-        subject: String(row.subject),
-        predicate: String(row.predicate),
-        graph: String(row.graph),
-        text: String(row.value),
-      };
-      results.push({
-        id: await buildSearchResultId(searchResultBase),
-        ...searchResultBase,
-        score,
-      });
-    }
-
-    return { results };
+    return await fuseSearchRows(await this.executePlan(plan), {
+      limit,
+      minScore: request.minScore ?? 0,
+    });
   }
 
   /**
    * reindex rebuilds FTS/vector chunk rows from durable quads without
-   * re-importing graph data.
+   * re-importing graph data. Every model is rebuilt; `request.model` only has
+   * to name one of the store's models.
    */
   public async reindex(request?: ReindexRequest): Promise<ReindexResponse> {
     const textSplitter = this.options.textSplitter;
@@ -135,61 +88,31 @@ export class SqliteSearchIndex implements SearchIndexInterface {
         "SqliteSearchIndex reindex requires textSplitter in SqliteSearchIndexOptions",
       );
     }
-
-    const include = request?.include ?? this.options.include;
-    const exclude = request?.exclude ?? this.options.exclude;
+    if (request?.model)
+      selectVectorSpaces(this.spaces, { query: "", model: request.model });
 
     return await rebuildSqliteSearchIndexFromQuads({
       ...this.options,
       textSplitter,
-      include,
-      exclude,
+      include: request?.include ?? this.options.include,
+      exclude: request?.exclude ?? this.options.exclude,
       readPageSize: request?.readPageSize,
     });
   }
 
-  private async executePlan(plan: SqliteSearchPlan): Promise<SearchRow[]> {
-    switch (plan.mode) {
-      case "none":
-        return [];
-      case "keyword":
-      case "vector":
-        return (await this.options.connection.execute(plan.statement))
-          .rows as unknown as SearchRow[];
-      case "hybrid": {
-        const keywordRows = (
-          await this.options.connection.execute(plan.keyword)
-        ).rows as unknown as SearchRow[];
-        const vectorRows = (await this.options.connection.execute(plan.vector))
-          .rows as unknown as SearchRow[];
-
-        // JS-side reciprocal rank fusion: each row carries its single-branch
-        // RRF contribution (1 / (60 + rank)); overlapping chunk ids sum both.
-        const fused = new Map<number, SearchRow>();
-        for (const row of keywordRows) {
-          const chunkId = Number(row.chunk_id);
-          fused.set(chunkId, { ...row, combined_rank: row.combined_rank });
-        }
-        for (const row of vectorRows) {
-          const chunkId = Number(row.chunk_id);
-          const existing = fused.get(chunkId);
-          if (existing) {
-            existing.combined_rank =
-              Number(existing.combined_rank) + Number(row.combined_rank);
-          } else {
-            fused.set(chunkId, { ...row, combined_rank: row.combined_rank });
-          }
-        }
-
-        return [...fused.values()]
-          .sort((a, b) => {
-            const scoreDelta =
-              Number(b.combined_rank) - Number(a.combined_rank);
-            if (scoreDelta !== 0) return scoreDelta;
-            return String(a.subject).localeCompare(String(b.subject));
-          })
-          .slice(0, plan.limit);
-      }
+  private async executePlan(plan: SqliteSearchPlan): Promise<RankedRows[]> {
+    const { connection } = this.options;
+    const run = async (statement: SqliteSearchPlan["keyword"]) =>
+      (await connection.execute(statement!)).rows as unknown as SearchRow[];
+    const lists: RankedRows[] = [];
+    if (plan.keyword) lists.push({ rows: await run(plan.keyword) });
+    for (const vector of plan.vectors) {
+      lists.push({
+        modelId: vector.modelId,
+        table: vector.table,
+        rows: await run(vector.statement),
+      });
     }
+    return lists;
   }
 }

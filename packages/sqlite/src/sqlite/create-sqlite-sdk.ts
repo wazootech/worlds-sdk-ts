@@ -5,7 +5,10 @@ import {
   DEFAULT_VECTOR_DIMENSIONS,
   type SearchIndexOnImport,
 } from "@wazootech/worlds-sdk/search-index";
-import type { EmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
+import type {
+  EmbeddingModel,
+  EmbeddingService,
+} from "@wazootech/worlds-sdk/search-index/embedding-service";
 import type { TextSplitterInterface } from "@wazootech/worlds-sdk/search-index/quad-chunker";
 import { WazooSparqlEngine } from "@wazootech/sparql-engine";
 import { HISTORY_OFF, type ProvenanceOptions } from "@/sql-core/mod.ts";
@@ -18,6 +21,7 @@ import { createNodeSqliteHandle } from "./node-sqlite-handle.ts";
 import { SqliteConnectionDriver } from "./sqlite-connection-driver.ts";
 import { initializeSqliteSchema } from "./initialize-sqlite-schema.ts";
 import { SqliteSchemaBuilder } from "./schema/sqlite-schema-builder.ts";
+import { configuredVectorTables } from "./search-index/sqlite-vector-tables.ts";
 import { SqliteSearchQueryBuilder } from "./search-index/sqlite-search-query-builder.ts";
 import { SqliteSearchIndex } from "./search-index/mod.ts";
 import { SqliteQuadStore } from "./quad-store/mod.ts";
@@ -53,6 +57,14 @@ export interface SqliteWorldsSdkOptions {
 
   /** embeddingService is an optional service projecting text literals into comparison vectors. */
   embeddingService?: EmbeddingService;
+
+  /**
+   * embeddingModels gives the world several vector spaces: each model has its
+   * own vec0 table at its own width (up to 8192), and search picks them with
+   * `model` or `models`. The first model is the default. Set it or
+   * embeddingService, not both; a model added later needs a reindex.
+   */
+  embeddingModels?: readonly EmbeddingModel[];
 
   /** textSplitter is an optional custom text splitter; defaults to a 1000-char character splitter. */
   textSplitter?: TextSplitterInterface;
@@ -145,11 +157,14 @@ export async function createSqliteWorldsSdk(
   }
 
   const connection = new SqliteConnectionDriver(db, { vectorSupported });
+  const vectorTables = configuredVectorTables({ ...options, vectorDimensions });
   const schema = new SqliteSchemaBuilder(vectorDimensions, {
     vectorSupported,
+    vectorTables,
   });
   const searchQuery = new SqliteSearchQueryBuilder(vectorDimensions, {
     vectorSupported,
+    vectorTables,
   });
 
   await initializeSqliteSchema(

@@ -11,6 +11,10 @@ import {
   quadKeyFor,
   quadKeyString,
 } from "@/sqlite/quad-store/sqlite-quad-query-builder.ts";
+import {
+  LEGACY_VECTOR_TABLE,
+  vectorTableFor,
+} from "@/sqlite/search-index/sqlite-vector-tables.ts";
 
 /** SqliteCommitDialectOptions configures the sqlite statement builders. */
 export interface SqliteCommitDialectOptions {
@@ -22,6 +26,22 @@ export interface SqliteCommitDialectOptions {
 
   /** lookupChunkSize caps the keys per deletion statement. */
   lookupChunkSize: number;
+}
+
+/**
+ * vectorRows pairs a chunk's vectors with their tables: one per model of
+ * `embeddingModels`, or `chunks_vec` for the one-service form.
+ */
+function vectorRows(
+  row: EmbeddedChunk,
+): Array<[string, Float32Array | number[]]> {
+  if (row.vectors) {
+    return Object.entries(row.vectors).map(([modelId, vector]) => [
+      vectorTableFor(modelId),
+      vector,
+    ]);
+  }
+  return row.vector ? [[LEGACY_VECTOR_TABLE, row.vector]] : [];
 }
 
 /**
@@ -61,6 +81,7 @@ export function createSqliteCommitDialect(
     buildWipe: () =>
       buildWipeAllGraphDataStatements({
         vectorSupported: builder.vectorSupported,
+        vectorTables: builder.vectorTables.map((vector) => vector.table),
       }),
     buildClearChunks: () => builder.buildClearChunks(),
     buildDeleteChunks: (hashes) => {
@@ -84,23 +105,22 @@ export function createSqliteCommitDialect(
         })),
       ),
     buildChunkRows: (rows: EmbeddedChunk[]) =>
-      rows.flatMap(({ chunk, ftsValue, vector }) => [
+      rows.flatMap((row) => [
         builder.buildInsertChunk({
-          quad_id: chunk.quad_id,
-          subject: chunk.subject,
-          predicate: chunk.predicate,
-          graph: chunk.graph,
-          value: chunk.value,
-          fts_value: ftsValue,
+          quad_id: row.chunk.quad_id,
+          subject: row.chunk.subject,
+          predicate: row.chunk.predicate,
+          graph: row.chunk.graph,
+          value: row.chunk.value,
+          fts_value: row.ftsValue,
         }),
-        // The vec row pairs with the chunk row inserted just before it.
-        ...(vector
-          ? [
-              builder.buildInsertVecForLastChunk(
-                JSON.stringify(Array.from(vector)),
-              ),
-            ]
-          : []),
+        // The vec rows pair with the chunk row inserted just before them.
+        ...vectorRows(row).map(([table, vector]) =>
+          builder.buildInsertVecForLastChunk(
+            JSON.stringify(Array.from(vector)),
+            table,
+          ),
+        ),
       ]),
     buildCleanup: buildDeletions,
   };

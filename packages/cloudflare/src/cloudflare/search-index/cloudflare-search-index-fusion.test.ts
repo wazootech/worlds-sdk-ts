@@ -16,9 +16,12 @@ const keywordList = (ids: string[]) =>
     rankIndex,
   }));
 
-/** vectorList gives every id a cosine that is normal for a good match. */
-const vectorList = (ids: string[]) =>
+/** hits gives every id a cosine that is normal for a good match. */
+const hits = (ids: string[]) =>
   ids.map((id, rank) => ({ id, score: 0.5 - rank / 100 }));
+
+/** vectorList is one unnamed model's list, as a one-service world returns. */
+const vectorList = (ids: string[]) => [{ hits: hits(ids) }];
 
 const order = (keyword: string[], vector: string[]) =>
   fuseRankedLists(keywordList(keyword), vectorList(vector)).results.map(
@@ -79,4 +82,59 @@ test("vector hits alone keep their cosine", () => {
   assert.strictEqual(mode, "semantic");
   assert.strictEqual(results[0]!.result.scoreType, "cosine");
   assert.strictEqual(results[0]!.score, 0.5);
+});
+
+test("one named model's hits carry its name", () => {
+  const { results } = fuseRankedLists(keywordList(["k", "v"]), [
+    { modelId: "m", hits: hits(["v"]) },
+  ]);
+  assert.deepStrictEqual(
+    results.map(({ result }) => [result.id, result.model]),
+    [
+      ["v", "m"],
+      ["k", undefined],
+    ],
+  );
+  assert.ok(!("model" in results[1]!.result));
+  const alone = fuseRankedLists([], [{ modelId: "m", hits: hits(["v"]) }]);
+  assert.strictEqual(alone.results[0]!.result.model, "m");
+});
+
+test("several models fuse by rank, over the lists that returned hits", () => {
+  const { mode, results } = fuseRankedLists(keywordList(["a"]), [
+    { modelId: "m", hits: hits(["a", "b"]) },
+    { modelId: "n", hits: hits(["b"]) },
+    { modelId: "o", hits: [] },
+  ]);
+  assert.strictEqual(mode, "hybrid");
+  assert.deepStrictEqual(
+    results.map(({ score, result }) => [result.id, score, result.model]),
+    [
+      ["a", 2 / 3, undefined],
+      ["b", (normalizeRrfScore(1) + 1) / 3, undefined],
+    ],
+  );
+  const vectorsOnly = fuseRankedLists(
+    [],
+    [
+      { modelId: "m", hits: hits(["a"]) },
+      { modelId: "n", hits: hits(["b"]) },
+    ],
+  );
+  assert.strictEqual(vectorsOnly.mode, "semantic");
+  assert.deepStrictEqual(
+    vectorsOnly.results.map(({ score, result }) => [result.scoreType, score]),
+    [
+      ["rrf", 0.5],
+      ["rrf", 0.5],
+    ],
+  );
+});
+
+test("only empty vector lists leave the keyword scores alone", () => {
+  const { mode, results } = fuseRankedLists(keywordList(["a"]), [
+    { modelId: "m", hits: [] },
+  ]);
+  assert.strictEqual(mode, "keyword");
+  assert.strictEqual(results[0]!.score, 1);
 });

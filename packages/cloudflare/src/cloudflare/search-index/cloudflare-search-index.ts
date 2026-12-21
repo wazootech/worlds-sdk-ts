@@ -7,10 +7,9 @@ import {
   type SearchResponse,
   type SearchResult,
 } from "@wazootech/worlds-sdk/search-index";
-import type { VectorSearchHit } from "./vector-search/mod.ts";
 import { rebuildD1SearchIndexFromQuads } from "./rebuild-d1-search-index-from-quads.ts";
 import { fuseRankedLists } from "./cloudflare-search-index-fusion.ts";
-import { searchVectors } from "./search-vectors.ts";
+import { searchModelVectors, selectModels } from "./search-model-vectors.ts";
 import type {
   CloudflareReindexResponse,
   CloudflareSearchIndexOptions,
@@ -86,19 +85,15 @@ export class CloudflareSearchIndex implements SearchIndexInterface {
       });
     }
 
-    // Vector list (Phase C). Any failure (embedding down, index error) logs
-    // and degrades to keyword-only — searches never crash on vector hiccups.
-    let vectorHits: VectorSearchHit[] = [];
-    try {
-      vectorHits = await searchVectors(this.options, request, candidateCount);
-    } catch (error) {
-      console.warn(
-        "[Search Warning] vector query failed; falling back to keyword-only",
-        error,
-      );
-    }
+    // Vector lists (Phase C), one per model searched. A failing model logs and
+    // is left out; searches never crash on vector hiccups.
+    const vectorLists = await searchModelVectors(
+      this.options,
+      request,
+      candidateCount,
+    );
 
-    const { results, mode } = fuseRankedLists(keywordHits, vectorHits);
+    const { results, mode } = fuseRankedLists(keywordHits, vectorLists);
     const minScore = request.minScore ?? 0;
     return {
       mode,
@@ -123,6 +118,9 @@ export class CloudflareSearchIndex implements SearchIndexInterface {
       );
     }
 
+    // Every model is rebuilt; a named model only has to exist.
+    if (request?.model)
+      selectModels(this.options, { query: "", model: request.model });
     const include = request?.include ?? this.options.include;
     const exclude = request?.exclude ?? this.options.exclude;
 

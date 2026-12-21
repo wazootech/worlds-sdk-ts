@@ -7,7 +7,7 @@ import {
   CloudflareSearchIndex,
   D1SearchIndexProjector,
 } from "@/cloudflare/search-index/mod.ts";
-import { VectorizeVectorSearchIndex } from "@/cloudflare/search-index/vector-search/mod.ts";
+import { vectorizeSearchIndex } from "@/cloudflare/search-index/vector-search/mod.ts";
 import type { VectorizeIndexLike } from "@/cloudflare/search-index/vector-search/mod.ts";
 import { D1QuadStore } from "@/cloudflare/quad-store/mod.ts";
 import type { D1ClientBaseOptions } from "@/cloudflare/d1-client-base-options.ts";
@@ -48,6 +48,13 @@ export interface CloudflareWorldsSdkOptions extends D1ClientBaseOptions {
    * populate vectors and searches fuse keyword + vector rankings.
    */
   vectorize?: VectorizeIndexLike;
+
+  /**
+   * vectorizeDimensions is the width of the `vectorize` index (default 1536).
+   * With `embeddingModels`, every model must be at most this wide; narrower
+   * vectors are padded with zeros.
+   */
+  vectorizeDimensions?: number;
 }
 
 /**
@@ -97,10 +104,7 @@ export async function createCloudflareWorldsSdk(
 
   const vectorSearch =
     options.vectorize && options.worldId
-      ? new VectorizeVectorSearchIndex({
-          index: options.vectorize,
-          worldId: options.worldId,
-        })
+      ? vectorizeSearchIndex(options.vectorize, options.worldId, options)
       : undefined;
 
   const searchIndexProjector = new D1SearchIndexProjector({

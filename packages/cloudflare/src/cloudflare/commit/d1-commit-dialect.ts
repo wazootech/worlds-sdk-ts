@@ -98,7 +98,7 @@ export function createD1CommitDialect(
       options.onChunkRows?.(rows);
       return [
         ...deleteChunks([...new Set(rows.map((row) => row.chunk.quad_id))]),
-        ...rows.map(({ chunk, ftsValue, vector }) =>
+        ...rows.map(({ chunk, ftsValue, vector, vectors }) =>
           searchQueryBuilder.buildInsertChunk({
             quad_id: chunk.quad_id,
             subject: chunk.subject,
@@ -106,7 +106,8 @@ export function createD1CommitDialect(
             graph: chunk.graph,
             value: chunk.value,
             fts_value: ftsValue,
-            vector: vector ? new Float32Array(vector) : undefined,
+            // Several models' vectors live in Vectorize only; nothing reads this column.
+            vector: vector && !vectors ? new Float32Array(vector) : undefined,
             world_id: worldId,
           }),
         ),

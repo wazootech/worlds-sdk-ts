@@ -1,6 +1,9 @@
 import type { QuadFilter } from "@wazootech/worlds-sdk/quad-store";
 import type { SearchIndexOnImport } from "@wazootech/worlds-sdk/search-index";
-import type { EmbeddingService } from "@wazootech/worlds-sdk/search-index/embedding-service";
+import type {
+  EmbeddingModel,
+  EmbeddingService,
+} from "@wazootech/worlds-sdk/search-index/embedding-service";
 import type { TextSplitterInterface } from "@wazootech/worlds-sdk/search-index/quad-chunker";
 import type { ProvenanceOptions } from "@wazootech/worlds-sqlite/sql-core";
 
@@ -75,6 +78,11 @@ export interface ShaclOptions {
 export interface D1ClientBaseOptions extends QuadFilter {
   /** embeddingService is an optional service projected for transforming text literals into comparison vectors. */
   embeddingService?: EmbeddingService;
+  /**
+   * embeddingModels embeds each chunk once per model, for worlds searched in
+   * several vector spaces. Set it or embeddingService, not both.
+   */
+  embeddingModels?: readonly EmbeddingModel[];
 
   /** textSplitter is an optional custom text splitting facility, defaults to sensible character-based splitting. */
   textSplitter?: TextSplitterInterface;

@@ -13,6 +13,11 @@ export interface VectorSearchEntry {
   /** Embedded chunk vector; must match the index dimensions. */
   vector: Float32Array;
   /**
+   * The chunk's vector for each embedding model, by model id, when the world
+   * has several. MultiModelVectorSearchIndex sends each to its model's index.
+   */
+  vectors?: Record<string, Float32Array>;
+  /**
    * Metadata used for filtering and result rendering. `world_id` must be
    * present for per-world scoping (the hosted index registers it as a
    * filterable property at creation time).

@@ -25,6 +25,18 @@ import {
   type VectorSyncReport,
 } from "@/cloudflare/search-index/vector-sync-report.ts";
 
+/** float32Record copies each model's vector into a Float32Array. */
+function float32Record(
+  vectors: Record<string, Float32Array | number[]>,
+): Record<string, Float32Array> {
+  return Object.fromEntries(
+    Object.entries(vectors).map(([id, vector]) => [
+      id,
+      new Float32Array(vector),
+    ]),
+  );
+}
+
 /**
  * D1VectorSync keeps the outside-D1 vector index (Vectorize) in step with the
  * chunk rows the shared commit core writes to D1. D1 batches and Vectorize
@@ -58,7 +70,7 @@ export class D1VectorSync {
   public async flush(): Promise<void> {
     const rows = this.pending.splice(0);
     const entries: VectorSearchEntry[] = [];
-    for (const { chunk, vector } of rows) {
+    for (const { chunk, vector, vectors } of rows) {
       const { subject, predicate, graph, value } = chunk;
       entries.push({
         id: await buildSearchResultId({
@@ -68,6 +80,7 @@ export class D1VectorSync {
           text: value,
         }),
         vector: new Float32Array(vector!),
+        ...(vectors && { vectors: float32Record(vectors) }),
         metadata: {
           // VectorizeVectorSearchIndex stamps and enforces world_id; it is
           // never constructed without one (worlds-cloudflare#41).

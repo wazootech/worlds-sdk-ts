@@ -49,10 +49,18 @@ export async function commitD1Patch(
   const embeddingService =
     projection?.embeddingService &&
     rememberEmbeddings(projection.embeddingService);
+  const embeddingModels = projection?.embeddingModels?.map((model) => ({
+    ...model,
+    service: rememberEmbeddings(model.service),
+  }));
   const shared = new SharedWork();
   const { warnings, commitId } = await retryOnConflict(() =>
     tryCommit(patch, context, options, {
-      projection: projection && { ...projection, embeddingService },
+      projection: projection && {
+        ...projection,
+        embeddingService,
+        embeddingModels,
+      },
       shared,
     }),
   );

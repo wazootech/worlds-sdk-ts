@@ -86,3 +86,10 @@ test("embedQueryVectors - leaves out failing and wrong-width models", async () =
     "[Search Warning] Embedding model wide failed; searching without it. Reason: query embedding length 3 does not match vectorDimensions 2",
   ]);
 });
+
+test("selectVectorSpaces - a repeated model is searched once", () => {
+  assertEquals(
+    selectVectorSpaces(spaces, { query: "q", models: ["b", "a", "b"] }),
+    [spaces[1], spaces[0]],
+  );
+});

@@ -28,7 +28,10 @@ export interface ProjectSearchChunksOptions extends D1ClientBaseOptions {
 export function vectorSyncEnabled(
   options: ProjectSearchChunksOptions,
 ): boolean {
-  return Boolean(options.embeddingService && options.vectorSearch);
+  return Boolean(
+    (options.embeddingService || options.embeddingModels?.length) &&
+    options.vectorSearch,
+  );
 }
 
 /**
@@ -39,12 +42,20 @@ export function vectorSyncEnabled(
 export function toProjectionOptions(
   options: ProjectSearchChunksOptions,
 ): SqlProjectionOptions {
-  return {
+  const base = {
     textSplitter: options.textSplitter,
-    embeddingService: vectorSyncEnabled(options)
-      ? options.embeddingService
-      : undefined,
     ftsValueOf: buildChunkFtsValue,
+  };
+  if (options.embeddingModels?.length && options.embeddingService) {
+    throw new RangeError("set embeddingService or embeddingModels, not both");
+  }
+  if (!vectorSyncEnabled(options)) return base;
+  if (options.embeddingModels?.length) {
+    return { ...base, embeddingModels: options.embeddingModels };
+  }
+  return {
+    ...base,
+    embeddingService: options.embeddingService,
     vectorDimensions:
       options.vectorDimensions ?? options.searchQueryBuilder.vectorDimensions,
   };

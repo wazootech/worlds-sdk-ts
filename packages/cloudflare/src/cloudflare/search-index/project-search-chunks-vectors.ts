@@ -47,7 +47,7 @@ export async function purgeWorldVectors(
   listing?: Promise<string[]>,
 ): Promise<VectorSyncReport> {
   const report = emptyVectorSyncReport(vectorSyncEnabled(options));
-  if (!options.vectorSearch || !options.embeddingService) return report;
+  if (!vectorSyncEnabled(options) || !options.vectorSearch) return report;
   try {
     const ids = await (listing ??
       listWorldVectorIds(options.connection, options.worldId));
@@ -70,7 +70,7 @@ export async function deleteStaleVectors(
   chunkSize: number,
 ): Promise<VectorSyncReport> {
   const report = emptyVectorSyncReport(vectorSyncEnabled(options));
-  if (!options.vectorSearch || !options.embeddingService) return report;
+  if (!vectorSyncEnabled(options) || !options.vectorSearch) return report;
   for (let index = 0; index < quadIds.length; index += chunkSize) {
     const quadIdBatch = quadIds.slice(index, index + chunkSize);
     const ids: string[] = [];

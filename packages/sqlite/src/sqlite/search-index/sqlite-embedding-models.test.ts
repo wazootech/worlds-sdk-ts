@@ -7,6 +7,9 @@ import type {
 } from "@wazootech/worlds-sdk/search-index/embedding-service";
 import { createSqliteWorldsSdk } from "../create-sqlite-sdk.ts";
 import { vectorTableFor } from "./sqlite-vector-tables.ts";
+import { SqliteConnectionDriver } from "../sqlite-connection-driver.ts";
+import { SqliteSearchIndex } from "./sqlite-search-index.ts";
+import { SqliteSearchQueryBuilder } from "./sqlite-search-query-builder.ts";
 
 /** TopicEmbedder puts 1 at index i when the text mentions topics[i]. */
 class TopicEmbedder implements EmbeddingService {
@@ -72,7 +75,7 @@ test("embeddingModels - one vec0 table per model, repeated widths included", asy
   try {
     assertEquals(counts(), [4, 4, 4]);
   } finally {
-    await sdk.close();
+    sdk.close();
   }
 });
 
@@ -98,7 +101,7 @@ test("embeddingModels - search names its model and scores on the RRF scale", asy
     const none = await sdk.search({ query: "apple", minScore: 1.01 });
     assertEquals(none.results, []);
   } finally {
-    await sdk.close();
+    sdk.close();
   }
 });
 
@@ -112,7 +115,7 @@ test("embeddingModels - an unknown model is an error", async () => {
     );
     await assertRejects(() => sdk.reindex({ model: "missing" }), RangeError);
   } finally {
-    await sdk.close();
+    sdk.close();
   }
 });
 
@@ -126,7 +129,7 @@ test("embeddingModels - deletes and reindex cover every table", async () => {
     await sdk.reindex({ model: "animal" });
     assertEquals(counts(), [3, 3, 3]);
   } finally {
-    await sdk.close();
+    sdk.close();
   }
 });
 
@@ -138,5 +141,37 @@ test("embeddingModels - widths past sqlite-vec's 8192 are refused", async () => 
         embeddingModels: [model("huge", 8193, ["x"])],
       }),
     RangeError,
+  );
+});
+
+test("embeddingModels - without sqlite-vec, search is keyword-only", async () => {
+  const sdk = await createSqliteWorldsSdk({
+    path: ":memory:",
+    loadVectorExtension: false,
+    embeddingModels: MODELS,
+  });
+  try {
+    await sdk.sparql({
+      query: `INSERT DATA { <urn:s0> <urn:text> "apple pie" }`,
+    });
+    const search = await sdk.search({ query: "apple", model: "animal" });
+    assertEquals(search.mode, "keyword");
+    assertEquals(search.results?.[0]?.model, undefined);
+  } finally {
+    sdk.close();
+  }
+});
+
+test("SqliteSearchIndex - reindex needs a textSplitter", async () => {
+  const db = new DatabaseSync(":memory:");
+  const connection = new SqliteConnectionDriver(db, { vectorSupported: false });
+  const index = new SqliteSearchIndex({
+    connection,
+    searchQueryBuilder: new SqliteSearchQueryBuilder(4),
+  });
+  await assertRejects(
+    () => index.reindex(),
+    Error,
+    "SqliteSearchIndex reindex requires textSplitter in SqliteSearchIndexOptions",
   );
 });

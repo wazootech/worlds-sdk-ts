@@ -1,4 +1,8 @@
 import type * as rdfjs from "@rdfjs/types";
+import {
+  checkEmbeddingModels,
+  type EmbeddingModel,
+} from "../embedding-service/embedding-model.ts";
 import type { EmbeddingService } from "../embedding-service/embedding-service.ts";
 import {
   chunkQuads,
@@ -14,8 +18,14 @@ export interface EmbeddedChunk {
   /** ftsValue is the text the keyword index stores; today the chunk's own text. */
   ftsValue: string;
 
-  /** vector is the embedding of `ftsValue`, absent when none was computed. */
+  /**
+   * vector is the embedding of `ftsValue`, absent when none was computed. With
+   * `embeddingModels`, it is the first model's vector.
+   */
   vector?: Float32Array | number[];
+
+  /** vectors holds one embedding of `ftsValue` per model id, with `embeddingModels`. */
+  vectors?: Record<string, Float32Array | number[]>;
 }
 
 /** ChunkAndEmbedOptions configures chunking and the optional embedding pass. */
@@ -25,6 +35,12 @@ export interface ChunkAndEmbedOptions {
 
   /** embeddingService computes vectors; without one, rows carry no vectors. */
   embeddingService?: EmbeddingService;
+
+  /**
+   * embeddingModels embeds every chunk once per model, into `vectors`. Each
+   * vector must be its model's width. Set it or `embeddingService`, not both.
+   */
+  embeddingModels?: readonly EmbeddingModel[];
 
   /**
    * ftsValueOf derives the keyword-index text (and the text that is embedded)
@@ -66,10 +82,22 @@ export async function chunkAndEmbedQuads(
     chunk,
     ftsValue: options.ftsValueOf?.(chunk) ?? chunk.value,
   }));
-  if (rows.length === 0 || !options.embeddingService) return { rows };
+  if (options.embeddingService && options.embeddingModels) {
+    throw new RangeError("set embeddingService or embeddingModels, not both");
+  }
+  if (options.embeddingModels) checkEmbeddingModels(options.embeddingModels);
+  if (rows.length === 0) return { rows };
+  if (options.embeddingModels?.length) {
+    return { rows: await embedPerModel(rows, options.embeddingModels) };
+  }
+  if (!options.embeddingService) return { rows };
 
   try {
-    const vectors = await embedUnique(rows, options);
+    const vectors = await embedUnique(
+      rows,
+      options.embeddingService,
+      options.vectorDimensions,
+    );
     return {
       rows: rows.map((row) => ({ ...row, vector: vectors.get(row.ftsValue) })),
     };
@@ -78,21 +106,44 @@ export async function chunkAndEmbedQuads(
   }
 }
 
+/** embedPerModel embeds the rows with every model, one call per model. */
+async function embedPerModel(
+  rows: EmbeddedChunk[],
+  models: readonly EmbeddingModel[],
+): Promise<EmbeddedChunk[]> {
+  const byModel = await Promise.all(
+    models.map(async (model) => {
+      try {
+        return await embedUnique(rows, model.service, model.dimensions);
+      } catch (cause) {
+        throw new Error(
+          `failed to vectorize literal chunk blocks with model ${model.id}`,
+          { cause },
+        );
+      }
+    }),
+  );
+  return rows.map((row) => {
+    const vectors = Object.fromEntries(
+      models.map((model, i) => [model.id, byModel[i]!.get(row.ftsValue)!]),
+    );
+    return { ...row, vector: vectors[models[0]!.id], vectors };
+  });
+}
+
 async function embedUnique(
   rows: EmbeddedChunk[],
-  options: ChunkAndEmbedOptions,
+  service: EmbeddingService,
+  dimensions: number | undefined,
 ): Promise<Map<string, Float32Array | number[]>> {
   const texts = [
     ...new Set(rows.flatMap(({ chunk, ftsValue }) => [ftsValue, chunk.value])),
   ];
-  const vectors = await options.embeddingService!.embed(texts);
+  const vectors = await service.embed(texts);
   for (const vector of vectors) {
-    if (
-      options.vectorDimensions !== undefined &&
-      vector.length !== options.vectorDimensions
-    ) {
+    if (dimensions !== undefined && vector.length !== dimensions) {
       throw new Error(
-        `embedding length ${vector.length} does not match configured vectorDimensions ${options.vectorDimensions}`,
+        `embedding length ${vector.length} does not match configured vectorDimensions ${dimensions}`,
       );
     }
   }

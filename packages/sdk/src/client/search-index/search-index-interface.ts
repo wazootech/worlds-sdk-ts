@@ -13,6 +13,18 @@ export interface SearchRequest extends QuadFilter {
 
   /** minScore filters out results with a combined rank below this threshold (0.0 to 1.0). */
   minScore?: number;
+
+  /**
+   * model is the id of the embedding model whose vector space to search. A
+   * store with several models uses its default model when this is omitted.
+   */
+  model?: string;
+
+  /**
+   * models searches several vector spaces and merges them by rank with
+   * `fuseRanks`. It takes precedence over `model`.
+   */
+  models?: string[];
 }
 
 /**
@@ -43,6 +55,12 @@ export interface SearchResponse {
 export interface ReindexRequest extends QuadFilter {
   /** readPageSize limits quads per SQL page during scan (default 1000). */
   readPageSize?: number;
+
+  /**
+   * model limits the rebuild to one embedding model's vectors, for example to
+   * fill in a model just added. Every model is rebuilt when it is omitted.
+   */
+  model?: string;
 }
 
 /**
@@ -102,6 +120,12 @@ export interface SearchResult {
    * compatibility — backends that have not yet conformed omit it.
    */
   scoreType?: SearchScoreType;
+
+  /**
+   * model is the id of the embedding model whose vector space ranked the hit.
+   * Absent for keyword-only hits, and for a hit several models ranked.
+   */
+  model?: string;
 }
 
 /**

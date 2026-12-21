@@ -70,13 +70,18 @@ async function createWorld() {
           (vector) => vector.metadata.model_key === modelKey(id),
         ).length,
     );
-  return { sdk, vectorize, perModel, dispose: () => d1.dispose() };
+  return { sdk, d1, vectorize, perModel, dispose: () => d1.dispose() };
 }
 
 test("embeddingModels - each model's vectors sit apart, padded to the index", async () => {
   const world = await createWorld();
   try {
     assert.deepStrictEqual(world.perModel(), [4, 4, 4]);
+    // worlds-api finds the chunks whose vectors to delete by this column.
+    const { rows } = await world.d1.connection.execute<{ n: number }>({
+      sql: "SELECT COUNT(*) AS n FROM chunks WHERE vector IS NOT NULL",
+    });
+    assert.strictEqual(Number(rows[0]!.n), 4);
     for (const vector of world.vectorize.vectors.values()) {
       assert.strictEqual(vector.values.length, 8);
       assert.strictEqual(vector.metadata.world_id, WORLD);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.7
+
+### Patch Changes
+
+- Depend on `@wazootech/worlds-client` `^0.9.0`, so an app that installs the current client gets one copy of it, not two.
+
 ## 0.16.6
 
 No changes in this release.

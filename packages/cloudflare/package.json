@@ -73,7 +73,7 @@
     "@wazootech/sparql-engine": "^0.5.19",
     "@wazootech/worlds-sdk": "workspace:*",
     "@wazootech/worlds-sqlite": "workspace:*",
-    "re2js": "2.10.0"
+    "re2js": "2.11.0"
   },
   "devDependencies": {
     "@stryker-mutator/core": "10.1.1",

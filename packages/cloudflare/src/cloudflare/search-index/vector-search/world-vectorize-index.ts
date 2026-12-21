@@ -21,10 +21,14 @@ export function vectorizeSearchIndex(
   worldId: string,
   options: {
     embeddingModels?: readonly EmbeddingModel[];
+    embeddingService?: unknown;
     vectorizeDimensions?: number;
   },
 ): VectorSearchIndex {
   const { embeddingModels } = options;
+  if (embeddingModels?.length && options.embeddingService) {
+    throw new RangeError("set embeddingService or embeddingModels, not both");
+  }
   if (!embeddingModels?.length) {
     return new VectorizeVectorSearchIndex({ index, worldId });
   }

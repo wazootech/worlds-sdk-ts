@@ -46,6 +46,9 @@ export function toProjectionOptions(
     textSplitter: options.textSplitter,
     ftsValueOf: buildChunkFtsValue,
   };
+  if (options.embeddingModels?.length && options.embeddingService) {
+    throw new RangeError("set embeddingService or embeddingModels, not both");
+  }
   if (!vectorSyncEnabled(options)) return base;
   if (options.embeddingModels?.length) {
     return { ...base, embeddingModels: options.embeddingModels };

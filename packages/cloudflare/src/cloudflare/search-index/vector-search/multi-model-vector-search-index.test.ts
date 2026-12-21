@@ -143,3 +143,33 @@ test("selectModels - a world without models knows only its one service", () => {
     ["b"],
   );
 });
+
+test("MultiModelVectorSearchIndex - a repeated model is searched once", () => {
+  const { index } = setup();
+  assert.deepStrictEqual(
+    index
+      .select({ query: "q", models: ["b", "a", "b"] })
+      .map((space) => space.modelId),
+    ["b", "a"],
+  );
+});
+
+test("MultiModelVectorSearchIndex - no empty upserts, no reads without the first index's", async () => {
+  const calls: string[] = [];
+  const recording = (name: string) => ({
+    query: () => Promise.resolve([]),
+    upsert: (entries: VectorSearchEntry[]) => {
+      calls.push(`${name}:${entries.length}`);
+      return Promise.resolve();
+    },
+    deleteByIds: () => Promise.resolve(),
+    deleteAll: () => Promise.resolve(),
+  });
+  const index = new MultiModelVectorSearchIndex([
+    { modelId: "a", service, index: recording("a") },
+    { modelId: "b", service, index: recording("b") },
+  ]);
+  assert.strictEqual(index.getByIds, undefined);
+  await index.upsert([entry("x", { a: [1, 0] })]);
+  assert.deepStrictEqual(calls, ["a:1"]);
+});

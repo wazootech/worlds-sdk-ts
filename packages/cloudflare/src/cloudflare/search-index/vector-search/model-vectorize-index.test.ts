@@ -105,3 +105,23 @@ test("modelVectorizeIndex - leaves out reads and metadata deletes the binding la
   assert.strictEqual(index.getByIds, undefined);
   assert.strictEqual(index.deleteByMetadataFilter, undefined);
 });
+
+test("modelVectorizeIndex - a model as wide as the index needs no padding", async () => {
+  const shared = new CosineVectorize(4);
+  const index = modelVectorizeIndex(shared, {
+    modelKey: KEY,
+    dimensions: 4,
+    indexDimensions: 4,
+  });
+  await index.upsert([
+    { id: "v", values: [1, 2, 3, 4], metadata: { world_id: "w" } },
+  ]);
+  assert.deepStrictEqual([...shared.vectors.values()][0]!.values, [1, 2, 3, 4]);
+  const other = await index.query([1, 2, 3, 4], { filter: { world_id: "x" } });
+  assert.deepStrictEqual(other.matches, []);
+  const own = await index.query([1, 2, 3, 4], { filter: { world_id: "w" } });
+  assert.deepStrictEqual(
+    own.matches.map((match) => match.id),
+    ["v"],
+  );
+});

@@ -39,14 +39,15 @@ export class MultiModelVectorSearchIndex implements VectorSearchIndex {
 
   /**
    * select picks the spaces a search uses: every model in `request.models`,
-   * else `request.model`, else the first model. An unknown model is a
+   * else `request.model`, else the first model. A repeated model is searched
+   * once, so it never counts twice in fusion. An unknown model is a
    * RangeError, so a typo never silently searches nothing.
    */
   public select(request: SearchRequest): ModelVectorSpace[] {
     const wanted =
       request.models ?? (request.model ? [request.model] : undefined);
     if (!wanted) return [this.spaces[0]!];
-    return wanted.map((modelId) => {
+    return [...new Set(wanted)].map((modelId) => {
       const space = this.spaces.find((entry) => entry.modelId === modelId);
       if (!space) {
         const known = this.spaces.map((entry) => entry.modelId).join(", ");

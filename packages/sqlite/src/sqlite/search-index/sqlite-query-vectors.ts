@@ -5,6 +5,7 @@ import type { SqliteVectorSpace } from "./sqlite-vector-tables.ts";
 /**
  * selectVectorSpaces picks the spaces a search uses: every model in
  * `request.models`, else `request.model`, else the store's first model. A
+ * repeated model is searched once, so it never counts twice in fusion. A
  * model the store does not have is a RangeError, so a typo never silently
  * searches nothing.
  */
@@ -15,7 +16,7 @@ export function selectVectorSpaces(
   const wanted =
     request.models ?? (request.model ? [request.model] : undefined);
   if (!wanted) return spaces.slice(0, 1);
-  return wanted.map((modelId) => {
+  return [...new Set(wanted)].map((modelId) => {
     const space = spaces.find((candidate) => candidate.modelId === modelId);
     if (!space) {
       const known = spaces.map((candidate) => candidate.modelId).join(", ");

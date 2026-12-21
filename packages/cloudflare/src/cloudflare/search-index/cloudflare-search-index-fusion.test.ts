@@ -138,3 +138,19 @@ test("only empty vector lists leave the keyword scores alone", () => {
   assert.strictEqual(mode, "keyword");
   assert.strictEqual(results[0]!.score, 1);
 });
+
+test("a vector hit without metadata gets empty fields", () => {
+  const { results } = fuseRankedLists(
+    [],
+    [{ hits: [{ id: "v", score: 0.4 }] }],
+  );
+  assert.deepStrictEqual(results[0]!.result, {
+    id: "v",
+    subject: "",
+    predicate: "",
+    graph: "",
+    text: "",
+    score: 0.4,
+    scoreType: "cosine",
+  });
+});

@@ -3,6 +3,7 @@ export * from "./vector-dimensions.ts";
 export * from "./build-search-result-id.ts";
 export * from "./search-chunk-fts.ts";
 export * from "./rrf-score.ts";
+export * from "./fuse-ranks.ts";
 export * from "./query-words.ts";
 export * from "./cosine-similarity.ts";
 export * from "./search-index-policy.ts";

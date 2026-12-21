@@ -123,3 +123,104 @@ test("chunkAndEmbedQuads - ftsValueOf sets the keyword text and the text that is
   expect(rows[0]!.chunk.value).toStrictEqual("HeLLo");
   expect(seen).toStrictEqual([["hello", "HeLLo"]]);
 });
+
+const model = (
+  id: string,
+  dimensions: number,
+  service = vectorsOf(dimensions),
+) => ({
+  id,
+  dimensions,
+  service,
+});
+
+test("chunkAndEmbedQuads - embeds every chunk once per model, at each model's width", async () => {
+  const { rows } = await chunkAndEmbedQuads([text], ids([text]), {
+    textSplitter: splitter,
+    embeddingModels: [model("small", 3), model("wide", 8), model("also-3", 3)],
+  });
+  const vectors = rows[0]!.vectors!;
+  expect(Object.keys(vectors)).toStrictEqual(["small", "wide", "also-3"]);
+  expect(Object.values(vectors).map((v) => v.length)).toStrictEqual([3, 8, 3]);
+  expect(rows[0]!.vector).toBe(vectors.small);
+});
+
+test("chunkAndEmbedQuads - a model returning the wrong width rejects, naming the model", async () => {
+  await expect(
+    chunkAndEmbedQuads([text], ids([text]), {
+      textSplitter: splitter,
+      embeddingModels: [model("ok", 2), model("bad", 2, vectorsOf(5))],
+    }),
+  ).rejects.toThrow("with model bad");
+});
+
+test("chunkAndEmbedQuads - a failing model rejects the whole batch", async () => {
+  await expect(
+    chunkAndEmbedQuads([text], ids([text]), {
+      textSplitter: splitter,
+      embeddingModels: [model("ok", 2), model("down", 2, failing)],
+    }),
+  ).rejects.toThrow("with model down");
+});
+
+test("chunkAndEmbedQuads - embeddingService and embeddingModels together are refused", async () => {
+  await expect(
+    chunkAndEmbedQuads([text], ids([text]), {
+      textSplitter: splitter,
+      embeddingService: vectorsOf(2),
+      embeddingModels: [model("m", 2)],
+    }),
+  ).rejects.toThrow("not both");
+});
+
+test("chunkAndEmbedQuads - a repeated model id is refused", async () => {
+  await expect(
+    chunkAndEmbedQuads([text], ids([text]), {
+      textSplitter: splitter,
+      embeddingModels: [model("m", 2), model("m", 4)],
+    }),
+  ).rejects.toThrow("listed twice");
+});
+
+const rejection = async (promise: Promise<unknown>): Promise<Error> => {
+  try {
+    await promise;
+  } catch (error) {
+    return error as Error;
+  }
+  throw new Error("expected a rejection");
+};
+
+test("chunkAndEmbedQuads - errors keep their cause", async () => {
+  const chunkError = await rejection(
+    chunkAndEmbedQuads([text], ids([text]), {
+      textSplitter: {
+        createDocuments: () => Promise.reject(new Error("bad splitter")),
+      },
+    }),
+  );
+  expect((chunkError.cause as Error).message).toBe("bad splitter");
+  const serviceError = await rejection(
+    chunkAndEmbedQuads([text], ids([text]), {
+      textSplitter: splitter,
+      embeddingService: failing,
+    }),
+  );
+  expect((serviceError.cause as Error).message).toBe("quota");
+  const modelError = await rejection(
+    chunkAndEmbedQuads([text], ids([text]), {
+      textSplitter: splitter,
+      embeddingModels: [model("down", 2, failing)],
+    }),
+  );
+  expect((modelError.cause as Error).message).toBe("quota");
+  const widthError = await rejection(
+    chunkAndEmbedQuads([text], ids([text]), {
+      textSplitter: splitter,
+      embeddingModels: [model("bad", 2, vectorsOf(5))],
+    }),
+  );
+  expect((widthError.cause as Error).message).toBe(
+    "embedding length 5 does not match configured vectorDimensions 2",
+  );
+});

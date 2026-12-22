@@ -76,11 +76,11 @@
     "re2js": "2.10.0"
   },
   "devDependencies": {
-    "@stryker-mutator/core": "10.1.1",
-    "@types/node": "26.6.11",
+    "@stryker-mutator/core": "10.2.0",
+    "@types/node": "26.6.12",
     "esbuild": "0.28.2",
     "miniflare": "^4.20260730.0",
-    "tsdown": "0.23.9",
+    "tsdown": "0.23.11",
     "typescript": "^7.0.0"
   }
 }

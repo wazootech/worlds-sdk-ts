@@ -12,10 +12,10 @@ import type { VectorizeIndexLike } from "@/cloudflare/search-index/vector-search
 import { D1QuadStore } from "@/cloudflare/quad-store/mod.ts";
 import type { D1ClientBaseOptions } from "@/cloudflare/d1-client-base-options.ts";
 import type { D1DatabaseLike } from "@/cloudflare/d1/d1-connection-driver.ts";
-import { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import { ProvenanceSparqlEngine } from "@/cloudflare/provenance/provenance-sparql-engine.ts";
 import { D1RdfjsStore } from "@/cloudflare/rdfjs-store/mod.ts";
 import { D1SchemaBuilder } from "@/cloudflare/schema/d1-schema-builder.ts";
+import { openD1Database } from "@/cloudflare/schema/d1-schema-memory.ts";
 import { D1SearchQueryBuilder } from "@/cloudflare/search-index/d1-search-query-builder.ts";
 import { validateWorldId } from "@/cloudflare/validate-world-id.ts";
 
@@ -25,6 +25,14 @@ import { validateWorldId } from "@/cloudflare/validate-world-id.ts";
 export interface CloudflareWorldsSdkOptions extends D1ClientBaseOptions {
   /** database is the raw D1 binding (miniflare or a real Worker binding). */
   database: D1DatabaseLike;
+
+  /**
+   * databaseKey is an object that lives as long as the database's binding, such
+   * as `env.DB`. The isolate remembers under it that the schema is set up. Pass
+   * it when `database` is a wrapper made for each request; it defaults to
+   * `database`. Never pass one object for two databases.
+   */
+  databaseKey?: object;
 
   /**
    * worldId scopes all quad and search-index operations when provided.
@@ -75,12 +83,16 @@ export async function createCloudflareWorldsSdk(
   }
   const vectorDimensions =
     options.vectorDimensions ?? DEFAULT_VECTOR_DIMENSIONS;
-  const connection = new D1ConnectionDriver(options.database, {
-    worldId: options.worldId,
-  });
   const schema = new D1SchemaBuilder(vectorDimensions, {
     worldId: options.worldId,
     provenance: options.provenance?.enabled === true,
+  });
+  const requireDerivedColumn = options.inference?.enabled === true;
+  const connection = await openD1Database({
+    database: options.database,
+    databaseKey: options.databaseKey,
+    schemaBuilder: schema,
+    requireDerivedColumn,
   });
   const searchQuery = new D1SearchQueryBuilder(vectorDimensions, {
     worldId: options.worldId,
@@ -93,10 +105,8 @@ export async function createCloudflareWorldsSdk(
     maxWriteBatchSize: options.maxWriteBatchSize,
     schemaBuilder: schema,
     worldId: options.worldId,
-    requireDerivedColumn: options.inference?.enabled === true,
+    requireDerivedColumn,
   });
-
-  await d1RdfjsStore.ensureSchema();
 
   const textSplitter =
     options.textSplitter ??

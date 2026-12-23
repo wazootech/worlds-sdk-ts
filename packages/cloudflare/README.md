@@ -194,6 +194,26 @@ column if the table lacks it. Rows already stored read NULL, which means no
 direction, so they read back as before. A directional literal written before the
 column existed lost its direction then, and reads back without one.
 
+Setup runs once per database. When every step has succeeded, it is recorded in
+`worlds_data_plane_setup`, by setup version and by the options that change the
+schema. Opening a store then costs one read, which also checks that the tables,
+indexes, triggers and added columns are still there. A setup that stopped halfway
+has no record, so the next one finishes it.
+
+`createCloudflareWorldsSdk` also remembers the answer in the isolate, so later
+SDKs for the same binding make no setup call. If you wrap the binding for each
+request, pass the binding itself as `databaseKey`:
+
+```ts
+await createCloudflareWorldsSdk({
+  database: metered(env.DB),
+  databaseKey: env.DB,
+  worldId,
+});
+```
+
+If the schema changes, raise `D1_SCHEMA_SETUP_VERSION`. A test fails until you do.
+
 ## Inference (opt-in, experimental)
 
 A world can opt in to OWL 2 RL materialization with

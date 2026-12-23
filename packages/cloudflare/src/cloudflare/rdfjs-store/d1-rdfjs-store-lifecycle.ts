@@ -1,11 +1,19 @@
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import type { D1SchemaBuilder } from "@/cloudflare/schema/d1-schema-builder.ts";
 import { ensureColumn } from "@/cloudflare/schema/d1-add-column.ts";
-import { ensureDirectionColumn } from "@/cloudflare/schema/d1-direction-column.ts";
 import {
   assertD1SchemaCompatible,
   D1_DATA_PLANE_SCHEMA_VERSION,
 } from "@/cloudflare/schema/d1-schema-compatibility.ts";
+import {
+  DATA_PLANE_SCHEMA_TABLE_SQL,
+  d1AddedColumns,
+  d1SchemaStatements,
+} from "@/cloudflare/schema/d1-schema-statements.ts";
+import {
+  isD1SchemaSetUp,
+  recordD1SchemaSetup,
+} from "@/cloudflare/schema/d1-schema-setup.ts";
 
 /** D1SchemaLifecycleOptions scopes the schema verification. */
 export interface D1SchemaLifecycleOptions {
@@ -16,7 +24,8 @@ export interface D1SchemaLifecycleOptions {
 /**
  * applyD1Schema creates the quads/chunks tables, covering indexes, and the
  * FTS5 external-content table + triggers (idempotent), then stamps and
- * verifies the data-plane schema version.
+ * verifies the data-plane schema version. A database where that already
+ * finished costs one read.
  *
  * Statements run through the prepared-statement path (not exec()) because
  * D1's script executor splits on newlines, which would truncate the
@@ -27,36 +36,34 @@ export async function applyD1Schema(
   schemaBuilder: D1SchemaBuilder,
   options: D1SchemaLifecycleOptions,
 ): Promise<void> {
+  const setup = {
+    schemaBuilder,
+    requireDerivedColumn: options.requireDerivedColumn,
+  };
+  if (await isD1SchemaSetUp(connection, setup)) return;
   const existingTables = await connection.execute<{ name: string }>({
     sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('quads', 'chunks', 'chunks_fts', 'worlds_data_plane_schema')",
   });
   if (existingTables.rows.length > 0) {
-    await assertD1SchemaCompatible(connection, {
-      worldId: options.worldId,
-      requireDerivedColumn: options.requireDerivedColumn,
-    });
+    await assertD1SchemaCompatible(
+      connection,
+      {
+        worldId: options.worldId,
+        requireDerivedColumn: options.requireDerivedColumn,
+      },
+      new Set(existingTables.rows.map((row) => row.name)),
+    );
   }
 
-  const statements = [
-    ...schemaBuilder.buildTables(),
-    ...schemaBuilder.buildIndexes(),
-    schemaBuilder.buildD1ChunksQuadIdIndex(),
-    schemaBuilder.buildD1ChunksFtsTable(),
-    ...schemaBuilder.buildD1ChunksTriggers(),
-  ];
-  for (const ddl of statements) {
-    await connection.execute({ sql: ddl });
+  for (const sql of d1SchemaStatements(schemaBuilder)) {
+    await connection.execute({ sql });
   }
   // CREATE TABLE IF NOT EXISTS leaves an older table as it was, so add the
   // nullable columns it lacks.
-  await ensureDirectionColumn(connection);
-  // A provenance table from before commit IDs gets the column too (#159).
-  if (schemaBuilder.provenance) {
-    await ensureColumn(connection, "provenance", "commit_id");
+  for (const { table, column } of d1AddedColumns(schemaBuilder)) {
+    await ensureColumn(connection, table, column);
   }
-  await connection.execute({
-    sql: `CREATE TABLE IF NOT EXISTS worlds_data_plane_schema (schema_version_id INTEGER PRIMARY KEY, version INTEGER NOT NULL UNIQUE, applied_at TEXT NOT NULL DEFAULT (datetime('now')))`,
-  });
+  await connection.execute({ sql: DATA_PLANE_SCHEMA_TABLE_SQL });
   // Verify before stamping. The version row is the record that this database
   // holds the canonical schema, so it must only be written once the columns
   // have actually been confirmed. Stamping first would let a database that
@@ -73,6 +80,8 @@ export async function applyD1Schema(
     worldId: options.worldId,
     requireDerivedColumn: options.requireDerivedColumn,
   });
+  // Last, so that a setup that stopped on the way is done again.
+  await recordD1SchemaSetup(connection, setup);
 }
 
 /** countD1Quads returns the row count of the quads table, scoped to worldId. */

@@ -244,14 +244,22 @@ export async function checkD1SchemaCompatibility(
   return { compatible: issues.length === 0, issues, schemaVersion };
 }
 
-/** Validate the schema and throw an actionable error before serving traffic. */
+/**
+ * Validate the schema and throw an actionable error before serving traffic.
+ * With `existingTables`, only those are judged: setup is about to create the
+ * others, which a setup that stopped halfway did not reach.
+ */
 export async function assertD1SchemaCompatible(
   connection: D1ConnectionDriver,
   options: D1SchemaCompatibilityOptions = {},
+  existingTables?: ReadonlySet<string>,
 ): Promise<void> {
   const report = await checkD1SchemaCompatibility(connection, options);
-  if (!report.compatible) {
-    const issues = report.issues
+  const found = report.issues.filter(
+    (issue) => existingTables?.has(issue.table) ?? true,
+  );
+  if (found.length > 0) {
+    const issues = found
       .map((issue) => `${issue.table}: ${issue.detail}`)
       .join(", ");
     throw new Error(

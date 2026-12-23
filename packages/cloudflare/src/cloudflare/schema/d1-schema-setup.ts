@@ -33,6 +33,12 @@ export const SETUP_TABLE = "worlds_data_plane_setup";
 /** SETUP_TABLE_SQL creates it. */
 export const SETUP_TABLE_SQL = `CREATE TABLE IF NOT EXISTS ${SETUP_TABLE} (variant TEXT NOT NULL, version INTEGER NOT NULL, completed_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (variant, version))`;
 
+/**
+ * SEARCH_BROKEN is true while the index is marked for a repair, or visibly not
+ * filled. It reads about five rows.
+ */
+export const SEARCH_BROKEN = `(EXISTS (SELECT 1 FROM ${SETUP_TABLE} WHERE variant = '${SEARCH_REPAIR}') OR ${SEARCH_UNFILLED})`;
+
 /** D1SchemaSetup is what one kind of SDK needs its database to hold. */
 export interface D1SchemaSetup {
   schemaBuilder: D1SchemaBuilder;
@@ -87,7 +93,7 @@ export async function readD1SchemaState(
 async function findSetup(
   connection: D1ConnectionDriver,
   setup: D1SchemaSetup,
-  searchBroken = `EXISTS (SELECT 1 FROM ${SETUP_TABLE} WHERE variant = '${SEARCH_REPAIR}') OR ${SEARCH_UNFILLED}`,
+  searchBroken = SEARCH_BROKEN,
 ): Promise<Set<string>> {
   const created = createdNames(d1SchemaStatements(setup.schemaBuilder));
   try {

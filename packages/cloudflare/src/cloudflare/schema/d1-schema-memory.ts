@@ -6,6 +6,7 @@ import {
 } from "@/cloudflare/d1/d1-connection-driver.ts";
 import { applyD1Schema } from "@/cloudflare/rdfjs-store/d1-rdfjs-store-lifecycle.ts";
 import { type D1SchemaSetup, d1SchemaVariant } from "./d1-schema-setup.ts";
+import { isD1SearchUsable } from "./d1-search-index-repair.ts";
 import { D1SearchRepairingError } from "./d1-search-index-state.ts";
 
 /** The variants this isolate has seen set up, per database. */
@@ -29,7 +30,8 @@ export interface D1SchemaMemoryOptions extends D1SchemaSetup {
  * once more, which is safe: D1 applied none of it.
  *
  * While the search index can't be used, the database opens for its facts. It
- * is not remembered then, and each search looks again.
+ * is not remembered then, and each search looks again. A search also notices
+ * an index that broke after the database was opened.
  */
 export async function openD1Database(
   options: D1SchemaMemoryOptions,
@@ -48,23 +50,18 @@ export async function openD1Database(
     return searchReady;
   };
   const searchReady = seen.get(key)?.has(variant) || (await setUp());
-  return new RepairingD1Connection(
-    options.database,
-    worldId,
-    setUp,
-    searchReady,
-  );
+  return new RepairingD1Connection(options.database, plain, setUp, searchReady);
 }
 
 /** RepairingD1Connection runs setup again when a statement finds it undone. */
 class RepairingD1Connection extends D1ConnectionDriver {
   public constructor(
     database: D1DatabaseLike,
-    worldId: string | undefined,
+    private readonly plain: D1ConnectionDriver,
     private readonly setUp: () => Promise<boolean>,
     private searchReady: boolean,
   ) {
-    super(database, { worldId });
+    super(database, { worldId: plain.worldId });
   }
 
   public override execute<Row = Record<string, unknown>>(
@@ -81,16 +78,26 @@ class RepairingD1Connection extends D1ConnectionDriver {
     statements: readonly D1Statement[],
     run: () => Promise<T>,
   ): Promise<T> {
-    // An index with gaps gives no error, only fewer results.
+    let running: Promise<T> | undefined;
+    // Only queries name the index: the triggers write to it.
     if (
-      !this.searchReady &&
-      statements.some(({ sql }) => sql.includes("chunks_fts"))
+      statements.some(({ sql }) => /^\s*(SELECT|WITH)\b.*chunks_fts/s.test(sql))
     ) {
-      await this.setUpAgain();
-      if (!this.searchReady) throw new D1SearchRepairingError();
+      if (this.searchReady) {
+        // Sent just before the search, so that the search doesn't wait for it.
+        const usable = isD1SearchUsable(this.plain);
+        running = run();
+        running.catch(() => {});
+        if (!(await usable)) this.searchReady = false;
+      }
+      if (!this.searchReady) {
+        running = undefined;
+        await this.setUpAgain();
+        if (!this.searchReady) throw new D1SearchRepairingError();
+      }
     }
     try {
-      return await run();
+      return await (running ?? run());
     } catch (error) {
       if (!/no such (table|column)|has no column named/.test(String(error))) {
         throw error;

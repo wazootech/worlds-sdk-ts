@@ -1,6 +1,6 @@
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import type { D1SchemaBuilder } from "@/cloudflare/schema/d1-schema-builder.ts";
-import { SETUP_TABLE } from "./d1-schema-setup.ts";
+import { SEARCH_BROKEN, SETUP_TABLE } from "./d1-schema-setup.ts";
 import { d1SearchStatements } from "./d1-schema-statements.ts";
 import { SEARCH_REPAIR, SEARCH_UNFILLED } from "./d1-search-index-state.ts";
 
@@ -35,13 +35,32 @@ export async function isD1SearchIndexWhole(
 }
 
 /**
+ * isD1SearchUsable is the quick check that goes with every search. A search on
+ * an index with gaps gives no error, only fewer results.
+ */
+export async function isD1SearchUsable(
+  connection: D1ConnectionDriver,
+): Promise<boolean> {
+  try {
+    const { rows } = await connection.execute({
+      sql: `SELECT 1 WHERE NOT ${SEARCH_BROKEN}`,
+    });
+    return rows.length > 0;
+  } catch {
+    // Setup looks closer, and reports what is wrong.
+    return false;
+  }
+}
+
+/**
  * repairD1SearchIndex creates what is missing of the index and fills it, and
  * reports whether search can be used. It returns false while another isolate
  * is at it, and in the pause after a failed try.
  *
- * With chunks to index, all of it is one batch: the index is never there without its content, and a
- * failure leaves the database as it was. The batch also deletes the mark of
- * the repair, so the mark tells whether a batch without a reply was done.
+ * With chunks to index, all of it is one batch: the index is never there
+ * without its content, and a failure leaves the database as it was. The batch
+ * also deletes the mark of the repair, so the mark tells whether a batch
+ * without a reply was done.
  */
 export async function repairD1SearchIndex(
   connection: D1ConnectionDriver,
@@ -78,15 +97,28 @@ export async function repairD1SearchIndex(
   }
 }
 
-/** claimRepair lets one isolate through, and nobody else until the pause is over. */
+/**
+ * claimRepair lets one isolate through, and nobody else until the pause is over.
+ *
+ * There can be two marks: 0.16.10 adds one with version 0 beside ours. Only the
+ * highest is raised, as the version is part of the key, and the other deleted.
+ */
 async function claimRepair(connection: D1ConnectionDriver): Promise<boolean> {
   const again = await connection.execute({
     sql:
       `UPDATE ${SETUP_TABLE} SET version = version + 1, completed_at = datetime('now')` +
-      ` WHERE variant = ? AND completed_at < datetime('now', ${PAUSE}) RETURNING variant`,
+      ` WHERE variant = ?1 AND version = (SELECT MAX(version) FROM ${SETUP_TABLE} WHERE variant = ?1)` +
+      ` AND (SELECT MAX(completed_at) FROM ${SETUP_TABLE} WHERE variant = ?1) < datetime('now', ${PAUSE})` +
+      " RETURNING variant, version",
     args: [SEARCH_REPAIR],
   });
-  if (again.rows.length > 0) return true;
+  if (again.rows.length > 0) {
+    await connection.execute({
+      sql: `DELETE FROM ${SETUP_TABLE} WHERE variant = ? AND version < ?`,
+      args: [SEARCH_REPAIR, again.rows[0]!.version],
+    });
+    return true;
+  }
   const first = await connection.execute({
     sql:
       `INSERT INTO ${SETUP_TABLE} (variant, version) SELECT ?1, 0` +

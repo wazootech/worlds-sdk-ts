@@ -215,3 +215,71 @@ test("a gap in the index is not forgotten when its repair fails", async () => {
     assert.strictEqual(await hits(await open(database)), FACTS);
   });
 });
+
+test("an open SDK reports a repair that failed after it opened", async () => {
+  await withFacts(async ({ database }, sql) => {
+    let calls = 0;
+    const counted: D1DatabaseLike = {
+      prepare: (text) => (calls++, database.prepare(text)),
+      batch: (statements) => database.batch(statements),
+      exec: (text) => database.exec(text),
+    };
+    const warm = await open(counted);
+    assert.strictEqual(await hits(warm), FACTS);
+    calls = 0;
+    await facts(warm);
+    const callsBefore = calls;
+    // Emptied, not gone, so a search gives no error by itself.
+    await sql("INSERT INTO chunks_fts(chunks_fts) VALUES ('delete-all')");
+    await open(broken(database, "fails").database);
+    await assert.rejects(hits(warm), REPAIRING);
+    await assert.rejects(hits(await open(database)), REPAIRING);
+    calls = 0;
+    assert.strictEqual(await facts(warm), FACTS);
+    assert.strictEqual(calls, callsBefore);
+    await pass(sql, 61);
+    assert.strictEqual(await hits(warm), FACTS);
+  });
+});
+
+test("a second mark, from 0.16.10, doesn't stop the database from opening", async () => {
+  await withFacts(async ({ database }, sql) => {
+    const marks = () =>
+      sql(
+        "SELECT version FROM worlds_data_plane_setup WHERE variant = 'search-index-rebuild'",
+      );
+    await sql("DROP TABLE chunks_fts");
+    const failing = broken(database, "fails").database;
+    await open(failing);
+    await pass(sql, 61);
+    await open(failing);
+    assert.deepStrictEqual(await marks(), [{ version: 1 }]);
+    await sql(
+      "INSERT INTO worlds_data_plane_setup (variant, version) VALUES ('search-index-rebuild', 0)",
+    );
+    // 0.16.10 also forgets the finished setups, so opening runs all of setup.
+    await sql(
+      "DELETE FROM worlds_data_plane_setup WHERE variant <> 'search-index-rebuild'",
+    );
+    assert.strictEqual(await facts(await open(failing)), FACTS);
+    await pass(sql, 121);
+    assert.strictEqual(await facts(await open(failing)), FACTS);
+    assert.deepStrictEqual(await marks(), [{ version: 2 }]);
+    await pass(sql, 241);
+    assert.strictEqual(await hits(await open(database)), FACTS);
+    assert.deepStrictEqual(await marks(), []);
+  });
+});
+
+test("writes go on without the triggers, and the repair indexes them", async () => {
+  await withFacts(async ({ database }, sql) => {
+    const warm = await open(database);
+    await sql("DROP TRIGGER chunks_ai");
+    await sql("DROP TRIGGER chunks_ad");
+    await open(broken(database, "fails").database);
+    await add(warm, "new");
+    await assert.rejects(hits(warm), REPAIRING);
+    await pass(sql, 61);
+    assert.strictEqual(await hits(warm), FACTS + 1);
+  });
+});

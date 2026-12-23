@@ -226,9 +226,11 @@ about one row per chunk (0.14 seconds for 100,000 short chunks in a local D1).
 
 - It is one atomic batch, so a failure changes nothing, and a lost reply is recognized.
 - One isolate does it. After a failure the next try is 1 minute later, then 2, 4, 8 and 10.
-- Until it is done, facts can be read. Search and writes fail with
-  `D1SearchRepairingError`. D1 runs one query at a time, so reads wait while the
-  repair itself runs.
+- Until it is done, facts can be read, and search fails with
+  `D1SearchRepairingError`. Each search asks for this with one small query more.
+- Writes fail with the same error when `chunks_fts` is gone. When only the triggers
+  are missing, writes are accepted, and the repair indexes them.
+- D1 runs one query at a time, so reads wait while the repair itself runs.
 
 ## Inference (opt-in, experimental)
 

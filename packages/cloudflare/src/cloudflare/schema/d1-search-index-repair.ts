@@ -39,7 +39,7 @@ export async function isD1SearchIndexWhole(
  * reports whether search can be used. It returns false while another isolate
  * is at it, and in the pause after a failed try.
  *
- * All of it is one batch: the index is never there without its content, and a
+ * With chunks to index, all of it is one batch: the index is never there without its content, and a
  * failure leaves the database as it was. The batch also deletes the mark of
  * the repair, so the mark tells whether a batch without a reply was done.
  */
@@ -48,30 +48,30 @@ export async function repairD1SearchIndex(
   schemaBuilder: D1SchemaBuilder,
 ): Promise<boolean> {
   const [createIndex, ...createTriggers] = d1SearchStatements(schemaBuilder);
-  const repair = () =>
-    connection.batch([
-      { sql: createIndex! },
-      // Looks once more, so that an isolate that comes late writes nothing.
-      {
-        sql: `INSERT INTO chunks_fts(chunks_fts) SELECT 'rebuild' WHERE ${TRIGGERS} < 2 OR ${INCOMPLETE}`,
-      },
-      ...createTriggers.map((sql) => ({ sql })),
-      {
-        sql: `DELETE FROM ${SETUP_TABLE} WHERE variant = ?`,
-        args: [SEARCH_REPAIR],
-      },
-    ]);
+  const statements = [
+    { sql: createIndex! },
+    // Looks once more, so that an isolate that comes late writes nothing.
+    {
+      sql: `INSERT INTO chunks_fts(chunks_fts) SELECT 'rebuild' WHERE ${TRIGGERS} < 2 OR ${INCOMPLETE}`,
+    },
+    ...createTriggers.map((sql) => ({ sql })),
+    {
+      sql: `DELETE FROM ${SETUP_TABLE} WHERE variant = ?`,
+      args: [SEARCH_REPAIR],
+    },
+  ];
 
   const { rows } = await connection.execute({
     sql: "SELECT 1 FROM chunks LIMIT 1",
   });
   if (rows.length === 0) {
-    await repair();
+    // Nothing to fill. One by one, like the rest of a new database's setup.
+    for (const statement of statements) await connection.execute(statement);
     return true;
   }
   if (!(await claimRepair(connection))) return false;
   try {
-    await repair();
+    await connection.batch(statements);
     return true;
   } catch {
     return await isRepairDone(connection);

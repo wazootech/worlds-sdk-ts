@@ -1,5 +1,13 @@
 # @wazootech/worlds-cloudflare
 
+## 0.16.11
+
+### Patch Changes
+
+- ef7ac5d: A failed repair of a lost search index no longer blocks the database. Facts stay readable, search and writes say that the index is being rebuilt, and the next try comes after 1 minute instead of 10. An index that an older version created without filling it is now noticed.
+- @wazootech/worlds-sdk@0.16.11
+  - @wazootech/worlds-sqlite@0.16.11
+
 ## 0.16.10
 
 ### Patch Changes

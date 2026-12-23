@@ -65,6 +65,11 @@ test("the fingerprint covers every statement that creates or adds something", as
       run.push(statement.sql);
       return execute(statement);
     }) as typeof d1.connection.execute;
+    const batch = d1.connection.batch.bind(d1.connection);
+    d1.connection.batch = (all) => {
+      run.push(...all.map(({ sql }) => sql));
+      return batch(all);
+    };
     // Tables from before the added columns, so that setup adds them.
     const builder = new D1SchemaBuilder(32, { worldId: "w", provenance: true });
     for (const table of builder.buildTables()) {
@@ -81,6 +86,7 @@ test("the fingerprint covers every statement that creates or adds something", as
       changes.filter((sql) => sql.startsWith("ALTER")).length,
       2,
     );
+    assert.ok(changes.some((sql) => sql.includes("chunks_fts")));
     assert.deepStrictEqual(
       changes.filter((sql) => !known.has(sql)),
       [],

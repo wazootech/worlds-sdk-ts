@@ -1,7 +1,16 @@
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import type { D1SchemaBuilder } from "@/cloudflare/schema/d1-schema-builder.ts";
 import { D1_DATA_PLANE_SCHEMA_VERSION } from "./d1-schema-compatibility.ts";
-import { d1AddedColumns, d1SchemaStatements } from "./d1-schema-statements.ts";
+import {
+  d1AddedColumns,
+  d1FactsStatements,
+  d1SchemaStatements,
+} from "./d1-schema-statements.ts";
+import {
+  SEARCH_OBJECTS,
+  SEARCH_REPAIR,
+  SEARCH_UNFILLED,
+} from "./d1-search-index-state.ts";
 
 /**
  * D1_SCHEMA_SETUP_VERSION names what setup creates. Raise it with every change
@@ -39,28 +48,51 @@ export function d1SchemaVariant(setup: D1SchemaSetup): string {
   ].join("+");
 }
 
+/** D1SchemaState tells what of a database can be used. */
+export type D1SchemaState = "incomplete" | "facts" | "facts and search";
+
 /**
- * isD1SchemaSetUp reports, in one read, whether a setup of this version and
+ * readD1SchemaState reports, in one read, whether a setup of this version and
  * variant finished on the database. It also looks for each table, index,
  * trigger and added column, so a record that outlived what it describes (a
  * table dropped or rebuilt by hand) does not count.
  */
-export async function isD1SchemaSetUp(
+export async function readD1SchemaState(
   connection: D1ConnectionDriver,
   setup: D1SchemaSetup,
-): Promise<boolean> {
-  const created = createdNames(setup.schemaBuilder);
-  const expected = [
+): Promise<D1SchemaState> {
+  const found = await findSetup(connection, setup);
+  // An SDK without a worldId must not open a database that worlds share.
+  const scoped = Boolean(setup.schemaBuilder.worldId);
+  const facts = [
     "setup",
-    ...created,
+    ...createdNames(d1FactsStatements(setup.schemaBuilder)),
     ...d1AddedColumns(setup.schemaBuilder).map(
       ({ table, column }) => `${table}.${column}`,
     ),
     ...(setup.requireDerivedColumn ? ["quads.derived"] : []),
   ];
-  let rows: { name: string }[];
+  if (
+    found.has("quads.world_id") !== scoped ||
+    !facts.every((name) => found.has(name))
+  ) {
+    return "incomplete";
+  }
+  return SEARCH_OBJECTS.every((name) => found.has(name)) &&
+    !found.has(SEARCH_REPAIR)
+    ? "facts and search"
+    : "facts";
+}
+
+async function findSetup(
+  connection: D1ConnectionDriver,
+  setup: D1SchemaSetup,
+  searchBroken = `EXISTS (SELECT 1 FROM ${SETUP_TABLE} WHERE variant = '${SEARCH_REPAIR}') OR ${SEARCH_UNFILLED}`,
+): Promise<Set<string>> {
+  const created = createdNames(d1SchemaStatements(setup.schemaBuilder));
   try {
-    ({ rows } = await connection.execute<{ name: string }>({
+    // D1 allows no more than five parts in a compound SELECT.
+    const { rows } = await connection.execute<{ name: string }>({
       sql:
         `SELECT 'setup' AS name FROM ${SETUP_TABLE} WHERE variant = ? AND version = ?` +
         " AND (SELECT MAX(version) FROM worlds_data_plane_schema) = ?" +
@@ -68,45 +100,44 @@ export async function isD1SchemaSetUp(
         created.join("', '") +
         "')" +
         " UNION ALL SELECT 'quads.' || name FROM pragma_table_info('quads')" +
-        " UNION ALL SELECT 'provenance.' || name FROM pragma_table_info('provenance')",
+        " UNION ALL SELECT 'provenance.' || name FROM pragma_table_info('provenance')" +
+        ` UNION ALL SELECT '${SEARCH_REPAIR}' WHERE ${searchBroken}`,
       args: [
         d1SchemaVariant(setup),
         D1_SCHEMA_SETUP_VERSION,
         D1_DATA_PLANE_SCHEMA_VERSION,
       ],
-    }));
+    });
+    return new Set(rows.map((row) => row.name));
   } catch (error) {
     // Never set up, or set up by code from before the record existed.
-    if (/no such table: worlds_data_plane_/.test(String(error))) return false;
+    if (/no such table: worlds_data_plane_/.test(String(error))) {
+      return new Set();
+    }
+    // Without chunks or its index, the names alone tell what is missing.
+    if (/no such table: chunks/.test(String(error)) && searchBroken !== "1") {
+      return findSetup(connection, setup, "1");
+    }
     throw error;
   }
-  const found = new Set(rows.map((row) => row.name));
-  // An SDK without a worldId must not open a database that worlds share.
-  const scoped = Boolean(setup.schemaBuilder.worldId);
-  return (
-    found.has("quads.world_id") === scoped &&
-    expected.every((name) => found.has(name))
-  );
 }
 
 /**
  * recordD1SchemaSetup records a finished setup. Call it last: after it, no
- * SDK of this version and variant runs setup on the database again.
+ * SDK of this version and variant runs setup on the database again. A search
+ * index that still needs a repair has its own mark (SEARCH_REPAIR).
  */
 export async function recordD1SchemaSetup(
   connection: D1ConnectionDriver,
   setup: D1SchemaSetup,
 ): Promise<void> {
-  await connection.execute({ sql: SETUP_TABLE_SQL });
   await connection.execute({
     sql: `INSERT OR IGNORE INTO ${SETUP_TABLE} (variant, version) VALUES (?, ?)`,
     args: [d1SchemaVariant(setup), D1_SCHEMA_SETUP_VERSION],
   });
 }
 
-/** createdNames lists the tables, indexes and triggers that setup creates. */
-function createdNames(schemaBuilder: D1SchemaBuilder): string[] {
-  return d1SchemaStatements(schemaBuilder).map(
-    (sql) => /IF NOT EXISTS (\w+)/.exec(sql)![1]!,
-  );
+/** createdNames lists the tables, indexes and triggers that the statements create. */
+function createdNames(statements: string[]): string[] {
+  return statements.map((sql) => /IF NOT EXISTS (\w+)/.exec(sql)![1]!);
 }

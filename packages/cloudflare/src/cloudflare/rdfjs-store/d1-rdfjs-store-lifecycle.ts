@@ -8,19 +8,20 @@ import {
 import {
   DATA_PLANE_SCHEMA_TABLE_SQL,
   d1AddedColumns,
-  d1SchemaStatements,
+  d1FactsStatements,
 } from "@/cloudflare/schema/d1-schema-statements.ts";
 import {
   assertNoD1TableLost,
   listD1SchemaObjects,
 } from "@/cloudflare/schema/d1-schema-loss.ts";
 import {
-  claimD1SearchIndexRebuild,
-  rebuildD1SearchIndex,
+  isD1SearchIndexWhole,
+  repairD1SearchIndex,
 } from "@/cloudflare/schema/d1-search-index-repair.ts";
 import {
-  isD1SchemaSetUp,
+  readD1SchemaState,
   recordD1SchemaSetup,
+  SETUP_TABLE_SQL,
 } from "@/cloudflare/schema/d1-schema-setup.ts";
 
 /** D1SchemaLifecycleOptions scopes the schema verification. */
@@ -35,6 +36,10 @@ export interface D1SchemaLifecycleOptions {
  * verifies the data-plane schema version. A database where that already
  * finished costs one read.
  *
+ * It resolves to false when the facts are ready but the search index is not,
+ * because its repair failed or another isolate is at it. Only search and
+ * writes need the index, so that is no reason to refuse the database.
+ *
  * Statements run through the prepared-statement path (not exec()) because
  * D1's script executor splits on newlines, which would truncate the
  * shared sql-core emitters' multi-line DDL.
@@ -43,27 +48,28 @@ export async function applyD1Schema(
   connection: D1ConnectionDriver,
   schemaBuilder: D1SchemaBuilder,
   options: D1SchemaLifecycleOptions,
-): Promise<void> {
+): Promise<boolean> {
   const setup = {
     schemaBuilder,
     requireDerivedColumn: options.requireDerivedColumn,
   };
-  if (await isD1SchemaSetUp(connection, setup)) return;
+  const state = await readD1SchemaState(connection, setup);
+  if (state === "facts and search") return true;
+  if (state === "facts") {
+    // Also false when D1 takes no writes, as over a daily limit.
+    return repairD1SearchIndex(connection, schemaBuilder).catch(() => false);
+  }
+  const required = {
+    worldId: options.worldId,
+    requireDerivedColumn: options.requireDerivedColumn,
+  };
   const existing = await listD1SchemaObjects(connection);
   await assertNoD1TableLost(connection, existing);
   if (existing.size > 0) {
-    await assertD1SchemaCompatible(
-      connection,
-      {
-        worldId: options.worldId,
-        requireDerivedColumn: options.requireDerivedColumn,
-      },
-      existing,
-    );
+    await assertD1SchemaCompatible(connection, required, existing);
   }
 
-  const rebuild = await claimD1SearchIndexRebuild(connection, existing);
-  for (const sql of d1SchemaStatements(schemaBuilder)) {
+  for (const sql of d1FactsStatements(schemaBuilder)) {
     await connection.execute({ sql });
   }
   // CREATE TABLE IF NOT EXISTS leaves an older table as it was, so add the
@@ -71,26 +77,27 @@ export async function applyD1Schema(
   for (const { table, column } of d1AddedColumns(schemaBuilder)) {
     await ensureColumn(connection, table, column);
   }
-  if (rebuild) await rebuildD1SearchIndex(connection);
+  await connection.execute({ sql: SETUP_TABLE_SQL });
   await connection.execute({ sql: DATA_PLANE_SCHEMA_TABLE_SQL });
+  const searchReady =
+    (await isD1SearchIndexWhole(connection)) ||
+    (await repairD1SearchIndex(connection, schemaBuilder));
+  const judged = searchReady
+    ? undefined
+    : new Set(["quads", "chunks", "worlds_data_plane_schema"]);
   // Verify before stamping. The version row is the record that this database
   // holds the canonical schema, so it must only be written once the columns
   // have actually been confirmed. Stamping first would let a database that
   // failed verification pass every later boot on the version check alone.
-  await assertD1SchemaCompatible(connection, {
-    worldId: options.worldId,
-    requireDerivedColumn: options.requireDerivedColumn,
-  });
+  await assertD1SchemaCompatible(connection, required, judged);
   await connection.execute({
     sql: "INSERT OR IGNORE INTO worlds_data_plane_schema (version) VALUES (?)",
     args: [D1_DATA_PLANE_SCHEMA_VERSION],
   });
-  await assertD1SchemaCompatible(connection, {
-    worldId: options.worldId,
-    requireDerivedColumn: options.requireDerivedColumn,
-  });
+  await assertD1SchemaCompatible(connection, required, judged);
   // Last, so that a setup that stopped on the way is done again.
   await recordD1SchemaSetup(connection, setup);
+  return searchReady;
 }
 
 /** countD1Quads returns the row count of the quads table, scoped to worldId. */

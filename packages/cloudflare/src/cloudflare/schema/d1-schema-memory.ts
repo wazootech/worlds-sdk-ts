@@ -6,6 +6,8 @@ import {
 } from "@/cloudflare/d1/d1-connection-driver.ts";
 import { applyD1Schema } from "@/cloudflare/rdfjs-store/d1-rdfjs-store-lifecycle.ts";
 import { type D1SchemaSetup, d1SchemaVariant } from "./d1-schema-setup.ts";
+import { isD1SearchUsable } from "./d1-search-index-repair.ts";
+import { D1SearchRepairingError } from "./d1-search-index-state.ts";
 
 /** The variants this isolate has seen set up, per database. */
 const seen = new WeakMap<object, Set<string>>();
@@ -26,6 +28,10 @@ export interface D1SchemaMemoryOptions extends D1SchemaSetup {
  * A database emptied behind that key fails its next statement for want of a
  * table or column. The connection then runs setup and tries that statement
  * once more, which is safe: D1 applied none of it.
+ *
+ * While the search index can't be used, the database opens for its facts. It
+ * is not remembered then, and each search looks again. A search also notices
+ * an index that broke after the database was opened.
  */
 export async function openD1Database(
   options: D1SchemaMemoryOptions,
@@ -36,45 +42,76 @@ export async function openD1Database(
   const plain = new D1ConnectionDriver(options.database, { worldId });
   const setUp = async () => {
     seen.get(key)?.delete(variant);
-    await applyD1Schema(plain, options.schemaBuilder, {
+    const searchReady = await applyD1Schema(plain, options.schemaBuilder, {
       worldId,
       requireDerivedColumn: options.requireDerivedColumn,
     });
-    seen.set(key, (seen.get(key) ?? new Set()).add(variant));
+    if (searchReady) seen.set(key, (seen.get(key) ?? new Set()).add(variant));
+    return searchReady;
   };
-  if (!seen.get(key)?.has(variant)) await setUp();
-  return new RepairingD1Connection(options.database, worldId, setUp);
+  const searchReady = seen.get(key)?.has(variant) || (await setUp());
+  return new RepairingD1Connection(options.database, plain, setUp, searchReady);
 }
 
 /** RepairingD1Connection runs setup again when a statement finds it undone. */
 class RepairingD1Connection extends D1ConnectionDriver {
   public constructor(
     database: D1DatabaseLike,
-    worldId: string | undefined,
-    private readonly setUp: () => Promise<void>,
+    private readonly plain: D1ConnectionDriver,
+    private readonly setUp: () => Promise<boolean>,
+    private searchReady: boolean,
   ) {
-    super(database, { worldId });
+    super(database, { worldId: plain.worldId });
   }
 
   public override execute<Row = Record<string, unknown>>(
     statement: D1Statement,
   ): Promise<D1Result<Row>> {
-    return this.repairing(() => super.execute<Row>(statement));
+    return this.repairing([statement], () => super.execute<Row>(statement));
   }
 
   public override batch(statements: readonly D1Statement[]): Promise<void> {
-    return this.repairing(() => super.batch(statements));
+    return this.repairing(statements, () => super.batch(statements));
   }
 
-  private async repairing<T>(run: () => Promise<T>): Promise<T> {
+  private async repairing<T>(
+    statements: readonly D1Statement[],
+    run: () => Promise<T>,
+  ): Promise<T> {
+    let running: Promise<T> | undefined;
+    // Only queries name the index: the triggers write to it.
+    if (
+      statements.some(({ sql }) => /^\s*(SELECT|WITH)\b.*chunks_fts/s.test(sql))
+    ) {
+      if (this.searchReady) {
+        // Sent just before the search, so that the search doesn't wait for it.
+        const usable = isD1SearchUsable(this.plain);
+        running = run();
+        running.catch(() => {});
+        if (!(await usable)) this.searchReady = false;
+      }
+      if (!this.searchReady) {
+        running = undefined;
+        await this.setUpAgain();
+        if (!this.searchReady) throw new D1SearchRepairingError();
+      }
+    }
     try {
-      return await run();
+      return await (running ?? run());
     } catch (error) {
       if (!/no such (table|column)|has no column named/.test(String(error))) {
         throw error;
       }
-      await this.setUp();
+      await this.setUpAgain();
+      // The triggers on chunks need the index, so a write fails without it.
+      if (!this.searchReady && /chunks_fts/.test(String(error))) {
+        throw new D1SearchRepairingError({ cause: error });
+      }
       return await run();
     }
+  }
+
+  private async setUpAgain(): Promise<void> {
+    this.searchReady = await this.setUp();
   }
 }

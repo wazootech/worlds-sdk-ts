@@ -1,87 +1,141 @@
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
-import { listD1SchemaObjects } from "./d1-schema-loss.ts";
-import { SETUP_TABLE, SETUP_TABLE_SQL } from "./d1-schema-setup.ts";
+import type { D1SchemaBuilder } from "@/cloudflare/schema/d1-schema-builder.ts";
+import { SEARCH_BROKEN, SETUP_TABLE } from "./d1-schema-setup.ts";
+import { d1SearchStatements } from "./d1-schema-statements.ts";
+import { SEARCH_REPAIR, SEARCH_UNFILLED } from "./d1-search-index-state.ts";
 
-/** True when the index does not cover every chunk. chunks_fts_docsize has a row per indexed chunk. */
-const INCOMPLETE =
-  "(SELECT COUNT(*) FROM chunks) <> (SELECT COUNT(*) FROM chunks_fts_docsize)";
+/** True when the index does not cover every chunk. It reads each chunk twice. */
+const INCOMPLETE = `((SELECT COUNT(*) FROM chunks) <> (SELECT COUNT(*) FROM chunks_fts_docsize) OR ${SEARCH_UNFILLED})`;
 
-/** The row in the setup table that one isolate holds while it rebuilds. */
-const CLAIM = "search-index-rebuild";
+const TRIGGERS =
+  "(SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name IN ('chunks_ai', 'chunks_ad'))";
 
 /**
- * claimD1SearchIndexRebuild reports whether the caller has to fill `chunks_fts`
- * after setup created what was missing. That is so when the index or one of
- * its triggers is gone, or when it covers only some of the chunks.
- *
- * A rebuild rewrites the index of every world in the database, so one isolate
- * claims it, and the others fail until it is done. After a failure nobody
- * tries again for 10 minutes.
+ * The pause after try number `version`, counted from 0: 1, 2, 4, 8, then 10
+ * minutes. D1 stops a statement after 30 seconds, so a try is over by then.
  */
-export async function claimD1SearchIndexRebuild(
+const PAUSE = "'-' || MIN(10, 1 << MIN(version, 4)) || ' minutes'";
+
+/**
+ * isD1SearchIndexWhole looks for the index, its triggers and a row for every
+ * chunk. Only setup calls it, because of what it reads.
+ */
+export async function isD1SearchIndexWhole(
   connection: D1ConnectionDriver,
-  objects: ReadonlySet<string>,
 ): Promise<boolean> {
-  if (!(await needsRebuild(connection, objects))) return false;
-  await connection.execute({ sql: SETUP_TABLE_SQL });
-  const claim = await connection.execute({
-    sql:
-      `INSERT INTO ${SETUP_TABLE} (variant, version) VALUES (?, 0)` +
-      " ON CONFLICT DO UPDATE SET completed_at = datetime('now')" +
-      " WHERE completed_at < datetime('now', '-10 minutes') RETURNING variant",
-    args: [CLAIM],
-  });
-  if (claim.rows.length === 0) {
-    const now = await listD1SchemaObjects(connection);
-    if (!(await needsRebuild(connection, now))) return false;
-    throw new Error(
-      "The D1 search index is being rebuilt. Try again in a few minutes.",
-    );
-  }
-  // Finished setups are finished no more: a rebuild that stops must not look done.
-  await connection.execute({
-    sql: `DELETE FROM ${SETUP_TABLE} WHERE variant <> ?`,
-    args: [CLAIM],
-  });
-  return true;
-}
-
-/**
- * rebuildD1SearchIndex fills the claimed index. The statement looks once more
- * before it writes, so an isolate that claimed late writes nothing. If it
- * fails, the index is dropped: a missing index is noticed, an empty one is not.
- */
-export async function rebuildD1SearchIndex(
-  connection: D1ConnectionDriver,
-): Promise<void> {
   try {
-    await connection.execute({
-      sql: `INSERT INTO chunks_fts(chunks_fts) SELECT 'rebuild' WHERE ${INCOMPLETE}`,
+    const { rows } = await connection.execute({
+      sql: `SELECT 1 WHERE ${TRIGGERS} = 2 AND NOT ${INCOMPLETE}`,
     });
+    return rows.length > 0;
   } catch (error) {
-    await connection
-      .execute({ sql: "DROP TABLE IF EXISTS chunks_fts" })
-      .catch(() => {});
+    if (/no such table: chunks_fts/.test(String(error))) return false;
     throw error;
   }
-  await connection.execute({
-    sql: `DELETE FROM ${SETUP_TABLE} WHERE variant = ?`,
-    args: [CLAIM],
-  });
 }
 
-async function needsRebuild(
+/**
+ * isD1SearchUsable is the quick check that goes with every search. A search on
+ * an index with gaps gives no error, only fewer results.
+ */
+export async function isD1SearchUsable(
   connection: D1ConnectionDriver,
-  objects: ReadonlySet<string>,
 ): Promise<boolean> {
-  if (!objects.has("chunks")) return false;
-  const whole = ["chunks_fts", "chunks_ai", "chunks_ad"].every((name) =>
-    objects.has(name),
-  );
+  try {
+    const { rows } = await connection.execute({
+      sql: `SELECT 1 WHERE NOT ${SEARCH_BROKEN}`,
+    });
+    return rows.length > 0;
+  } catch {
+    // Setup looks closer, and reports what is wrong.
+    return false;
+  }
+}
+
+/**
+ * repairD1SearchIndex creates what is missing of the index and fills it, and
+ * reports whether search can be used. It returns false while another isolate
+ * is at it, and in the pause after a failed try.
+ *
+ * With chunks to index, all of it is one batch: the index is never there
+ * without its content, and a failure leaves the database as it was. The batch
+ * also deletes the mark of the repair, so the mark tells whether a batch
+ * without a reply was done.
+ */
+export async function repairD1SearchIndex(
+  connection: D1ConnectionDriver,
+  schemaBuilder: D1SchemaBuilder,
+): Promise<boolean> {
+  const [createIndex, ...createTriggers] = d1SearchStatements(schemaBuilder);
+  const statements = [
+    { sql: createIndex! },
+    // Looks once more, so that an isolate that comes late writes nothing.
+    {
+      sql: `INSERT INTO chunks_fts(chunks_fts) SELECT 'rebuild' WHERE ${TRIGGERS} < 2 OR ${INCOMPLETE}`,
+    },
+    ...createTriggers.map((sql) => ({ sql })),
+    {
+      sql: `DELETE FROM ${SETUP_TABLE} WHERE variant = ?`,
+      args: [SEARCH_REPAIR],
+    },
+  ];
+
   const { rows } = await connection.execute({
-    sql: whole
-      ? `SELECT 1 WHERE ${INCOMPLETE}`
-      : "SELECT 1 FROM chunks LIMIT 1",
+    sql: "SELECT 1 FROM chunks LIMIT 1",
   });
-  return rows.length > 0;
+  if (rows.length === 0) {
+    // Nothing to fill. One by one, like the rest of a new database's setup.
+    for (const statement of statements) await connection.execute(statement);
+    return true;
+  }
+  if (!(await claimRepair(connection))) return false;
+  try {
+    await connection.batch(statements);
+    return true;
+  } catch {
+    return await isRepairDone(connection);
+  }
+}
+
+/**
+ * claimRepair lets one isolate through, and nobody else until the pause is over.
+ *
+ * There can be two marks: 0.16.10 adds one with version 0 beside ours. Only the
+ * highest is raised, as the version is part of the key, and the other deleted.
+ */
+async function claimRepair(connection: D1ConnectionDriver): Promise<boolean> {
+  const again = await connection.execute({
+    sql:
+      `UPDATE ${SETUP_TABLE} SET version = version + 1, completed_at = datetime('now')` +
+      ` WHERE variant = ?1 AND version = (SELECT MAX(version) FROM ${SETUP_TABLE} WHERE variant = ?1)` +
+      ` AND (SELECT MAX(completed_at) FROM ${SETUP_TABLE} WHERE variant = ?1) < datetime('now', ${PAUSE})` +
+      " RETURNING variant, version",
+    args: [SEARCH_REPAIR],
+  });
+  if (again.rows.length > 0) {
+    await connection.execute({
+      sql: `DELETE FROM ${SETUP_TABLE} WHERE variant = ? AND version < ?`,
+      args: [SEARCH_REPAIR, again.rows[0]!.version],
+    });
+    return true;
+  }
+  const first = await connection.execute({
+    sql:
+      `INSERT INTO ${SETUP_TABLE} (variant, version) SELECT ?1, 0` +
+      ` WHERE NOT EXISTS (SELECT 1 FROM ${SETUP_TABLE} WHERE variant = ?1) RETURNING variant`,
+    args: [SEARCH_REPAIR],
+  });
+  return first.rows.length > 0;
+}
+
+async function isRepairDone(connection: D1ConnectionDriver): Promise<boolean> {
+  try {
+    const { rows } = await connection.execute({
+      sql: `SELECT 1 FROM ${SETUP_TABLE} WHERE variant = ?`,
+      args: [SEARCH_REPAIR],
+    });
+    return rows.length === 0;
+  } catch {
+    return false;
+  }
 }

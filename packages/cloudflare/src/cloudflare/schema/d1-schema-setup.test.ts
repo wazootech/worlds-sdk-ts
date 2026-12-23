@@ -23,7 +23,7 @@ function setUp(
   options: { provenance?: boolean; derived?: boolean; worldId?: string } = {
     provenance: true,
   },
-): Promise<void> {
+): Promise<boolean> {
   const worldId = "worldId" in options ? options.worldId : WORLD;
   return applyD1Schema(
     new D1ConnectionDriver(database, { worldId }),

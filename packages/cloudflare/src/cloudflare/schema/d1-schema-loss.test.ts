@@ -40,13 +40,12 @@ async function hits(sdk: Awaited<ReturnType<typeof open>>): Promise<number> {
   return (await sdk.search({ query: "quokka" })).results?.length ?? 0;
 }
 
-/** logged wraps a binding: it lists the SQL prepared and can fail matching SQL. */
-function logged(database: D1DatabaseLike, fail?: RegExp) {
+/** logged wraps a binding and lists the SQL prepared. */
+function logged(database: D1DatabaseLike) {
   const log: string[] = [];
   const wrapped: D1DatabaseLike = {
     prepare(sql) {
       log.push(sql);
-      if (fail?.test(sql)) throw new Error("statement timed out");
       return database.prepare(sql);
     },
     batch: (statements) => database.batch(statements),
@@ -115,25 +114,6 @@ test("a finished setup is enough to notice that quads are lost", async () => {
   });
 });
 
-test("a rebuild that stopped is done by a later open, not by every open", async () => {
-  await withFacts(async ({ database }, sql) => {
-    const warm = await open(database);
-    await sql("DROP TABLE chunks_fts");
-    const broken = logged(database, REBUILD);
-    await assert.rejects(open(broken.database), /timed out/);
-
-    const soon = logged(database);
-    await assert.rejects(open(soon.database), /search index is being rebuilt/);
-    assert.ok(!soon.log.some((statement) => REBUILD.test(statement)));
-    await assert.rejects(hits(warm), /search index is being rebuilt/);
-
-    await sql(
-      "UPDATE worlds_data_plane_setup SET completed_at = datetime('now', '-1 hour')",
-    );
-    assert.strictEqual(await hits(await open(database)), FACTS);
-  });
-});
-
 test("a dropped trigger does not leave later facts out of search", async () => {
   await withFacts(async ({ database }, sql) => {
     await sql("DROP TRIGGER chunks_ai");
@@ -151,15 +131,8 @@ test("a dropped trigger does not leave later facts out of search", async () => {
 test("isolates that open at once leave one filled index", async () => {
   await withFacts(async ({ database }, sql) => {
     await sql("DROP TABLE chunks_fts");
-    const opened = await Promise.allSettled(
-      Array.from({ length: 5 }, () => open(database)),
-    );
-    for (const result of opened) {
-      if (result.status === "rejected") {
-        assert.match(String(result.reason), /search index is being rebuilt/);
-      }
-    }
-    assert.ok(opened.some(({ status }) => status === "fulfilled"));
+    // Those that come second open without search, until the first is done.
+    await Promise.all(Array.from({ length: 5 }, () => open(database)));
     assert.strictEqual(await hits(await open(database)), FACTS);
   });
 });

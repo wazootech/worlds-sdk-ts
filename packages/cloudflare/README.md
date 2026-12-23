@@ -217,11 +217,20 @@ Setup only creates what is missing, by name, so give a changed index or trigger 
 new name.
 
 **Lost tables.** If `quads` or `chunks` is gone but other tables show that it held
-facts, opening fails with an error instead of showing an empty world. If `chunks_fts`
-is gone or incomplete, setup rebuilds it from `chunks`. A rebuild covers every world
-in the database and writes about one row per chunk (0.14 seconds for 100,000 short
-chunks in a local D1). One isolate does it, and others get an error until it is done.
-If it fails, the next try is 10 minutes later.
+facts, opening fails with an error instead of showing an empty world.
+
+**Lost search index.** If `chunks_fts` or one of its triggers is gone, or the oldest
+or newest chunk is not in the index, the next open repairs it from `chunks`. Setup also
+notices a gap in the middle. A repair covers every world in the database and writes
+about one row per chunk (0.14 seconds for 100,000 short chunks in a local D1).
+
+- It is one atomic batch, so a failure changes nothing, and a lost reply is recognized.
+- One isolate does it. After a failure the next try is 1 minute later, then 2, 4, 8 and 10.
+- Until it is done, facts can be read, and search fails with
+  `D1SearchRepairingError`. Each search asks for this with one small query more.
+- Writes fail with the same error when `chunks_fts` is gone. When only the triggers
+  are missing, writes are accepted, and the repair indexes them.
+- D1 runs one query at a time, so reads wait while the repair itself runs.
 
 ## Inference (opt-in, experimental)
 

@@ -6,7 +6,7 @@ import { hashQuads } from "@wazootech/worlds-sdk/quad-store";
 import { createTestD1, type TestD1 } from "@/cloudflare/d1-test-substrate.ts";
 import { D1RdfjsStore } from "@/cloudflare/rdfjs-store/mod.ts";
 import { D1SchemaBuilder } from "./d1-schema-builder.ts";
-import { ensureDirectionColumn } from "./d1-direction-column.ts";
+import { ensureColumn } from "./d1-add-column.ts";
 import { rejected } from "../../../test/thrown.ts";
 
 const { namedNode, literal, quad } = DataFactory;
@@ -134,10 +134,14 @@ test("ensureSchema tolerates another isolate adding o_direction first", async ()
     const connection = substrate.connection;
     const execute = connection.execute.bind(connection);
     let hidden = false;
+    await execute({ sql: "DELETE FROM worlds_data_plane_setup" });
     // The first look at quads misses the column, as if another isolate added it meanwhile.
     connection.execute = (async (statement: { sql: string }) => {
       const result = await execute(statement as never);
-      if (!hidden && statement.sql.includes("pragma_table_info('quads')")) {
+      if (
+        !hidden &&
+        statement.sql.includes("pragma_table_info('quads') WHERE")
+      ) {
         hidden = true;
         return { ...result, rows: [] };
       }
@@ -149,11 +153,13 @@ test("ensureSchema tolerates another isolate adding o_direction first", async ()
   });
 });
 
-test("ensureDirectionColumn still fails when the column cannot be added", async () => {
+test("ensureColumn still fails when the column cannot be added", async () => {
   const substrate = await createTestD1();
   try {
     // No quads table: the ALTER fails and no one else added the column.
-    await rejected(() => ensureDirectionColumn(substrate.connection));
+    await rejected(() =>
+      ensureColumn(substrate.connection, "quads", "o_direction"),
+    );
   } finally {
     await substrate.dispose();
   }

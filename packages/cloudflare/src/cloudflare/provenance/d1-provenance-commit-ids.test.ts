@@ -74,7 +74,11 @@ test("commit IDs: a provenance table from before them gains the column", () =>
     const old = buildProvenanceTable().map((sql) =>
       sql.replace(", commit_id TEXT", ""),
     );
-    for (const sql of old) await substrate.connection.execute({ sql });
+    // The rest of the database exists, as it did when such a table was made.
+    await openWorld(substrate);
+    for (const sql of ["DROP TABLE provenance", ...old]) {
+      await substrate.connection.execute({ sql });
+    }
     await substrate.connection.execute({
       sql: "INSERT INTO provenance (quad_id, type, recorded_at) VALUES ('old', 'write', '2026-01-01')",
     });

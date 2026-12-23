@@ -194,6 +194,35 @@ column if the table lacks it. Rows already stored read NULL, which means no
 direction, so they read back as before. A directional literal written before the
 column existed lost its direction then, and reads back without one.
 
+Setup runs once per database. When every step has succeeded, it is recorded in
+`worlds_data_plane_setup`, by setup version and by the options that change the
+schema. Opening a store then costs one read, which also checks that the tables,
+indexes, triggers and added columns are still there. A setup that stopped halfway
+has no record, so the next one finishes it.
+
+`createCloudflareWorldsSdk` also remembers the answer in the isolate, so later
+SDKs for the same binding make no setup call. If you wrap the binding for each
+request, pass the binding itself as `databaseKey`:
+
+```ts
+await createCloudflareWorldsSdk({
+  database: metered(env.DB),
+  databaseKey: env.DB,
+  worldId,
+});
+```
+
+If the schema changes, raise `D1_SCHEMA_SETUP_VERSION`. A test fails until you do.
+Setup only creates what is missing, by name, so give a changed index or trigger a
+new name.
+
+**Lost tables.** If `quads` or `chunks` is gone but other tables show that it held
+facts, opening fails with an error instead of showing an empty world. If `chunks_fts`
+is gone or incomplete, setup rebuilds it from `chunks`. A rebuild covers every world
+in the database and writes about one row per chunk (0.14 seconds for 100,000 short
+chunks in a local D1). One isolate does it, and others get an error until it is done.
+If it fails, the next try is 10 minutes later.
+
 ## Inference (opt-in, experimental)
 
 A world can opt in to OWL 2 RL materialization with

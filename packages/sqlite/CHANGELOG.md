@@ -1,5 +1,11 @@
 # @wazootech/worlds-sqlite
 
+## 0.16.11
+
+### Patch Changes
+
+- @wazootech/worlds-sdk@0.16.11
+
 ## 0.16.10
 
 ### Patch Changes

@@ -213,6 +213,15 @@ await createCloudflareWorldsSdk({
 ```
 
 If the schema changes, raise `D1_SCHEMA_SETUP_VERSION`. A test fails until you do.
+Setup only creates what is missing, by name, so give a changed index or trigger a
+new name.
+
+**Lost tables.** If `quads` or `chunks` is gone but other tables show that it held
+facts, opening fails with an error instead of showing an empty world. If `chunks_fts`
+is gone or incomplete, setup rebuilds it from `chunks`. A rebuild covers every world
+in the database and writes about one row per chunk (0.14 seconds for 100,000 short
+chunks in a local D1). One isolate does it, and others get an error until it is done.
+If it fails, the next try is 10 minutes later.
 
 ## Inference (opt-in, experimental)
 

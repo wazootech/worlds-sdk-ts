@@ -9,12 +9,20 @@ import { d1AddedColumns, d1SchemaStatements } from "./d1-schema-statements.ts";
  * (`d1-schema-setup-version.test.ts` checks). Changes must be additive, since
  * older code runs beside newer code during a deploy.
  *
+ * Setup only creates what is missing, by name. To change an index or a trigger,
+ * give it a new name; a new definition under the old name reaches new databases
+ * only. A new column needs an entry in d1AddedColumns too.
+ *
  * It is separate from D1_DATA_PLANE_SCHEMA_VERSION, which older code refuses
  * to see raised, and which was stored by databases that lack later columns.
  */
 export const D1_SCHEMA_SETUP_VERSION = 1;
 
-const SETUP_TABLE = "worlds_data_plane_setup";
+/** SETUP_TABLE holds one row per finished setup. */
+export const SETUP_TABLE = "worlds_data_plane_setup";
+
+/** SETUP_TABLE_SQL creates it. */
+export const SETUP_TABLE_SQL = `CREATE TABLE IF NOT EXISTS ${SETUP_TABLE} (variant TEXT NOT NULL, version INTEGER NOT NULL, completed_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (variant, version))`;
 
 /** D1SchemaSetup is what one kind of SDK needs its database to hold. */
 export interface D1SchemaSetup {
@@ -89,9 +97,7 @@ export async function recordD1SchemaSetup(
   connection: D1ConnectionDriver,
   setup: D1SchemaSetup,
 ): Promise<void> {
-  await connection.execute({
-    sql: `CREATE TABLE IF NOT EXISTS ${SETUP_TABLE} (variant TEXT NOT NULL, version INTEGER NOT NULL, completed_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (variant, version))`,
-  });
+  await connection.execute({ sql: SETUP_TABLE_SQL });
   await connection.execute({
     sql: `INSERT OR IGNORE INTO ${SETUP_TABLE} (variant, version) VALUES (?, ?)`,
     args: [d1SchemaVariant(setup), D1_SCHEMA_SETUP_VERSION],

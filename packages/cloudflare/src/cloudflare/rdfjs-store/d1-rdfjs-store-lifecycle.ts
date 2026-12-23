@@ -11,6 +11,14 @@ import {
   d1SchemaStatements,
 } from "@/cloudflare/schema/d1-schema-statements.ts";
 import {
+  assertNoD1TableLost,
+  listD1SchemaObjects,
+} from "@/cloudflare/schema/d1-schema-loss.ts";
+import {
+  claimD1SearchIndexRebuild,
+  rebuildD1SearchIndex,
+} from "@/cloudflare/schema/d1-search-index-repair.ts";
+import {
   isD1SchemaSetUp,
   recordD1SchemaSetup,
 } from "@/cloudflare/schema/d1-schema-setup.ts";
@@ -41,20 +49,20 @@ export async function applyD1Schema(
     requireDerivedColumn: options.requireDerivedColumn,
   };
   if (await isD1SchemaSetUp(connection, setup)) return;
-  const existingTables = await connection.execute<{ name: string }>({
-    sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('quads', 'chunks', 'chunks_fts', 'worlds_data_plane_schema')",
-  });
-  if (existingTables.rows.length > 0) {
+  const existing = await listD1SchemaObjects(connection);
+  await assertNoD1TableLost(connection, existing);
+  if (existing.size > 0) {
     await assertD1SchemaCompatible(
       connection,
       {
         worldId: options.worldId,
         requireDerivedColumn: options.requireDerivedColumn,
       },
-      new Set(existingTables.rows.map((row) => row.name)),
+      existing,
     );
   }
 
+  const rebuild = await claimD1SearchIndexRebuild(connection, existing);
   for (const sql of d1SchemaStatements(schemaBuilder)) {
     await connection.execute({ sql });
   }
@@ -63,6 +71,7 @@ export async function applyD1Schema(
   for (const { table, column } of d1AddedColumns(schemaBuilder)) {
     await ensureColumn(connection, table, column);
   }
+  if (rebuild) await rebuildD1SearchIndex(connection);
   await connection.execute({ sql: DATA_PLANE_SCHEMA_TABLE_SQL });
   // Verify before stamping. The version row is the record that this database
   // holds the canonical schema, so it must only be written once the columns

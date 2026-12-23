@@ -184,7 +184,7 @@ test("a record that outlived its tables does not count", async () => {
   await withD1(async (d1) => {
     await setUp(d1.database);
     for (const sql of [
-      "DROP TABLE quads",
+      "DROP TABLE chunks_fts",
       "DROP TRIGGER chunks_ad",
       "DROP INDEX idx_provenance_quad",
       "ALTER TABLE quads DROP COLUMN o_direction",
@@ -200,8 +200,9 @@ test("a record that outlived its tables does not count", async () => {
 test("an unscoped record does not open tables that worlds share", async () => {
   await withD1(async (d1) => {
     await setUp(d1.database, { worldId: undefined });
-    await d1.connection.execute({ sql: "DROP TABLE quads" });
-    await d1.connection.execute({ sql: "DROP TABLE chunks" });
+    for (const table of ["quads", "chunks", "worlds_data_plane_schema"]) {
+      await d1.connection.execute({ sql: `DROP TABLE ${table}` });
+    }
     await setUp(d1.database, {});
     await assert.rejects(
       setUp(d1.database, { worldId: undefined }),

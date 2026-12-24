@@ -1,27 +1,11 @@
 import type { SparqlBinding } from "@wazootech/worlds-sdk/sparql-engine";
 import type { StoredEntity } from "./entity-types.ts";
-
-const RDF = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
-const SCHEMA = "http://schema.org/";
-const SKOS = "http://www.w3.org/2004/02/skos/core#";
-const IDENTITY = "https://wazoo.dev/identity#";
-
-export const CANONICAL_ENTITY = `${IDENTITY}CanonicalEntity`;
-
-/** The predicates the store reads and writes. It leaves all others alone. */
-export const PREDICATES = {
-  class: `${RDF}type`,
-  name: `${SCHEMA}name`,
-  alias: `${SKOS}altLabel`,
-  aliasUrn: `${IDENTITY}aliasUrn`,
-  /** Which URN belongs to which alias, as JSON [alias, URN] pairs. */
-  aliasUrnsJson: `${IDENTITY}aliasUrnsJson`,
-  session: `${IDENTITY}observedIn`,
-  embedding: `${IDENTITY}embeddingJson`,
-  metadata: `${IDENTITY}metadataJson`,
-};
-
-export type Field = keyof typeof PREDICATES;
+import {
+  CANONICAL_ENTITY,
+  type Field,
+  PREDICATES,
+  SHARED_PREDICATES,
+} from "./worlds-entity-store-terms.ts";
 
 /** One stored value of one entity. */
 export interface Fact {
@@ -61,7 +45,7 @@ export function factsFromRows(rows: SparqlBinding[]): Fact[] {
     const { entity, predicate, object } = row;
     if (entity.type !== "uri" || predicate.type !== "uri") return [];
     if (object.type !== "uri" && object.type !== "literal") return [];
-    if (object.value === CANONICAL_ENTITY) return [];
+    if (CANONICAL_ENTITY.includes(object.value)) return [];
     return {
       entity: entity.value,
       predicate: predicate.value,
@@ -89,31 +73,54 @@ export function valuesFromEntity(
   };
 }
 
+/**
+ * The facts of one field, the preferred one first. The store writes text without
+ * a language, so that comes before a translation that something else added, and
+ * then the order of PREDICATES decides. The query has sorted the rest.
+ */
+export function factsOf(field: Field, facts: Fact[]): Fact[] {
+  const predicates = PREDICATES[field];
+  const rank = (fact: Fact) =>
+    (fact.language ? predicates.length : 0) +
+    predicates.indexOf(fact.predicate);
+  const found = facts
+    .filter((fact) => predicates.includes(fact.predicate))
+    .sort((a, b) => rank(a) - rank(b));
+  if (field !== "aliasUrn") return found;
+  const own = new Set(aliasUrnPairs(facts).map(([, urn]) => urn));
+  return found.filter(
+    ({ predicate, value }) =>
+      !SHARED_PREDICATES.includes(predicate) || own.has(value),
+  );
+}
+
+/** The [alias, URN] pairs of an entity, the preferred ones first. */
+function aliasUrnPairs(facts: Fact[]): [string, string][] {
+  return jsonOf("aliasUrnsJson", facts).flat() as [string, string][];
+}
+
+function jsonOf(field: Field, facts: Fact[]) {
+  return factsOf(field, facts).map(({ entity, value }) => {
+    try {
+      return JSON.parse(value);
+    } catch {
+      throw new Error(`Invalid persisted identity metadata for ${entity}`);
+    }
+  });
+}
+
 /** The entity that these facts describe, or undefined if it has no name. */
 export function entityFromFacts(
   id: string,
   facts: Fact[],
 ): StoredEntity | undefined {
-  // The store writes text without a language, so that comes before a translation
-  // that something else added. The query has sorted the rest.
-  const sorted = [...facts].sort(
-    (a, b) => Number(Boolean(a.language)) - Number(Boolean(b.language)),
-  );
   const values = (field: Field) =>
-    sorted
-      .filter((fact) => fact.predicate === PREDICATES[field])
-      .map((fact) => fact.value);
-  const json = (field: Field) => {
-    try {
-      return values(field).map((value) => JSON.parse(value));
-    } catch {
-      throw new Error(`Invalid persisted identity metadata for ${id}`);
-    }
-  };
+    factsOf(field, facts).map((fact) => fact.value);
   const [name] = values("name");
   if (name === undefined) return undefined;
   const aliases = values("alias");
-  const urns = new Map<string, string>(json("aliasUrnsJson").flat());
+  // A Map keeps the last value of a key, and the preferred pair is the first.
+  const urns = new Map(aliasUrnPairs(facts).reverse());
   // Versions up to 0.2.2 didn't store which URN belongs to which alias.
   if (urns.size === 0 && aliases.length === 1) {
     urns.set(aliases[0], values("aliasUrn")[0] ?? "");
@@ -122,9 +129,9 @@ export function entityFromFacts(
     id,
     name,
     classIri: values("class")[0],
-    embedding: json("embedding")[0],
+    embedding: jsonOf("embedding", facts)[0],
     aliases: new Map(aliases.map((alias) => [alias, urns.get(alias) ?? ""])),
     sessions: new Set(values("session")),
-    metadata: json("metadata")[0],
+    metadata: jsonOf("metadata", facts)[0],
   };
 }

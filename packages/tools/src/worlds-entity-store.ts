@@ -1,13 +1,11 @@
 import type { WorldsSdkInterface } from "@wazootech/worlds-sdk";
 import type { EntityStore, StoredEntity } from "./entity-resolution.ts";
 import {
-  CANONICAL_ENTITY,
   entityFromFacts,
   type Fact,
   factsFromRows,
-  type Field,
+  factsOf,
   literal,
-  PREDICATES,
   safeIri,
   valuesFromEntity,
 } from "./worlds-entity-store-rdf.ts";
@@ -18,6 +16,11 @@ import {
   selectedRows,
   selectQuery,
 } from "./worlds-entity-store-sparql.ts";
+import {
+  CANONICAL_ENTITY,
+  type Field,
+  PREDICATES,
+} from "./worlds-entity-store-terms.ts";
 
 export class WorldsEntityStore implements EntityStore {
   constructor(private readonly client: WorldsSdkInterface) {}
@@ -41,7 +44,8 @@ export class WorldsEntityStore implements EntityStore {
   /**
    * Makes the stored entity equal to the given one. A field that already reads
    * the same is left as it is, and so is every fact that isn't part of a
-   * StoredEntity.
+   * StoredEntity. A changed field loses its old value in every term that the
+   * store reads, or that value could come back.
    */
   async put(entity: StoredEntity): Promise<void> {
     const subject = safeIri(entity.id);
@@ -50,15 +54,18 @@ export class WorldsEntityStore implements EntityStore {
     const before = stored && valuesFromEntity(stored);
     const after = valuesFromEntity(entity);
 
-    const lines = before ? [] : [`${subject} a ${safeIri(CANONICAL_ENTITY)} .`];
+    const lines = before
+      ? []
+      : [`${subject} a ${safeIri(CANONICAL_ENTITY[0])} .`];
     const stale: Fact[] = [];
     for (const field of Object.keys(PREDICATES) as Field[]) {
       const wanted = after[field];
-      if (before && sameValues(before[field], wanted)) continue;
-      const predicate = PREDICATES[field];
-      const present = facts.filter((fact) => fact.predicate === predicate);
-      stale.push(...present.filter((fact) => !wanted.includes(fact.value)));
+      const present = factsOf(field, facts);
+      const same = before && sameValues(before[field], wanted);
+      if (same && !termsDisagree(present)) continue;
       const isIri = field === "class" || field === "aliasUrn";
+      const [predicate] = PREDICATES[field];
+      stale.push(...present.filter((fact) => !wanted.includes(fact.value)));
       for (const value of wanted) {
         if (present.some((fact) => fact.value === value)) continue;
         const object = isIri ? safeIri(value) : literal(value);
@@ -109,4 +116,12 @@ export class WorldsEntityStore implements EntityStore {
 
 function sameValues(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((value) => b.includes(value));
+}
+
+/** Whether another term than the preferred one holds another value. */
+function termsDisagree(facts: Fact[]): boolean {
+  const [first, ...rest] = facts.filter((fact) => !fact.language);
+  return rest.some(
+    (fact) => fact.predicate !== first.predicate && fact.value !== first.value,
+  );
 }

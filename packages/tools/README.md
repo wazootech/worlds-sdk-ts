@@ -93,6 +93,12 @@ removes outdated ones with a SPARQL update, so its client needs to be allowed to
 do all three. IDs, classes and scoped URNs must be absolute IRIs, such as
 `urn:person:s1/melanie`.
 
+Entities can be stored in two sets of terms: the older ones, which the store still
+writes, and the ones of <https://schema.wazoo.dev/> with `https://schema.org/`.
+The store reads both, also when one entity mixes them. If they disagree about a
+name, embedding, metadata or the URN of an alias, the older term wins. A
+`schema:identifier` that the store didn't write is left alone.
+
 ## Development
 
 At the repository root, `bun install` sets up and `bun run ci` runs every check

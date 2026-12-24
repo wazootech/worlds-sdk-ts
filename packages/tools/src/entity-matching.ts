@@ -4,6 +4,7 @@ import type {
   EntityResolverOptions,
   StoredEntity,
 } from "./entity-types.ts";
+import { sameSchemaOrg } from "./worlds-entity-store-terms.ts";
 
 export interface EntityMatch {
   entity: StoredEntity;
@@ -22,7 +23,7 @@ export function findBestMatch(
     if (
       input.classIri &&
       entity.classIri &&
-      input.classIri !== entity.classIri
+      sameSchemaOrg(input.classIri) !== sameSchemaOrg(entity.classIri)
     ) {
       continue; // classGuard: never merge across schema classes
     }

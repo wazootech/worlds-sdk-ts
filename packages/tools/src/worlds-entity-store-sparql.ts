@@ -1,11 +1,10 @@
 import type { SparqlResponse } from "@wazootech/worlds-sdk/sparql-engine";
+import { type Fact, literal, safeIri } from "./worlds-entity-store-rdf.ts";
 import {
   CANONICAL_ENTITY,
-  type Fact,
-  literal,
   PREDICATES,
-  safeIri,
-} from "./worlds-entity-store-rdf.ts";
+  SHARED_PREDICATES,
+} from "./worlds-entity-store-terms.ts";
 
 /**
  * Rows in one read. The hosted API cuts a result off at 1,000 rows without
@@ -13,14 +12,23 @@ import {
  */
 export const PAGE_SIZE = 500;
 
-/** Selects one page of the facts of one entity, or of all canonical entities. */
+/**
+ * Selects one page of the facts of one entity, or of all canonical entities. The
+ * engine finds facts by index only for terms that a pattern names itself. With
+ * VALUES for the ID, it would read the whole world to get one entity, and with
+ * VALUES for the types, every type in the world. An entity can have both types,
+ * and DISTINCT returns its facts once.
+ */
 export function selectQuery(offset: number, id?: string): string {
-  const predicates = Object.values(PREDICATES).map(safeIri).join(" ");
-  return `SELECT ?entity ?predicate ?object WHERE {
-    ${id === undefined ? "" : `VALUES ?entity { ${safeIri(id)} }`}
-    ?entity a ${safeIri(CANONICAL_ENTITY)} .
-    VALUES ?predicate { ${predicates} }
-    ?entity ?predicate ?object .
+  const subject = id === undefined ? "?entity" : safeIri(id);
+  const types = CANONICAL_ENTITY.map((type) => {
+    return `{ ${subject} a ${safeIri(type)} }`;
+  });
+  return `SELECT DISTINCT ?entity ?predicate ?object WHERE {
+    ${types.join(" UNION ")}
+    VALUES ?predicate { ${iris(Object.values(PREDICATES).flat())} }
+    ${subject} ?predicate ?object .
+    ${id === undefined ? "" : `BIND(${subject} AS ?entity)`}
   } ORDER BY ?entity ?predicate ?object LIMIT ${PAGE_SIZE} OFFSET ${offset}`;
 }
 
@@ -51,13 +59,32 @@ export async function deleteQuery(id: string, facts: Fact[]): Promise<string> {
   }`;
 }
 
-/** Deletes every fact of one entity that the store reads, its type among them. */
+/**
+ * Deletes every fact of one entity that the store reads, its type among them. Of
+ * the shared predicates, it deletes only the values that end a pair in the
+ * stored [alias, URN] JSON. An IRI has no character that JSON escapes.
+ */
 export function deleteEntityQuery(id: string): string {
-  const predicates = Object.values(PREDICATES).map(safeIri).join(" ");
-  return `DELETE { ${safeIri(id)} ?predicate ?object } WHERE {
-    VALUES ?predicate { ${predicates} }
-    ${safeIri(id)} ?predicate ?object .
+  const subject = safeIri(id);
+  const own = Object.values(PREDICATES)
+    .flat()
+    .filter((predicate) => !SHARED_PREDICATES.includes(predicate));
+  return `DELETE { ${subject} ?predicate ?object } WHERE {
+    {
+      VALUES ?predicate { ${iris(own)} }
+      ${subject} ?predicate ?object .
+    } UNION {
+      VALUES ?predicate { ${iris(SHARED_PREDICATES)} }
+      ${subject} ?predicate ?object .
+      VALUES ?pairs { ${iris(PREDICATES.aliasUrnsJson)} }
+      ${subject} ?pairs ?json .
+      FILTER(CONTAINS(STR(?json), CONCAT('"', STR(?object), '"]')))
+    }
   }`;
+}
+
+function iris(values: string[]): string {
+  return values.map(safeIri).join(" ");
 }
 
 async function sha256(text: string): Promise<string> {

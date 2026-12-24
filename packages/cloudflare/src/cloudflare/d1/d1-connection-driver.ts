@@ -50,6 +50,12 @@ export interface D1ConnectionDriverOptions {
 export class D1ConnectionDriver {
   public readonly worldId?: string;
 
+  /**
+   * worldIndexed says that setup found all the world indexes, so queries can be
+   * written for them. Without that, they read what they did before the indexes.
+   */
+  public worldIndexed = false;
+
   public constructor(
     private readonly database: D1DatabaseLike,
     options?: D1ConnectionDriverOptions,

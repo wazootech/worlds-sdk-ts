@@ -110,25 +110,28 @@ test("a database at version 4 that lacks later parts gets every one of them", as
 
 test("a setup that stops at any call is finished by the next one", async () => {
   const expected = await freshShape();
-  let calls = 0;
+  let calls: string[] = [];
   await withD1(async ({ database }) => {
     const { database: whole, log } = counted(database);
     await setUp(whole);
-    calls = log.length;
+    calls = log;
   });
-  assert.ok(calls > 20);
+  assert.ok(calls.length > 20);
   await withD1(async (d1) => {
-    for (let failAt = 1; failAt <= calls; failAt++) {
+    for (let failAt = 1; failAt <= calls.length; failAt++) {
       const { rows } = await d1.connection.execute<{ name: string }>({
         sql: "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite%' AND name NOT LIKE '\\_cf%' ESCAPE '\\' AND name NOT LIKE 'chunks\\_fts\\_%' ESCAPE '\\' ORDER BY name DESC",
       });
       for (const { name } of rows) {
         await d1.connection.execute({ sql: `DROP TABLE IF EXISTS ${name}` });
       }
-      await assert.rejects(
-        setUp(counted(d1.database, failAt).database),
-        /connection lost/,
-      );
+      const { database, log } = counted(d1.database, failAt);
+      const stopped = setUp(database);
+      // Setup goes on without the world indexes, and the next one adds them.
+      if (/(CREATE INDEX|LIKE).*idx_quads_world/.test(calls[failAt - 1]!))
+        await stopped;
+      else await assert.rejects(stopped, /connection lost/);
+      assert.ok(log.length >= failAt);
       await setUp(d1.database);
       assert.deepStrictEqual(await shape(d1), expected, `failed at ${failAt}`);
     }

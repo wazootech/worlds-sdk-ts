@@ -9,8 +9,8 @@ import { type D1SchemaSetup, d1SchemaVariant } from "./d1-schema-setup.ts";
 import { isD1SearchUsable } from "./d1-search-index-repair.ts";
 import { D1SearchRepairingError } from "./d1-search-index-state.ts";
 
-/** The variants this isolate has seen set up, per database. */
-const seen = new WeakMap<object, Set<string>>();
+/** The variants this isolate has seen set up, per database, and whether with the world indexes. */
+const seen = new WeakMap<object, Map<string, boolean>>();
 
 /** D1SchemaMemoryOptions names the database to open and what it must hold. */
 export interface D1SchemaMemoryOptions extends D1SchemaSetup {
@@ -46,10 +46,15 @@ export async function openD1Database(
       worldId,
       requireDerivedColumn: options.requireDerivedColumn,
     });
-    if (searchReady) seen.set(key, (seen.get(key) ?? new Set()).add(variant));
+    if (searchReady) {
+      const variants = seen.get(key) ?? new Map<string, boolean>();
+      seen.set(key, variants.set(variant, plain.worldIndexed));
+    }
     return searchReady;
   };
-  const searchReady = seen.get(key)?.has(variant) || (await setUp());
+  const remembered = seen.get(key)?.get(variant);
+  const searchReady = remembered !== undefined || (await setUp());
+  if (remembered !== undefined) plain.worldIndexed = remembered;
   return new RepairingD1Connection(options.database, plain, setUp, searchReady);
 }
 
@@ -62,6 +67,7 @@ class RepairingD1Connection extends D1ConnectionDriver {
     private searchReady: boolean,
   ) {
     super(database, { worldId: plain.worldId });
+    this.worldIndexed = plain.worldIndexed;
   }
 
   public override execute<Row = Record<string, unknown>>(
@@ -113,5 +119,6 @@ class RepairingD1Connection extends D1ConnectionDriver {
 
   private async setUpAgain(): Promise<void> {
     this.searchReady = await this.setUp();
+    this.worldIndexed = this.plain.worldIndexed;
   }
 }

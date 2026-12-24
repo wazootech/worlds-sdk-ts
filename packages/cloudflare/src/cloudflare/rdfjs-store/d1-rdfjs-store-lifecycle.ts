@@ -10,6 +10,7 @@ import {
   d1AddedColumns,
   d1FactsStatements,
 } from "@/cloudflare/schema/d1-schema-statements.ts";
+import { createD1WorldIndexes } from "@/cloudflare/schema/d1-world-indexes.ts";
 import {
   assertNoD1TableLost,
   listD1SchemaObjects,
@@ -53,9 +54,15 @@ export async function applyD1Schema(
     schemaBuilder,
     requireDerivedColumn: options.requireDerivedColumn,
   };
-  const state = await readD1SchemaState(connection, setup);
-  if (state === "facts and search") return true;
-  if (state === "facts") {
+  const { ready, missingIndexes } = await readD1SchemaState(connection, setup);
+  if (ready !== "incomplete") {
+    connection.worldIndexed = await createD1WorldIndexes(
+      connection,
+      missingIndexes,
+    );
+  }
+  if (ready === "facts and search") return true;
+  if (ready === "facts") {
     // Also false when D1 takes no writes, as over a daily limit.
     return repairD1SearchIndex(connection, schemaBuilder).catch(() => false);
   }
@@ -77,6 +84,10 @@ export async function applyD1Schema(
   for (const { table, column } of d1AddedColumns(schemaBuilder)) {
     await ensureColumn(connection, table, column);
   }
+  connection.worldIndexed = await createD1WorldIndexes(
+    connection,
+    missingIndexes,
+  );
   await connection.execute({ sql: SETUP_TABLE_SQL });
   await connection.execute({ sql: DATA_PLANE_SCHEMA_TABLE_SQL });
   const searchReady =

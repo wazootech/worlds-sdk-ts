@@ -22,6 +22,8 @@ import {
  * give it a new name; a new definition under the old name reaches new databases
  * only. A new column needs an entry in d1AddedColumns too.
  *
+ * The world indexes are not part of it: every open looks for them.
+ *
  * It is separate from D1_DATA_PLANE_SCHEMA_VERSION, which older code refuses
  * to see raised, and which was stored by databases that lack later columns.
  */
@@ -55,7 +57,12 @@ export function d1SchemaVariant(setup: D1SchemaSetup): string {
 }
 
 /** D1SchemaState tells what of a database can be used. */
-export type D1SchemaState = "incomplete" | "facts" | "facts and search";
+export interface D1SchemaState {
+  ready: "incomplete" | "facts" | "facts and search";
+
+  /** missingIndexes creates the world indexes that the database lacks. */
+  missingIndexes: string[];
+}
 
 /**
  * readD1SchemaState reports, in one read, whether a setup of this version and
@@ -78,16 +85,19 @@ export async function readD1SchemaState(
     ),
     ...(setup.requireDerivedColumn ? ["quads.derived"] : []),
   ];
+  const missingIndexes = setup.schemaBuilder
+    .buildWorldIndexes()
+    .filter((sql) => !found.has(createdNames([sql])[0]!));
   if (
     found.has("quads.world_id") !== scoped ||
     !facts.every((name) => found.has(name))
   ) {
-    return "incomplete";
+    return { ready: "incomplete", missingIndexes };
   }
-  return SEARCH_OBJECTS.every((name) => found.has(name)) &&
-    !found.has(SEARCH_REPAIR)
-    ? "facts and search"
-    : "facts";
+  const searchReady =
+    SEARCH_OBJECTS.every((name) => found.has(name)) &&
+    !found.has(SEARCH_REPAIR);
+  return { ready: searchReady ? "facts and search" : "facts", missingIndexes };
 }
 
 async function findSetup(
@@ -95,7 +105,10 @@ async function findSetup(
   setup: D1SchemaSetup,
   searchBroken = SEARCH_BROKEN,
 ): Promise<Set<string>> {
-  const created = createdNames(d1SchemaStatements(setup.schemaBuilder));
+  const created = createdNames([
+    ...d1SchemaStatements(setup.schemaBuilder),
+    ...setup.schemaBuilder.buildWorldIndexes(),
+  ]);
   try {
     // D1 allows no more than five parts in a compound SELECT.
     const { rows } = await connection.execute<{ name: string }>({

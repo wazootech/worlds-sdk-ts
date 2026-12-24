@@ -29,10 +29,19 @@ const ROW_BYTES = TEXT_COLUMNS.map((column) =>
     : `octet_length(${column})`,
 ).join(" + ");
 
+/** PageEnd is the last quad of a page. The graph is only needed when paging by it. */
+export interface PageEnd {
+  quadId: string;
+  graph?: string;
+}
+
 /** MatchQuadsPageOptions says which page to read and how much of it. */
 export interface MatchQuadsPageOptions {
-  /** afterQuadId is the last quad of the page before. */
-  afterQuadId?: string;
+  /** after is the last quad of the page before. */
+  after?: PageEnd;
+
+  /** worldIndexed says that the database has the world indexes. */
+  worldIndexed?: boolean;
 
   /** limit is the most rows in the page. */
   limit: number;
@@ -41,9 +50,17 @@ export interface MatchQuadsPageOptions {
   maxRowBytes: number;
 }
 
+/** pagesByGraph tells whether the world index for a pattern orders by graph before id. */
+export function pagesByGraph(
+  { subject, predicate, object, graph }: D1QuadPattern,
+  worldIndexed: boolean,
+): boolean {
+  return worldIndexed && Boolean(predicate) && !subject && !object && !graph;
+}
+
 /**
  * buildMatchQuadsPage reads one page of the quads matching the pattern, in the
- * order of their ids. A row with more text than `maxRowBytes` comes without its
+ * order of their ids, or of graph and id if pagesByGraph. A row with more text than `maxRowBytes` comes without its
  * text, and with its size as `large_bytes` (otherwise null).
  */
 export function buildMatchQuadsPage(
@@ -51,20 +68,35 @@ export function buildMatchQuadsPage(
   page: MatchQuadsPageOptions,
   worldId?: string,
 ): { sql: string; args: (string | null)[] } {
-  const { conditions, args } = buildD1QuadPatternWhereClause(pattern);
+  const where = buildD1QuadPatternWhereClause(pattern);
+  const { args } = where;
+  const worldIndexed = Boolean(worldId && page.worldIndexed);
+  // The plus keeps SQLite from the index of that column, since a subject or
+  // object is nearly always in fewer quads than a predicate or graph.
+  const conditions =
+    worldIndexed && (pattern.subject || pattern.object)
+      ? where.conditions.map((condition) =>
+          condition.replace(/^([pg] = )/, "+$1"),
+        )
+      : where.conditions;
   if (worldId) {
     conditions.push("world_id = ?");
     args.push(worldId);
   }
-  if (page.afterQuadId) {
+  // Without the table's name, g would be the column that pageColumns selects.
+  const byGraph = pagesByGraph(pattern, worldIndexed);
+  if (page.after && byGraph) {
+    conditions.push("(quads.g, quad_id) > (?, ?)");
+    args.push(page.after.graph!, page.after.quadId);
+  } else if (page.after) {
     conditions.push("quad_id > ?");
-    args.push(page.afterQuadId);
+    args.push(page.after.quadId);
   }
   args.push(String(Math.max(1, Math.floor(page.limit))));
   return {
     sql: `SELECT ${pageColumns(page.maxRowBytes)} FROM quads ${
       conditions.length > 0 ? `WHERE ${conditions.join(" AND ")} ` : ""
-    }ORDER BY quad_id ASC LIMIT ?`,
+    }ORDER BY ${byGraph ? "quads.g, " : ""}quad_id ASC LIMIT ?`,
     args,
   };
 }
@@ -75,21 +107,19 @@ export function buildMatchQuadsPage(
  * checked as `scanned`, and one row with a null id says nothing matched. When
  * `scanned` reaches `limit`, matches may be missing.
  *
- * The limit applies to the terms alone, not the world. The indexes do not hold
- * the world, so a common term could otherwise read the rows of every other
- * world. The graph counts as a term only without a subject and object: with
- * one, SQLite would scan the default graph's rows.
+ * The limit applies to the subject, predicate and object alone. The indexes do
+ * not hold the world, so a common term could otherwise read the rows of every
+ * other world. With the graph, SQLite would scan the default graph's rows.
  */
 export function buildMatchFewQuads(
   pattern: D1QuadPattern,
-  page: Omit<MatchQuadsPageOptions, "afterQuadId">,
+  page: Omit<MatchQuadsPageOptions, "after" | "worldIndexed">,
   worldId?: string,
 ): { sql: string; args: (string | null)[] } {
   const terms = [
     ["s", pattern.subject],
     ["p", pattern.predicate],
     ["o", pattern.object],
-    ["g", pattern.subject || pattern.object ? null : pattern.graph],
   ] as const;
   const bound = terms.flatMap(([column, term]) =>
     term ? [{ column, value: fromRdfjsTerm(term).value }] : [],

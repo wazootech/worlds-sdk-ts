@@ -122,9 +122,13 @@ test("every read is answered from an index", async () => {
         });
         plans.push(rows.map((row) => row.detail).join("; "));
       }
+      // The world index of graphs finds the same rows as idx_quads_shapes, and
+      // SQLite prefers it. Without the world indexes it still uses the older one.
       assert.match(
         plans[0]!,
-        worldId ? /USING INDEX idx_quads_shapes/ : /INDEX idx_quads_gpso [(]g=/,
+        worldId
+          ? /INDEX idx_quads_world_graph [(]world_id=[?] AND g=[?][)]/
+          : /INDEX idx_quads_gpso [(]g=/,
       );
       for (const plan of plans.slice(1)) {
         assert.match(plan, /SEARCH quads USING (COVERING )?INDEX idx_quads_/);

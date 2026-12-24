@@ -6,13 +6,14 @@ import {
   D1ConnectionDriver,
   type D1DatabaseLike,
 } from "@/cloudflare/d1/d1-connection-driver.ts";
+import {
+  buildMatchQuadsPage,
+  type MatchQuadsPageOptions,
+  type PageEnd,
+} from "@/cloudflare/quad-store/d1-quad-page-sql.ts";
 import { createTestD1 } from "@/cloudflare/d1-test-substrate.ts";
 import { D1SchemaBuilder } from "@/cloudflare/schema/d1-schema-builder.ts";
-import {
-  BilledConnection,
-  pagingCost,
-  type Pattern,
-} from "./billed-connection-test-helper.ts";
+import { BilledConnection } from "./billed-connection-test-helper.ts";
 import { literal, namedNode } from "./d1-rdfjs-store-test-helpers.ts";
 import { matchD1StoredPages } from "./match-d1-pages.ts";
 import { D1RdfjsStore } from "./mod.ts";
@@ -40,6 +41,31 @@ function smallWorld(): rdfjs.Quad[] {
     quad(BIG, namedNode("urn:item"), literal(`item ${i}`)),
   );
   return [...subjects.flat(), ...big];
+}
+
+type Pattern = (rdfjs.Term | null)[];
+
+/** pagingCost is what reading the pattern page by page in id order costs. */
+async function pagingCost(
+  database: D1DatabaseLike,
+  worldId: string | undefined,
+  [s, p, o, g]: Pattern,
+): Promise<number> {
+  const connection = new BilledConnection(database);
+  const pattern = { subject: s!, predicate: p!, object: o!, graph: g! };
+  let after: PageEnd | undefined;
+  for (;;) {
+    const page: MatchQuadsPageOptions = {
+      after,
+      limit: PAGE,
+      maxRowBytes: 10_000,
+    };
+    const { rows } = await connection.execute<{ id: string }>(
+      buildMatchQuadsPage(pattern, page, worldId),
+    );
+    if (rows.length < PAGE) return connection.rowsRead;
+    after = { quadId: rows[rows.length - 1]!.id };
+  }
 }
 
 async function withWorlds(
@@ -124,7 +150,7 @@ for (const worldId of [undefined, "w1"]) {
         const { ids, rowsRead } = await read(worldId, pattern);
         assert.strictEqual(new Set(ids).size, matches);
         assert.deepStrictEqual(ids, [...ids].sort());
-        const paging = await pagingCost(database, worldId, pattern, PAGE);
+        const paging = await pagingCost(database, worldId, pattern);
         assert.ok(rowsRead <= paging + 5 * PAGE, `${rowsRead} for ${paging}`);
       }
     }));

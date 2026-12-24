@@ -82,14 +82,21 @@ export function buildMatchQuadsQuery(
   );
 }
 
-/** buildCountQuadsQuery counts the quads matching a pattern in a world. */
+/**
+ * buildCountQuadsQuery counts the quads matching a pattern in a world. With a
+ * term other than the graph, the plus keeps SQLite from looking up the world
+ * instead of the term, which would read every quad the world has.
+ */
 export function buildCountQuadsQuery(
   pattern: D1QuadPattern,
   worldId?: string,
 ): QuadRowQuery {
+  const byTerm = pattern.subject || pattern.predicate || pattern.object;
   return buildQuadRowCountQuery(
     pattern,
     D1_QUAD_COLUMNS,
-    d1WorldScope(worldId),
+    worldId && byTerm
+      ? { conditions: ["+world_id = ?"], args: [worldId] }
+      : d1WorldScope(worldId),
   );
 }

@@ -4,9 +4,10 @@ import {
   buildMatchFewQuads,
   buildMatchQuadsPage,
   buildSelectQuadsById,
+  type PageEnd,
+  pagesByGraph,
 } from "@/cloudflare/quad-store/d1-quad-page-sql.ts";
 import { quadFromD1Row } from "@/cloudflare/d1/d1-quad-row.ts";
-import { isBySubjectOrObject, lookLimits } from "./look-limits.ts";
 
 /**
  * D1_READ_BYTES is the most bytes of text that one query of a read returns,
@@ -29,7 +30,10 @@ export interface StoredQuad {
   quad: rdfjs.Quad;
 }
 
-/** matchD1Pages reads the quads matching a pattern, each once, in no set order. */
+/**
+ * matchD1Pages keyset-pages the quads matching a pattern, in the order of their
+ * ids. With the world indexes, a predicate alone comes graph by graph.
+ */
 export async function* matchD1Pages(
   ...args: Parameters<typeof matchD1StoredPages>
 ): AsyncGenerator<rdfjs.Quad> {
@@ -39,9 +43,6 @@ export async function* matchD1Pages(
 /**
  * matchD1StoredPages is matchD1Pages, yielding each quad with its stored id.
  * `scanLimit` is how many rows an index may take to find a small match.
- *
- * A quad stored during the whole read is always yielded. One added or deleted
- * meanwhile may be missing, and none is yielded twice.
  */
 export async function* matchD1StoredPages(
   connection: D1ConnectionDriver,
@@ -61,10 +62,7 @@ export async function* matchD1StoredPages(
     graph: graph ?? null,
   };
   const limit = Math.max(1, Math.floor(matchPageSize));
-  // What the looks yielded without finding everything, for the pages to skip.
-  const yielded = new Set<string>();
-  async function* whole(found: Row[]): AsyncGenerator<StoredQuad> {
-    const rows = found.filter((row) => !yielded.has(String(row.id)));
+  async function* whole(rows: Row[]): AsyncGenerator<StoredQuad> {
     const large = new LargeRows(connection, rows, worldId, readBytes);
     for (const [index, row] of rows.entries()) {
       const read = row.large_bytes === null ? row : await large.read(index);
@@ -72,39 +70,53 @@ export async function* matchD1StoredPages(
     }
   }
 
-  // Paging in id order can read the whole world, so look for a small match first.
-  for (const look of lookLimits(pattern, scanLimit, worldId)) {
+  /** withGraph reads a row again if it came without its text, and so its graph. */
+  async function withGraph(row: Row): Promise<Row | undefined> {
+    if (row.large_bytes === null) return row;
+    const { rows } = await connection.execute<Row>(
+      buildSelectQuadsById([String(row.id)], worldId),
+    );
+    return rows[0];
+  }
+
+  const worldIndexed = Boolean(worldId && connection.worldIndexed);
+  const { subject: s, predicate: p, object: o } = pattern;
+  // A page can read the whole world to find a few quads, so look for a small
+  // match first. Not for a predicate or graph alone, which rarely has one, nor
+  // for a subject or object alone if the world has an index of it.
+  if ((s || o) && !(worldIndexed && [s, p, o].filter(Boolean).length === 1)) {
+    // A whole number, as in the SQL: the match is small if it took fewer rows.
+    const near = Math.max(1, Math.floor(scanLimit));
     const { rows } = await connection.execute<Row>(
       buildMatchFewQuads(
         pattern,
-        { limit: look, maxRowBytes: readBytes / look },
+        { limit: near, maxRowBytes: readBytes / near },
         worldId,
       ),
     );
-    const found = rows.filter((row) => row.id !== null).sort(byId);
-    const complete = Number(rows[0]?.scanned) < look;
-    if (complete || !isBySubjectOrObject(pattern)) {
-      // Yield what a look into a large graph found: the caller may stop there.
-      for await (const stored of whole(found)) {
-        if (!complete) yielded.add(stored.quadId);
-        yield stored;
-      }
+    if (Number(rows[0]?.scanned) < near) {
+      yield* whole(rows.filter((row) => row.id !== null).sort(byId));
+      return;
     }
-    if (complete) return;
   }
 
-  let afterQuadId: string | undefined;
+  const byGraph = pagesByGraph(pattern, worldIndexed);
+  let after: PageEnd | undefined;
   for (;;) {
     const { rows } = await connection.execute<Row>(
       buildMatchQuadsPage(
         pattern,
-        { afterQuadId, limit, maxRowBytes: readBytes / limit },
+        { after, limit, maxRowBytes: readBytes / limit, worldIndexed },
         worldId,
       ),
     );
+    const last = rows.length < limit ? undefined : rows[rows.length - 1]!;
+    const end = last && (byGraph ? await withGraph(last) : last);
+    // The last row was deleted before its graph was read: read the page again.
+    if (last && !end) continue;
     yield* whole(rows);
-    if (rows.length < limit) return;
-    afterQuadId = String(rows[rows.length - 1]!.id);
+    if (!end) return;
+    after = { quadId: String(end.id), graph: String(end.g) };
   }
 }
 

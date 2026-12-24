@@ -53,11 +53,13 @@ export function buildFilterCandidatesStatement(options: {
     rest.whereClauses.push("scanned.world_id = ?");
     rest.filterArgs.push(worldId);
   }
+  // Else SQLite may begin with an index that puts quads without chunks first.
+  const byId = worldId && scan === "world" ? " ORDER BY quad_id" : "";
   return {
     sql: `
       WITH scanned AS MATERIALIZED (
         SELECT quad_id, s, p, g${worldId ? ", world_id" : ""}
-        FROM quads ${where(first.whereClauses)}
+        FROM quads ${where(first.whereClauses)}${byId}
         LIMIT ${options.maxScanned + 1}
       )
       SELECT total.scanned, matched.*

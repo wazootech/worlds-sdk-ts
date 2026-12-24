@@ -176,3 +176,29 @@ test("only included criteria are used to find facts", () => {
 test("a vector of zeros is not similar to anything", () => {
   assert.deepStrictEqual(cosineSimilarity([0, 0], [1, 2]), 0);
 });
+
+test("a world is scanned by quad id, whichever indexes it has", async () => {
+  const { d1 } = await createWorlds([A]);
+  try {
+    const { sql, args } = buildFilterCandidatesStatement({
+      filter: { exclude: { graphs: ["urn:g"] } },
+      scan: "world",
+      worldId: A,
+      maxScanned: 10,
+      maxCandidates: 10,
+    });
+    const { rows } = await d1.connection.execute<{ detail: string }>({
+      sql: `EXPLAIN QUERY PLAN ${sql}`,
+      args,
+    });
+    const plan = rows.map(({ detail }) => detail);
+    assert.ok(
+      plan.includes(
+        "SEARCH quads USING INDEX sqlite_autoindex_quads_1 (world_id=?)",
+      ),
+      plan.join(),
+    );
+  } finally {
+    await d1.dispose();
+  }
+});

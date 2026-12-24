@@ -32,6 +32,7 @@ export async function countD1Matches(
       graph: graph ?? null,
     },
     worldId,
+    connection.worldIndexed,
   );
   const result = await connection.execute<{ count: number }>({
     sql,

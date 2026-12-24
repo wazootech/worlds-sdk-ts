@@ -7,7 +7,12 @@ import {
   type D1QuadPattern,
   generatePlaceholders,
 } from "./d1-quad-sql-types.ts";
-import { D1_QUAD_COLUMNS, d1WorldScope } from "./d1-quad-where-sql.ts";
+import {
+  buildD1QuadPatternWhereClause,
+  D1_QUAD_COLUMNS,
+  d1WorldScope,
+  inWorldIndex,
+} from "./d1-quad-where-sql.ts";
 
 /** buildSelectExistingQuadIds finds stored ids; `assertedOnly` ignores inferred rows. */
 export function buildSelectExistingQuadIds(
@@ -83,15 +88,29 @@ export function buildMatchQuadsQuery(
 }
 
 /**
- * buildCountQuadsQuery counts the quads matching a pattern in a world. With a
- * term other than the graph, the plus keeps SQLite from looking up the world
- * instead of the term, which would read every quad the world has.
+ * buildCountQuadsQuery counts the quads matching a pattern in a world. Without
+ * the world indexes, and for a subject and object together, the plus keeps
+ * SQLite from looking up the world instead of a term, which would read every
+ * quad the world has. An object in a graph is left to SQLite, because a count
+ * needs no order and either index can find fewer.
  */
 export function buildCountQuadsQuery(
   pattern: D1QuadPattern,
   worldId?: string,
+  worldIndexed = false,
 ): QuadRowQuery {
-  const byTerm = pattern.subject || pattern.predicate || pattern.object;
+  const { subject, predicate, object } = pattern;
+  if (worldId && worldIndexed && subject && !object) {
+    const where = buildD1QuadPatternWhereClause(pattern);
+    const { conditions, args } = inWorldIndex(where, pattern, worldId);
+    return {
+      sql: `SELECT COUNT(*) AS count FROM quads WHERE ${conditions.join(" AND ")}`,
+      args,
+    };
+  }
+  const byTerm = worldIndexed
+    ? subject && object
+    : subject || predicate || object;
   return buildQuadRowCountQuery(
     pattern,
     D1_QUAD_COLUMNS,

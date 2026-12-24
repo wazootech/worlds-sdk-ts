@@ -2,6 +2,7 @@ import { fromRdfjsTerm } from "@wazootech/worlds-sdk/quad-store";
 import type { D1QuadPattern } from "./d1-quad-sql-types.ts";
 import {
   buildD1QuadPatternWhereClause,
+  inWorldIndex,
   D1_QUAD_COLUMNS,
 } from "./d1-quad-where-sql.ts";
 
@@ -72,17 +73,10 @@ export function buildMatchQuadsPage(
   worldId?: string,
 ): { sql: string; args: (string | null)[] } {
   const where = buildD1QuadPatternWhereClause(pattern);
-  const { args } = where;
   const worldIndexed = Boolean(worldId && page.worldIndexed);
-  // The plus keeps SQLite from the index of that column, since a subject is
-  // nearly always in fewer quads than an object, and an object than a graph.
-  const conditions =
-    worldIndexed && (pattern.subject || pattern.object)
-      ? where.conditions.map((condition) =>
-          condition.replace(pattern.subject ? /^[og] = / : /^g = /, "+$&"),
-        )
-      : where.conditions;
-  if (worldId) {
+  const { conditions, args } =
+    worldId && worldIndexed ? inWorldIndex(where, pattern, worldId) : where;
+  if (worldId && !worldIndexed) {
     conditions.push("world_id = ?");
     args.push(worldId);
   }

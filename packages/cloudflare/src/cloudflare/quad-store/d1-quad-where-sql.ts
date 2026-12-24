@@ -20,6 +20,27 @@ export function buildD1QuadPatternWhereClause(
   return buildQuadRowPatternWhere(pattern, D1_QUAD_COLUMNS);
 }
 
+/**
+ * inWorldIndex limits the conditions of a pattern to one world, written for the
+ * world indexes. The plus keeps SQLite from the index of that column, since a
+ * subject is nearly always in fewer quads than an object, and an object than a
+ * graph.
+ */
+export function inWorldIndex(
+  { conditions, args }: QuadRowWhere,
+  { subject, object }: D1QuadPattern,
+  worldId: string,
+): QuadRowWhere {
+  const others = subject ? /^[og] = / : object ? /^g = / : /^$/;
+  return {
+    conditions: [
+      ...conditions.map((condition) => condition.replace(others, "+$&")),
+      "world_id = ?",
+    ],
+    args: [...args, worldId],
+  };
+}
+
 /** d1WorldScope limits a query to one world's rows, or to none when worldId is unset. */
 export function d1WorldScope(worldId?: string): QuadRowWhere | undefined {
   return worldId

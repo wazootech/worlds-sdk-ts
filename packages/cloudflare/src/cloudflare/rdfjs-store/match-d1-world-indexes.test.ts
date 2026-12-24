@@ -184,13 +184,23 @@ test("matches in a shared database, with and without the world indexes", async (
     }
 
     const indexed = await readAll(database, true);
-    CASES.forEach(([name, , count, kind], i) => {
+    for (const [i, [name, pattern, count, kind]] of CASES.entries()) {
       const pages = Math.floor(count / PAGE) + 1;
       const matches = LOOKED_AT[name] ?? count;
       const looks = kind === "exact" ? 0 : 5 * matches * WORLDS.length;
       const most = matches + 2 * pages + looks;
       assert.ok(indexed[i]! <= most, `${name} read ${indexed[i]}`);
-    });
+
+      const billed = new BilledConnection(database, true);
+      const store = new D1RdfjsStore({ connection: billed, worldId: MINE });
+      assert.strictEqual(await store.countQuads(...pattern), count, name);
+      // A count finds an object in a graph by either of them.
+      const inGraph = !pattern[0] && pattern[2] && pattern[3] ? 874 : 0;
+      assert.ok(
+        billed.rowsRead <= most + inGraph,
+        `${name} counted ${billed.rowsRead}`,
+      );
+    }
 
     const world = worldQuads(MINE).length;
     for (const sql of D1_WORLD_INDEXES) {

@@ -218,23 +218,30 @@ new name.
 
 **World indexes.** A database that worlds share has four indexes that begin with the
 world: `idx_quads_world_object`, `_subject`, `_predicate` and `_graph`. With them, a
-match on one of those terms reads about as many rows as it returns. Without them it
-is correct, but can read the whole world. Opening a database adds the missing ones
-only while `quads` has at most 5,000 rows, because D1 answers nothing else during a
-build and stops one after 30 seconds. For a larger table it logs a warning with the
-statements. Run them one at a time when the database is quiet:
+match on one of those terms, or on a predicate with an object or subject, reads about
+as many rows as it returns. Without them it is correct, but can read the whole world.
+Opening a database adds the missing ones only while `quads` has at most 5,000 rows
+and the database at most 100 MB, because D1 answers nothing else during a build and
+stops one after 30 seconds. For a larger one it logs a warning with the statements.
+Run them one at a time when the database is quiet:
 
 ```sql
-CREATE INDEX IF NOT EXISTS idx_quads_world_object ON quads(world_id, o, quad_id);
-CREATE INDEX IF NOT EXISTS idx_quads_world_subject ON quads(world_id, s, quad_id);
+CREATE INDEX IF NOT EXISTS idx_quads_world_object ON quads(world_id, o, p, quad_id);
+CREATE INDEX IF NOT EXISTS idx_quads_world_subject ON quads(world_id, s, p, quad_id);
 CREATE INDEX IF NOT EXISTS idx_quads_world_predicate ON quads(world_id, p, g, quad_id);
 CREATE INDEX IF NOT EXISTS idx_quads_world_graph ON quads(world_id, g, quad_id);
 ```
 
-Each writes one row per quad. Isolates that are already running use the indexes less
-well until they are replaced, for example by a deploy. Before dropping one, deploy a
-version that doesn't use it: an isolate that expects it can read far more than the
-world without it.
+Each writes one row per quad, for each quad stored later too. Isolates that are
+already running use the indexes less well until they are replaced, for example by a
+deploy. So:
+
+- Before dropping an index, deploy a version that doesn't use it. An isolate that
+  expects it can read far more than the world without it.
+- After a Time Travel restore to before the build, deploy again, for the same reason.
+- Don't run `ANALYZE` or `PRAGMA optimize` after the build, as Cloudflare suggests,
+  until every isolate has opened the database with this version since. With the
+  statistics, queries that are not written for the indexes read several times more.
 
 **Lost tables.** If `quads` or `chunks` is gone but other tables show that it held
 facts, opening fails with an error instead of showing an empty world.

@@ -1,6 +1,7 @@
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import type { D1SchemaBuilder } from "@/cloudflare/schema/d1-schema-builder.ts";
 import { D1_DATA_PLANE_SCHEMA_VERSION } from "./d1-schema-compatibility.ts";
+import { missingWorldIndexes } from "./d1-world-indexes.ts";
 import {
   d1AddedColumns,
   d1FactsStatements,
@@ -85,9 +86,10 @@ export async function readD1SchemaState(
     ),
     ...(setup.requireDerivedColumn ? ["quads.derived"] : []),
   ];
-  const missingIndexes = setup.schemaBuilder
-    .buildWorldIndexes()
-    .filter((sql) => !found.has(createdNames([sql])[0]!));
+  const missingIndexes = missingWorldIndexes(
+    setup.schemaBuilder.buildWorldIndexes(),
+    found,
+  );
   if (
     found.has("quads.world_id") !== scoped ||
     !facts.every((name) => found.has(name))
@@ -115,7 +117,8 @@ async function findSetup(
       sql:
         `SELECT 'setup' AS name FROM ${SETUP_TABLE} WHERE variant = ? AND version = ?` +
         " AND (SELECT MAX(version) FROM worlds_data_plane_schema) = ?" +
-        " UNION ALL SELECT name FROM sqlite_master WHERE name IN ('" +
+        // A world index counts by its columns, not by its name.
+        " UNION ALL SELECT CASE WHEN name LIKE 'idx_quads_world%' THEN sql ELSE name END FROM sqlite_master WHERE name IN ('" +
         created.join("', '") +
         "')" +
         " UNION ALL SELECT 'quads.' || name FROM pragma_table_info('quads')" +

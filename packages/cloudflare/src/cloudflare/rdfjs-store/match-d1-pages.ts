@@ -5,7 +5,7 @@ import {
   buildMatchQuadsPage,
   buildSelectQuadsById,
   type PageEnd,
-  pagesByGraph,
+  pageOrder,
 } from "@/cloudflare/quad-store/d1-quad-page-sql.ts";
 import { quadFromD1Row } from "@/cloudflare/d1/d1-quad-row.ts";
 
@@ -32,7 +32,8 @@ export interface StoredQuad {
 
 /**
  * matchD1Pages keyset-pages the quads matching a pattern, in the order of their
- * ids. With the world indexes, a predicate alone comes graph by graph.
+ * ids. With the world indexes, a predicate alone comes graph by graph, and a
+ * subject or object without a predicate comes predicate by predicate.
  */
 export async function* matchD1Pages(
   ...args: Parameters<typeof matchD1StoredPages>
@@ -70,8 +71,8 @@ export async function* matchD1StoredPages(
     }
   }
 
-  /** withGraph reads a row again if it came without its text, and so its graph. */
-  async function withGraph(row: Row): Promise<Row | undefined> {
+  /** withText reads a row again if it came without its text. */
+  async function withText(row: Row): Promise<Row | undefined> {
     if (row.large_bytes === null) return row;
     const { rows } = await connection.execute<Row>(
       buildSelectQuadsById([String(row.id)], worldId),
@@ -80,11 +81,11 @@ export async function* matchD1StoredPages(
   }
 
   const worldIndexed = Boolean(worldId && connection.worldIndexed);
-  const { subject: s, predicate: p, object: o } = pattern;
+  const { subject: s, object: o } = pattern;
   // A page can read the whole world to find a few quads, so look for a small
-  // match first. Not for a predicate or graph alone, which rarely has one, nor
-  // for a subject or object alone if the world has an index of it.
-  if ((s || o) && !(worldIndexed && [s, p, o].filter(Boolean).length === 1)) {
+  // match first. Not for a predicate or graph alone, which rarely has one. With
+  // the world indexes, only a subject and object together still need it.
+  if (worldIndexed ? s && o : s || o) {
     // A whole number, as in the SQL: the match is small if it took fewer rows.
     const near = Math.max(1, Math.floor(scanLimit));
     const { rows } = await connection.execute<Row>(
@@ -100,7 +101,7 @@ export async function* matchD1StoredPages(
     }
   }
 
-  const byGraph = pagesByGraph(pattern, worldIndexed);
+  const order = pageOrder(pattern, worldIndexed);
   let after: PageEnd | undefined;
   for (;;) {
     const { rows } = await connection.execute<Row>(
@@ -111,12 +112,12 @@ export async function* matchD1StoredPages(
       ),
     );
     const last = rows.length < limit ? undefined : rows[rows.length - 1]!;
-    const end = last && (byGraph ? await withGraph(last) : last);
-    // The last row was deleted before its graph was read: read the page again.
+    const end = last && (order ? await withText(last) : last);
+    // The last row was deleted before that: read the page again.
     if (last && !end) continue;
     yield* whole(rows);
     if (!end) return;
-    after = { quadId: String(end.id), graph: String(end.g) };
+    after = { quadId: String(end.id), term: order && String(end[order]) };
   }
 }
 

@@ -53,10 +53,13 @@ function worldQuads(world: string): rdfjs.Quad[] {
     ...facts(world, "rare", n("big"), few(2)),
     ...facts(world, "type", DEFAULT, 200, { object: "Person" }),
     ...facts(world, "type", n("typed"), few(3), { object: "Dog" }),
+    ...facts(world, "likes", DEFAULT, few(3), { object: "Person" }),
     ...facts(world, "item", DEFAULT, few(3), { subject: "shared" }),
     ...(mine ? [] : facts(world, "absent", n("elsewhere"), 250)),
     ...(mine ? facts(world, "item", DEFAULT, 150, { subject: "hub" }) : []),
     ...(mine ? facts(world, "name", DEFAULT, 1, { subject: "hub" }) : []),
+    quad(n("hub"), n("knows"), n("Person"), DEFAULT),
+    quad(n("hub"), n("knows"), n("Person"), n("small")),
     // The same quad, and so the same id, in every world.
     quad(n("same"), n("label"), literal("same"), DEFAULT),
   ];
@@ -64,8 +67,15 @@ function worldQuads(world: string): rdfjs.Quad[] {
 
 type Pattern = (rdfjs.Term | null)[];
 
-/** CASES name how many quads of the world match, and how many looks they may take. */
-const CASES: [string, Pattern, number, "exact" | "two terms"][] = [
+/** LOOKED_AT are the matches without the graph, where no index has it. */
+const LOOKED_AT: Record<string, number> = {
+  "big subject, graph": 153,
+  "subject and object, graph": 2,
+  quad: 2,
+};
+
+/** CASES name how many quads of the world match, and which look for them in every world. */
+const CASES: [string, Pattern, number, "exact" | "every world"][] = [
   ["absent predicate", [null, n("absent"), null, null], 0, "exact"],
   ["rare predicate", [null, n("rare"), null, null], 7, "exact"],
   ["rare, default graph", [null, n("rare"), null, DEFAULT], 5, "exact"],
@@ -77,19 +87,33 @@ const CASES: [string, Pattern, number, "exact" | "two terms"][] = [
   ["common, small graph", [null, n("common"), null, n("small")], 5, "exact"],
   ["missing graph", [null, null, null, n("none")], 0, "exact"],
   ["graph of others", [null, null, null, n("elsewhere")], 0, "exact"],
-  ["small graph", [null, null, null, n("small")], 5, "exact"],
+  ["small graph", [null, null, null, n("small")], 6, "exact"],
   ["big graph", [null, null, null, n("big")], 172, "exact"],
-  ["default graph", [null, null, null, DEFAULT], 870, "exact"],
+  ["default graph", [null, null, null, DEFAULT], 874, "exact"],
   ["object", [null, null, n("Dog"), null], 3, "exact"],
   ["object, graph", [null, null, n("Dog"), n("typed")], 3, "exact"],
   ["subject", [n("shared"), null, null, null], 3, "exact"],
   ["subject, default graph", [n("shared"), null, null, DEFAULT], 3, "exact"],
   ["ordinary subject", [n("w1:7"), null, null, null], 5, "exact"],
-  ["type", [null, n("type"), n("Dog"), null], 3, "two terms"],
-  ["type, graph", [null, n("type"), n("Dog"), n("typed")], 3, "two terms"],
-  ["common type", [null, n("type"), n("Person"), null], 200, "two terms"],
-  ["subject, item", [n("shared"), n("item"), null, null], 3, "two terms"],
-  ["hub's name", [n("hub"), n("name"), null, null], 1, "two terms"],
+  ["common object", [null, null, n("Person"), null], 205, "exact"],
+  ["big subject", [n("hub"), null, null, null], 153, "exact"],
+  ["big subject, graph", [n("hub"), null, null, n("small")], 1, "exact"],
+  ["type", [null, n("type"), n("Dog"), null], 3, "exact"],
+  ["type, graph", [null, n("type"), n("Dog"), n("typed")], 3, "exact"],
+  ["common type", [null, n("type"), n("Person"), null], 200, "exact"],
+  ["rare, common object", [null, n("likes"), n("Person"), null], 3, "exact"],
+  ["subject, item", [n("shared"), n("item"), null, null], 3, "exact"],
+  ["big subject's name", [n("hub"), n("name"), null, null], 1, "exact"],
+  ["name, graph", [n("hub"), n("name"), null, DEFAULT], 1, "exact"],
+  ["subject, object", [n("hub"), null, n("Person"), null], 2, "every world"],
+  [
+    "subject and object, graph",
+    [n("hub"), null, n("Person"), DEFAULT],
+    1,
+    "every world",
+  ],
+  ["triple", [n("hub"), n("knows"), n("Person"), null], 2, "every world"],
+  ["quad", [n("hub"), n("knows"), n("Person"), DEFAULT], 1, "every world"],
 ];
 
 const keys = (quads: rdfjs.Quad[]) =>
@@ -161,13 +185,11 @@ test("matches in a shared database, with and without the world indexes", async (
 
     const indexed = await readAll(database, true);
     CASES.forEach(([name, , count, kind], i) => {
-      // A page may look at one row more than it returns, or than its graph has.
       const pages = Math.floor(count / PAGE) + 1;
-      const most =
-        count + 6 * pages + (kind === "exact" ? 0 : 5 * Math.min(PAGE, count));
-      // Two terms are first looked up in every world, in at most one page.
-      const looks = kind === "exact" ? 0 : 4 * PAGE;
-      assert.ok(indexed[i]! <= most + looks, `${name} read ${indexed[i]}`);
+      const matches = LOOKED_AT[name] ?? count;
+      const looks = kind === "exact" ? 0 : 5 * matches * WORLDS.length;
+      const most = matches + 2 * pages + looks;
+      assert.ok(indexed[i]! <= most, `${name} read ${indexed[i]}`);
     });
 
     const world = worldQuads(MINE).length;

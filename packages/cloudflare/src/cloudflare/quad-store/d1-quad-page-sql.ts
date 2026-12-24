@@ -29,10 +29,10 @@ const ROW_BYTES = TEXT_COLUMNS.map((column) =>
     : `octet_length(${column})`,
 ).join(" + ");
 
-/** PageEnd is the last quad of a page. The graph is only needed when paging by it. */
+/** PageEnd is the last quad of a page, with its predicate or graph if pageOrder is that. */
 export interface PageEnd {
   quadId: string;
-  graph?: string;
+  term?: string;
 }
 
 /** MatchQuadsPageOptions says which page to read and how much of it. */
@@ -50,18 +50,21 @@ export interface MatchQuadsPageOptions {
   maxRowBytes: number;
 }
 
-/** pagesByGraph tells whether the world index for a pattern orders by graph before id. */
-export function pagesByGraph(
+/** pageOrder is the column that the world index for a pattern orders by before the id, if any. */
+export function pageOrder(
   { subject, predicate, object, graph }: D1QuadPattern,
   worldIndexed: boolean,
-): boolean {
-  return worldIndexed && Boolean(predicate) && !subject && !object && !graph;
+): "p" | "g" | undefined {
+  if (!worldIndexed) return undefined;
+  if (subject || object) return predicate ? undefined : "p";
+  return predicate && !graph ? "g" : undefined;
 }
 
 /**
  * buildMatchQuadsPage reads one page of the quads matching the pattern, in the
- * order of their ids, or of graph and id if pagesByGraph. A row with more text than `maxRowBytes` comes without its
- * text, and with its size as `large_bytes` (otherwise null).
+ * order of their ids, or of pageOrder and id. A row with more text than
+ * `maxRowBytes` comes without its text, and with its size as `large_bytes`
+ * (otherwise null).
  */
 export function buildMatchQuadsPage(
   pattern: D1QuadPattern,
@@ -71,23 +74,23 @@ export function buildMatchQuadsPage(
   const where = buildD1QuadPatternWhereClause(pattern);
   const { args } = where;
   const worldIndexed = Boolean(worldId && page.worldIndexed);
-  // The plus keeps SQLite from the index of that column, since a subject or
-  // object is nearly always in fewer quads than a predicate or graph.
+  // The plus keeps SQLite from the index of that column, since a subject is
+  // nearly always in fewer quads than an object, and an object than a graph.
   const conditions =
     worldIndexed && (pattern.subject || pattern.object)
       ? where.conditions.map((condition) =>
-          condition.replace(/^([pg] = )/, "+$1"),
+          condition.replace(pattern.subject ? /^[og] = / : /^g = /, "+$&"),
         )
       : where.conditions;
   if (worldId) {
     conditions.push("world_id = ?");
     args.push(worldId);
   }
-  // Without the table's name, g would be the column that pageColumns selects.
-  const byGraph = pagesByGraph(pattern, worldIndexed);
-  if (page.after && byGraph) {
-    conditions.push("(quads.g, quad_id) > (?, ?)");
-    args.push(page.after.graph!, page.after.quadId);
+  // Without the table's name, this would be the column that pageColumns selects.
+  const order = pageOrder(pattern, worldIndexed);
+  if (page.after && order) {
+    conditions.push(`(quads.${order}, quad_id) > (?, ?)`);
+    args.push(page.after.term!, page.after.quadId);
   } else if (page.after) {
     conditions.push("quad_id > ?");
     args.push(page.after.quadId);
@@ -96,7 +99,7 @@ export function buildMatchQuadsPage(
   return {
     sql: `SELECT ${pageColumns(page.maxRowBytes)} FROM quads ${
       conditions.length > 0 ? `WHERE ${conditions.join(" AND ")} ` : ""
-    }ORDER BY ${byGraph ? "quads.g, " : ""}quad_id ASC LIMIT ?`,
+    }ORDER BY ${order ? `quads.${order}, ` : ""}quad_id ASC LIMIT ?`,
     args,
   };
 }

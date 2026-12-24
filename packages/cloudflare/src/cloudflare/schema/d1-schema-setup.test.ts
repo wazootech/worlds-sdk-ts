@@ -128,7 +128,11 @@ test("a setup that stops at any call is finished by the next one", async () => {
       const { database, log } = counted(d1.database, failAt);
       const stopped = setUp(database);
       // Setup goes on without the world indexes, and the next one adds them.
-      if (/(CREATE INDEX|LIKE).*idx_quads_world/.test(calls[failAt - 1]!))
+      if (
+        calls[failAt - 1]!.match(
+          /^CREATE INDEX.*idx_quads_world|^SELECT sql.*idx_quads_world|^SELECT MAX\(rowid\)/,
+        )
+      )
         await stopped;
       else await assert.rejects(stopped, /connection lost/);
       assert.ok(log.length >= failAt);

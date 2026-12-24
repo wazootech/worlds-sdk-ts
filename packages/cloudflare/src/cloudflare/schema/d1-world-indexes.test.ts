@@ -8,7 +8,11 @@ import {
 import { applyD1Schema } from "@/cloudflare/rdfjs-store/d1-rdfjs-store-lifecycle.ts";
 import { D1SchemaBuilder } from "./d1-schema-builder.ts";
 import { openD1Database } from "./d1-schema-memory.ts";
-import { D1_WORLD_INDEXES, MAX_ROWS_TO_INDEX } from "./d1-world-indexes.ts";
+import {
+  D1_WORLD_INDEXES,
+  MAX_BYTES_TO_INDEX,
+  MAX_ROWS_TO_INDEX,
+} from "./d1-world-indexes.ts";
 
 const NAMES = [
   "idx_quads_world_graph",
@@ -51,7 +55,11 @@ async function worldIndexes({ connection }: TestD1): Promise<string[]> {
 }
 
 /** existing makes a database as versions before the world indexes left it. */
-async function existing(d1: TestD1, quads: number): Promise<void> {
+async function existing(
+  d1: TestD1,
+  quads: number,
+  textBytes = 10,
+): Promise<void> {
   await open(d1);
   for (const name of NAMES) {
     await d1.connection.execute({ sql: `DROP INDEX ${name}` });
@@ -59,7 +67,7 @@ async function existing(d1: TestD1, quads: number): Promise<void> {
   await d1.connection.execute({
     sql: `WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM c WHERE i < ${quads})
       INSERT INTO quads (quad_id, s, s_type, p, o, o_type, g, g_type, world_id)
-      SELECT 'id' || i, 'urn:s' || i, 'NamedNode', 'urn:p', 'urn:o', 'NamedNode', '', 'DefaultGraph', 'w1' FROM c`,
+      SELECT 'id' || i, 'urn:s' || i, 'NamedNode', 'urn:p', replace(hex(zeroblob(${textBytes} / 2)), '00', 'xx'), 'Literal', '', 'DefaultGraph', 'w1' FROM c`,
   });
 }
 
@@ -111,6 +119,33 @@ test("a large one opens without them, says so, and uses them once built", () =>
     }
     assert.strictEqual((await open(d1)).worldIndexed, true);
     assert.ok(!warnings.at(-1)!.includes(D1_WORLD_INDEXES[0]!));
+  }));
+
+test("one with few but long quads is large too", () =>
+  withD1(async (d1, warnings) => {
+    await existing(d1, 60, MAX_BYTES_TO_INDEX / 60);
+    assert.strictEqual((await open(d1)).worldIndexed, false);
+    assert.deepStrictEqual(await worldIndexes(d1), []);
+    assert.strictEqual(warnings.length, 1);
+  }));
+
+test("an index with the right name and other columns does not count", () =>
+  withD1(async (d1, warnings) => {
+    await existing(d1, 10);
+    const wrong = "CREATE INDEX idx_quads_world_object ON quads(world_id, o)";
+    await d1.connection.execute({ sql: wrong });
+    assert.strictEqual((await open(d1)).worldIndexed, false);
+    assert.match(warnings[0]!, /other columns, so drop it first/);
+    assert.ok(warnings[0]!.includes(D1_WORLD_INDEXES[0]!));
+    assert.ok(!warnings[0]!.includes(D1_WORLD_INDEXES[1]!));
+
+    await d1.connection.execute({ sql: "DROP INDEX idx_quads_world_object" });
+    // Written by hand, with other spaces and letter case.
+    await d1.connection.execute({
+      sql: "create index idx_quads_world_object on quads (world_id,o,p,\n quad_id)",
+    });
+    assert.strictEqual((await open(d1)).worldIndexed, true);
+    assert.strictEqual(warnings.length, 1);
   }));
 
 test("setup that stopped halfway does not build them on a large table", () =>

@@ -75,8 +75,8 @@ test("buildIndexes - a shared database also gets indexes by world", () => {
   assert.deepStrictEqual(
     shared.buildWorldIndexes().map((sql) => sql.split(" ON ")[1]),
     [
-      "quads(world_id, o, quad_id)",
-      "quads(world_id, s, quad_id)",
+      "quads(world_id, o, p, quad_id)",
+      "quads(world_id, s, p, quad_id)",
       "quads(world_id, p, g, quad_id)",
       "quads(world_id, g, quad_id)",
     ],

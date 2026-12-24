@@ -1,5 +1,11 @@
 # @wazootech/tools
 
+## 0.16.12
+
+### Patch Changes
+
+- @wazootech/worlds-sdk@0.16.12
+
 ## 0.16.11
 
 ### Patch Changes

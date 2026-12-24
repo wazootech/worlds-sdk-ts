@@ -27,7 +27,8 @@ bun run ci
 ```
 
 [`AGENTS.md`](AGENTS.md) has the conventions, and
-[`ARCHITECTURE.md`](ARCHITECTURE.md) the design.
+[`ARCHITECTURE.md`](ARCHITECTURE.md) the design. Decisions, accepted or proposed,
+are in [`docs/adr`](docs/adr).
 
 ## Release
 

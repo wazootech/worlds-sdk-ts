@@ -75,9 +75,10 @@ export function buildMatchQuadsPage(
  * checked as `scanned`, and one row with a null id says nothing matched. When
  * `scanned` reaches `limit`, matches may be missing.
  *
- * The limit applies to the subject, predicate and object alone. The indexes do
- * not hold the world, so a common term could otherwise read the rows of every
- * other world. With the graph, SQLite would scan the default graph's rows.
+ * The limit applies to the terms alone, not the world. The indexes do not hold
+ * the world, so a common term could otherwise read the rows of every other
+ * world. The graph counts as a term only without a subject and object: with
+ * one, SQLite would scan the default graph's rows.
  */
 export function buildMatchFewQuads(
   pattern: D1QuadPattern,
@@ -88,6 +89,7 @@ export function buildMatchFewQuads(
     ["s", pattern.subject],
     ["p", pattern.predicate],
     ["o", pattern.object],
+    ["g", pattern.subject || pattern.object ? null : pattern.graph],
   ] as const;
   const bound = terms.flatMap(([column, term]) =>
     term ? [{ column, value: fromRdfjsTerm(term).value }] : [],

@@ -67,9 +67,11 @@ function worldQuads(world: string): rdfjs.Quad[] {
 
 type Pattern = (rdfjs.Term | null)[];
 
-/** LOOKED_AT are the matches without the graph, where no index has it. */
+/** LOOKED_AT are the matches without the graph, where no index has it, or twice the matches. */
 const LOOKED_AT: Record<string, number> = {
   "big subject, graph": 153,
+  "object, graph": 6,
+  "type, graph": 6,
   "subject and object, graph": 2,
   quad: 2,
 };

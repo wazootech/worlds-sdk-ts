@@ -1,12 +1,13 @@
 import type * as rdfjs from "@rdfjs/types";
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import {
-  buildMatchFewQuads,
   buildMatchQuadsPage,
   buildSelectQuadsById,
   type PageEnd,
   pageOrder,
 } from "@/cloudflare/quad-store/d1-quad-page-sql.ts";
+import type { QuadRow as Row } from "@/cloudflare/quad-store/d1-quad-sql-types.ts";
+import { readSmallMatch } from "./read-small-match.ts";
 import { quadFromD1Row } from "@/cloudflare/d1/d1-quad-row.ts";
 
 /**
@@ -17,8 +18,6 @@ export const D1_READ_BYTES = 4_000_000;
 
 /** MAX_IDS is the most rows one query looks up, so that their ids fit in a parameter. */
 const MAX_IDS = 1000;
-
-type Row = Record<string, unknown>;
 
 /** StoredQuad is a quad read back from D1 with the id it was stored under. */
 export interface StoredQuad {
@@ -81,24 +80,16 @@ export async function* matchD1StoredPages(
   }
 
   const worldIndexed = Boolean(worldId && connection.worldIndexed);
-  const { subject: s, object: o } = pattern;
-  // A page can read the whole world to find a few quads, so look for a small
-  // match first. Not for a predicate or graph alone, which rarely has one. With
-  // the world indexes, only a subject and object together still need it.
-  if (worldIndexed ? s && o : s || o) {
-    // A whole number, as in the SQL: the match is small if it took fewer rows.
-    const near = Math.max(1, Math.floor(scanLimit));
-    const { rows } = await connection.execute<Row>(
-      buildMatchFewQuads(
-        pattern,
-        { limit: near, maxRowBytes: readBytes / near },
-        worldId,
-      ),
-    );
-    if (Number(rows[0]?.scanned) < near) {
-      yield* whole(rows.filter((row) => row.id !== null).sort(byId));
-      return;
-    }
+  const small = await readSmallMatch({
+    connection,
+    worldId,
+    pattern,
+    scanLimit,
+    readBytes,
+  });
+  if (small) {
+    yield* whole(small);
+    return;
   }
 
   const order = pageOrder(pattern, worldIndexed);
@@ -119,11 +110,6 @@ export async function* matchD1StoredPages(
     if (!end) return;
     after = { quadId: String(end.id), term: order && String(end[order]) };
   }
-}
-
-/** byId sorts rows as `ORDER BY quad_id` does. */
-function byId(a: Row, b: Row): number {
-  return String(a.id) < String(b.id) ? -1 : 1;
 }
 
 /**

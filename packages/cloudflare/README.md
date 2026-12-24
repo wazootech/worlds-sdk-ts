@@ -239,9 +239,12 @@ deploy. So:
 - Before dropping an index, deploy a version that doesn't use it. An isolate that
   expects it can read far more than the world without it.
 - After a Time Travel restore to before the build, deploy again, for the same reason.
-- Don't run `ANALYZE` or `PRAGMA optimize` after the build, as Cloudflare suggests,
-  until every isolate has opened the database with this version since. With the
-  statistics, queries that are not written for the indexes read several times more.
+- If the database has no statistics (`sqlite_stat1`), don't run `ANALYZE` or `PRAGMA
+optimize`, as Cloudflare suggests. With statistics, queries that are not written for
+  the indexes read up to 11.5 times more rows.
+- If it has them, send each statement in one batch with `ANALYZE` of that index, in the
+  order above. SQLite otherwise prefers the new index, and reads a whole world for
+  matches that took 14 rows. Deleting the statistics makes reads slower too.
 
 **Lost tables.** If `quads` or `chunks` is gone but other tables show that it held
 facts, opening fails with an error instead of showing an empty world.

@@ -1,9 +1,12 @@
 import {
   buildQuadRowPatternWhere,
   type QuadRowColumns,
+  type QuadRowQuery,
   type QuadRowWhere,
 } from "@wazootech/worlds-sqlite/sql-core";
 import type { D1QuadPattern } from "./d1-quad-sql-types.ts";
+
+export type { QuadRowQuery, QuadRowWhere };
 
 /** D1_QUAD_COLUMNS names D1's quads columns for the shared sql-core builders. */
 export const D1_QUAD_COLUMNS: QuadRowColumns = {

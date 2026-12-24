@@ -154,7 +154,10 @@ test("an index with the right name and other columns does not count", () =>
     const wrong = "CREATE INDEX idx_quads_world_object ON quads(world_id, o)";
     await d1.connection.execute({ sql: wrong });
     assert.strictEqual((await open(d1)).worldIndexed, false);
-    assert.match(warnings[0]!, /other columns, so drop it first/);
+    assert.match(
+      warnings[0]!,
+      /not defined exactly like this, so drop it first/,
+    );
     assert.ok(warnings[0]!.includes(D1_WORLD_INDEXES[0]!));
     assert.ok(!warnings[0]!.includes(D1_WORLD_INDEXES[1]!));
 

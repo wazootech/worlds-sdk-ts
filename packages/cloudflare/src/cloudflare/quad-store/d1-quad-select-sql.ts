@@ -89,18 +89,18 @@ export function buildMatchQuadsQuery(
 
 /**
  * buildCountQuadsQuery counts the quads matching a pattern in a world. Without
- * the world indexes, and for a subject and object together, the plus keeps
- * SQLite from looking up the world instead of a term, which would read every
- * quad the world has. An object in a graph is left to SQLite, because a count
- * needs no order and either index can find fewer.
+ * the world indexes, the plus keeps SQLite from looking up the world instead of
+ * a term, which would read every quad the world has. With them, SQLite chooses
+ * between a term and a named graph, because a count needs no order and either
+ * can find fewer. The default graph usually has more than a subject.
  */
 export function buildCountQuadsQuery(
   pattern: D1QuadPattern,
   worldId?: string,
   worldIndexed = false,
 ): QuadRowQuery {
-  const { subject, predicate, object } = pattern;
-  if (worldId && worldIndexed && subject && !object) {
+  const { subject, predicate, object, graph } = pattern;
+  if (worldId && worldIndexed && subject && graph?.termType !== "NamedNode") {
     const where = buildD1QuadPatternWhereClause(pattern);
     const { conditions, args } = inWorldIndex(where, pattern, worldId);
     return {
@@ -108,13 +108,10 @@ export function buildCountQuadsQuery(
       args,
     };
   }
-  const byTerm = worldIndexed
-    ? subject && object
-    : subject || predicate || object;
   return buildQuadRowCountQuery(
     pattern,
     D1_QUAD_COLUMNS,
-    worldId && byTerm
+    worldId && !worldIndexed && (subject || predicate || object)
       ? { conditions: ["+world_id = ?"], args: [worldId] }
       : d1WorldScope(worldId),
   );

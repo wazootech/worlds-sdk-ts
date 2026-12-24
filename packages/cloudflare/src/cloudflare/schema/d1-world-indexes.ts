@@ -61,7 +61,8 @@ export async function createD1WorldIndexes(
     if (missing.length > 0 && (await isSmall(connection))) {
       for (const sql of missing) await connection.execute({ sql });
       missing = await findMissing();
-      reason = "an index of that name has other columns, so drop it first";
+      reason =
+        "an index of that name is not defined exactly like this, so drop it first";
     }
     if (missing.length === 0) return true;
   } catch (error) {

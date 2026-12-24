@@ -1,6 +1,10 @@
 import type * as rdfjs from "@rdfjs/types";
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import { buildCountQuadsQuery } from "@/cloudflare/quad-store/d1-quad-query-builder.ts";
+import { matchD1StoredPages } from "./match-d1-pages.ts";
+
+/** COUNT_PAGE is how many quads a count reads at a time. */
+const COUNT_PAGE = 1000;
 
 /** collectQuads drains a quad stream into an array. */
 export async function collectQuads(
@@ -24,6 +28,21 @@ export async function countD1Matches(
   object?: rdfjs.Term | null,
   graph?: rdfjs.Term | null,
 ): Promise<number> {
+  if (worldId && connection.worldIndexed && subject && object) {
+    // No index has both for one world, and few quads have, so look for them.
+    let count = 0;
+    const page = [connection, COUNT_PAGE, worldId] as const;
+    for await (const _ of matchD1StoredPages(
+      ...page,
+      subject,
+      predicate,
+      object,
+      graph,
+    )) {
+      count++;
+    }
+    return count;
+  }
   const { sql, args } = buildCountQuadsQuery(
     {
       subject: subject ?? null,

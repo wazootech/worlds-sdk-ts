@@ -56,3 +56,6 @@ export interface InsertQuadRow {
 
   g_type: string;
 }
+
+/** QuadRow is a row of `quads` as a query returns it. */
+export type QuadRow = Record<string, unknown>;

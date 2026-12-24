@@ -3,6 +3,7 @@ import { mock, test } from "node:test";
 import { createTestD1, type TestD1 } from "@/cloudflare/d1-test-substrate.ts";
 import {
   D1ConnectionDriver,
+  type D1DatabaseLike,
   type D1Statement,
 } from "@/cloudflare/d1/d1-connection-driver.ts";
 import { applyD1Schema } from "@/cloudflare/rdfjs-store/d1-rdfjs-store-lifecycle.ts";
@@ -55,11 +56,7 @@ async function worldIndexes({ connection }: TestD1): Promise<string[]> {
 }
 
 /** existing makes a database as versions before the world indexes left it. */
-async function existing(
-  d1: TestD1,
-  quads: number,
-  textBytes = 10,
-): Promise<void> {
+async function existing(d1: TestD1, quads: number): Promise<void> {
   await open(d1);
   for (const name of NAMES) {
     await d1.connection.execute({ sql: `DROP INDEX ${name}` });
@@ -67,7 +64,7 @@ async function existing(
   await d1.connection.execute({
     sql: `WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM c WHERE i < ${quads})
       INSERT INTO quads (quad_id, s, s_type, p, o, o_type, g, g_type, world_id)
-      SELECT 'id' || i, 'urn:s' || i, 'NamedNode', 'urn:p', replace(hex(zeroblob(${textBytes} / 2)), '00', 'xx'), 'Literal', '', 'DefaultGraph', 'w1' FROM c`,
+      SELECT 'id' || i, 'urn:s' || i, 'NamedNode', 'urn:p', 'urn:o', 'NamedNode', '', 'DefaultGraph', 'w1' FROM c`,
   });
 }
 
@@ -121,12 +118,34 @@ test("a large one opens without them, says so, and uses them once built", () =>
     assert.ok(!warnings.at(-1)!.includes(D1_WORLD_INDEXES[0]!));
   }));
 
-test("one with few but long quads is large too", () =>
+/** ofSize is the database, saying that it has as many bytes. */
+const ofSize = ({ database }: TestD1, size_after: number): D1DatabaseLike => ({
+  prepare(sql) {
+    const statement = database.prepare(sql);
+    return {
+      bind: (...values) => statement.bind(...values),
+      first: () => statement.first(),
+      run: () => statement.run(),
+      all: async <T>() => ({
+        ...(await statement.all<T>()),
+        meta: { size_after },
+      }),
+    };
+  },
+  batch: (statements) => database.batch(statements),
+  exec: (sql) => database.exec(sql),
+});
+
+test("one with few quads and many bytes is large too", () =>
   withD1(async (d1, warnings) => {
-    await existing(d1, 60, MAX_BYTES_TO_INDEX / 60);
-    assert.strictEqual((await open(d1)).worldIndexed, false);
+    await existing(d1, 10);
+    const sized = (bytes: number) => ({ ...d1, database: ofSize(d1, bytes) });
+    const large = await open(sized(MAX_BYTES_TO_INDEX + 1));
+    assert.strictEqual(large.worldIndexed, false);
     assert.deepStrictEqual(await worldIndexes(d1), []);
     assert.strictEqual(warnings.length, 1);
+    const small = await open(sized(MAX_BYTES_TO_INDEX));
+    assert.strictEqual(small.worldIndexed, true);
   }));
 
 test("an index with the right name and other columns does not count", () =>

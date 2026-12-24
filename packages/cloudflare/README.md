@@ -244,7 +244,12 @@ optimize`, as Cloudflare suggests. With statistics, queries that are not written
   the indexes read up to 11.5 times more rows.
 - If it has them, send each statement in one batch with `ANALYZE` of that index, in the
   order above. SQLite otherwise prefers the new index, and reads a whole world for
-  matches that took 14 rows. Deleting the statistics makes reads slower too.
+  matches that took 14 rows. Deleting the statistics makes reads slower too. One
+  `--command` with both statements is one batch, and two commands are not:
+
+  ```sh
+  wrangler d1 execute <database> --remote --command "CREATE INDEX IF NOT EXISTS idx_quads_world_object ON quads(world_id, o, p, quad_id); ANALYZE idx_quads_world_object"
+  ```
 
 **Lost tables.** If `quads` or `chunks` is gone but other tables show that it held
 facts, opening fails with an error instead of showing an empty world.

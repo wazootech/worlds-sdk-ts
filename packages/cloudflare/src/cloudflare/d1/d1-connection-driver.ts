@@ -5,7 +5,10 @@
  */
 export interface D1PreparedStatementLike {
   bind(...values: unknown[]): D1PreparedStatementLike;
-  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
+  all<T = Record<string, unknown>>(): Promise<{
+    results: T[];
+    meta?: { size_after?: number };
+  }>;
   first<T = Record<string, unknown>>(): Promise<T | null>;
   run(): Promise<{ success: boolean }>;
 }
@@ -34,6 +37,9 @@ export interface D1Statement {
  */
 export interface D1Result<Row = Record<string, unknown>> {
   rows: Row[];
+
+  /** databaseBytes is the size of the database afterwards, if D1 reports it. */
+  databaseBytes?: number;
 }
 
 /**
@@ -49,6 +55,12 @@ export interface D1ConnectionDriverOptions {
 
 export class D1ConnectionDriver {
   public readonly worldId?: string;
+
+  /**
+   * worldIndexed says that setup found all the world indexes, so queries can be
+   * written for them. Without that, they read what they did before the indexes.
+   */
+  public worldIndexed = false;
 
   public constructor(
     private readonly database: D1DatabaseLike,
@@ -68,7 +80,11 @@ export class D1ConnectionDriver {
       prepared = prepared.bind(...statement.args);
     }
     const result = await prepared.all<Row>();
-    return { rows: result.results };
+    const databaseBytes = result.meta?.size_after;
+    return {
+      rows: result.results,
+      ...(databaseBytes === undefined ? {} : { databaseBytes }),
+    };
   }
 
   /**

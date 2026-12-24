@@ -1,10 +1,13 @@
 import type * as rdfjs from "@rdfjs/types";
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import {
-  buildMatchFewQuads,
   buildMatchQuadsPage,
   buildSelectQuadsById,
+  type PageEnd,
+  pageOrder,
 } from "@/cloudflare/quad-store/d1-quad-page-sql.ts";
+import type { QuadRow as Row } from "@/cloudflare/quad-store/d1-quad-sql-types.ts";
+import { readSmallMatch } from "./read-small-match.ts";
 import { quadFromD1Row } from "@/cloudflare/d1/d1-quad-row.ts";
 
 /**
@@ -16,8 +19,6 @@ export const D1_READ_BYTES = 4_000_000;
 /** MAX_IDS is the most rows one query looks up, so that their ids fit in a parameter. */
 const MAX_IDS = 1000;
 
-type Row = Record<string, unknown>;
-
 /** StoredQuad is a quad read back from D1 with the id it was stored under. */
 export interface StoredQuad {
   /**
@@ -28,7 +29,11 @@ export interface StoredQuad {
   quad: rdfjs.Quad;
 }
 
-/** matchD1Pages keyset-pages the quads matching a pattern, in the order of their ids. */
+/**
+ * matchD1Pages keyset-pages the quads matching a pattern, in the order of their
+ * ids. With the world indexes, a predicate alone comes graph by graph, and a
+ * subject or object without a predicate comes predicate by predicate.
+ */
 export async function* matchD1Pages(
   ...args: Parameters<typeof matchD1StoredPages>
 ): AsyncGenerator<rdfjs.Quad> {
@@ -65,40 +70,46 @@ export async function* matchD1StoredPages(
     }
   }
 
-  // Paging in id order reads the whole world, so look for a small match first.
-  // A predicate or graph alone rarely has one.
-  if (pattern.subject || pattern.object) {
+  /** withText reads a row again if it came without its text. */
+  async function withText(row: Row): Promise<Row | undefined> {
+    if (row.large_bytes === null) return row;
     const { rows } = await connection.execute<Row>(
-      buildMatchFewQuads(
-        pattern,
-        { limit: scanLimit, maxRowBytes: readBytes / scanLimit },
-        worldId,
-      ),
+      buildSelectQuadsById([String(row.id)], worldId),
     );
-    if (Number(rows[0]?.scanned) < scanLimit) {
-      yield* whole(rows.filter((row) => row.id !== null).sort(byId));
-      return;
-    }
+    return rows[0];
   }
 
-  let afterQuadId: string | undefined;
+  const worldIndexed = Boolean(worldId && connection.worldIndexed);
+  const small = await readSmallMatch({
+    connection,
+    worldId,
+    pattern,
+    scanLimit,
+    readBytes,
+  });
+  if (small) {
+    yield* whole(small);
+    return;
+  }
+
+  const order = pageOrder(pattern, worldIndexed);
+  let after: PageEnd | undefined;
   for (;;) {
     const { rows } = await connection.execute<Row>(
       buildMatchQuadsPage(
         pattern,
-        { afterQuadId, limit, maxRowBytes: readBytes / limit },
+        { after, limit, maxRowBytes: readBytes / limit, worldIndexed },
         worldId,
       ),
     );
+    const last = rows.length < limit ? undefined : rows[rows.length - 1]!;
+    const end = last && (order ? await withText(last) : last);
+    // The last row was deleted before that: read the page again.
+    if (last && !end) continue;
     yield* whole(rows);
-    if (rows.length < limit) return;
-    afterQuadId = String(rows[rows.length - 1]!.id);
+    if (!end) return;
+    after = { quadId: String(end.id), term: order && String(end[order]) };
   }
-}
-
-/** byId sorts rows as `ORDER BY quad_id` does. */
-function byId(a: Row, b: Row): number {
-  return String(a.id) < String(b.id) ? -1 : 1;
 }
 
 /**

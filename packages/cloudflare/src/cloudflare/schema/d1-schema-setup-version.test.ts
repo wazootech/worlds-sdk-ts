@@ -6,6 +6,7 @@ import type { D1Statement } from "@/cloudflare/d1/d1-connection-driver.ts";
 import { applyD1Schema } from "@/cloudflare/rdfjs-store/d1-rdfjs-store-lifecycle.ts";
 import { D1SchemaBuilder } from "./d1-schema-builder.ts";
 import { addColumnSql } from "./d1-add-column.ts";
+import { D1_WORLD_INDEXES } from "./d1-world-indexes.ts";
 import { D1_SCHEMA_SETUP_VERSION, SETUP_TABLE_SQL } from "./d1-schema-setup.ts";
 import {
   d1AddedColumns,
@@ -58,7 +59,9 @@ test("the setup version is raised whenever what setup creates changes", () => {
 test("the fingerprint covers every statement that creates or adds something", async () => {
   const d1 = await createTestD1();
   try {
-    const known = new Set(statements());
+    // The world indexes are left out of the fingerprint: every open looks for
+    // them, so they reach a database that was set up before without a new version.
+    const known = new Set([...statements(), ...D1_WORLD_INDEXES]);
     const run: string[] = [];
     const execute = d1.connection.execute.bind(d1.connection);
     d1.connection.execute = ((statement: D1Statement) => {

@@ -9,11 +9,15 @@ export interface D1AddedColumn {
 /** DATA_PLANE_SCHEMA_TABLE_SQL creates the table that holds the canonical schema version. */
 export const DATA_PLANE_SCHEMA_TABLE_SQL = `CREATE TABLE IF NOT EXISTS worlds_data_plane_schema (schema_version_id INTEGER PRIMARY KEY, version INTEGER NOT NULL UNIQUE, applied_at TEXT NOT NULL DEFAULT (datetime('now')))`;
 
-/** d1FactsStatements lists the idempotent DDL for everything but search, in order. */
+/**
+ * d1FactsStatements lists the idempotent DDL for everything but search, in order.
+ * It leaves out the world indexes, which a database can do without.
+ */
 export function d1FactsStatements(schemaBuilder: D1SchemaBuilder): string[] {
+  const optional = new Set(schemaBuilder.buildWorldIndexes());
   return [
     ...schemaBuilder.buildTables(),
-    ...schemaBuilder.buildIndexes(),
+    ...schemaBuilder.buildIndexes().filter((sql) => !optional.has(sql)),
     schemaBuilder.buildD1ChunksQuadIdIndex(),
   ];
 }

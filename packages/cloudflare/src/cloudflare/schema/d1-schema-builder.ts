@@ -2,6 +2,7 @@ import { SHAPES_GRAPH } from "@/cloudflare/shacl/shapes-graph.ts";
 import { buildChunksQuadIdIndex } from "@wazootech/worlds-sqlite/sql-core";
 import { buildWorldVersionsTable } from "@/cloudflare/commit/world-version.ts";
 import { buildProvenanceTable } from "@wazootech/worlds-sqlite/sql-core";
+import { D1_WORLD_INDEXES } from "@/cloudflare/schema/d1-world-indexes.ts";
 import { validateWorldId } from "@/cloudflare/validate-world-id.ts";
 
 /** Maximum embedding dimensions accepted by D1SchemaBuilder (Vectorize cap: 1536 float32). */
@@ -67,7 +68,8 @@ export class D1SchemaBuilder {
    * buildIndexes returns DDL for 7 covering composite indexes on the quads table
    * (six subject-predicate-object-graph index orders + GPSO for graph-scoped access) enabling any quad pattern
    * to be resolved via a single index seek. A database that worlds share also gets a
-   * small index of SHACL shapes by world, because every write reads them.
+   * small index of SHACL shapes by world, because every write reads them, and the
+   * D1_WORLD_INDEXES.
    */
   public buildIndexes(): string[] {
     return [
@@ -81,9 +83,15 @@ export class D1SchemaBuilder {
       ...(this.worldId
         ? [
             `CREATE INDEX IF NOT EXISTS idx_quads_shapes ON quads(world_id) WHERE g = '${SHAPES_GRAPH}'`,
+            ...this.buildWorldIndexes(),
           ]
         : []),
     ];
+  }
+
+  /** buildWorldIndexes returns the indexes that setup can leave out, if the database is shared. */
+  public buildWorldIndexes(): string[] {
+    return this.worldId ? D1_WORLD_INDEXES : [];
   }
 
   /**

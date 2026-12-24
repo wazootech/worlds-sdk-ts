@@ -5,11 +5,15 @@ import { DataFactory } from "@wazootech/sparql-engine/data-model";
 import {
   D1ConnectionDriver,
   type D1DatabaseLike,
-  type D1Statement,
 } from "@/cloudflare/d1/d1-connection-driver.ts";
-import { buildMatchQuadsPage } from "@/cloudflare/quad-store/d1-quad-page-sql.ts";
+import {
+  buildMatchQuadsPage,
+  type MatchQuadsPageOptions,
+  type PageEnd,
+} from "@/cloudflare/quad-store/d1-quad-page-sql.ts";
 import { createTestD1 } from "@/cloudflare/d1-test-substrate.ts";
 import { D1SchemaBuilder } from "@/cloudflare/schema/d1-schema-builder.ts";
+import { BilledConnection } from "./billed-connection-test-helper.ts";
 import { literal, namedNode } from "./d1-rdfjs-store-test-helpers.ts";
 import { matchD1StoredPages } from "./match-d1-pages.ts";
 import { D1RdfjsStore } from "./mod.ts";
@@ -20,29 +24,6 @@ const SUBJECTS = 300;
 const TYPE = namedNode("urn:type");
 const COMMON = namedNode("urn:Common");
 const BIG = namedNode("urn:big");
-
-/** BilledConnection adds up the rows D1 bills for and counts the queries. */
-class BilledConnection extends D1ConnectionDriver {
-  public rowsRead = 0;
-  public queries = 0;
-
-  public constructor(private readonly billed: D1DatabaseLike) {
-    super(billed);
-  }
-
-  public override async execute<Row>({ sql, args }: D1Statement) {
-    const bound = this.billed.prepare(sql).bind(...(args as unknown[]));
-    const { results, meta } = (await bound.all()) as unknown as {
-      results: Row[];
-      meta: { rows_read: number };
-    };
-    this.rowsRead += meta.rows_read;
-    this.queries++;
-    return { rows: results } as Awaited<
-      ReturnType<typeof D1ConnectionDriver.prototype.execute<Row>>
-    >;
-  }
-}
 
 /** smallWorld has 300 subjects of five quads each, and one of 120. */
 function smallWorld(): rdfjs.Quad[] {
@@ -72,14 +53,18 @@ async function pagingCost(
 ): Promise<number> {
   const connection = new BilledConnection(database);
   const pattern = { subject: s!, predicate: p!, object: o!, graph: g! };
-  let afterQuadId: string | undefined;
+  let after: PageEnd | undefined;
   for (;;) {
-    const page = { afterQuadId, limit: PAGE, maxRowBytes: 10_000 };
+    const page: MatchQuadsPageOptions = {
+      after,
+      limit: PAGE,
+      maxRowBytes: 10_000,
+    };
     const { rows } = await connection.execute<{ id: string }>(
       buildMatchQuadsPage(pattern, page, worldId),
     );
     if (rows.length < PAGE) return connection.rowsRead;
-    afterQuadId = rows[rows.length - 1]!.id;
+    after = { quadId: rows[rows.length - 1]!.id };
   }
 }
 

@@ -216,6 +216,41 @@ If the schema changes, raise `D1_SCHEMA_SETUP_VERSION`. A test fails until you d
 Setup only creates what is missing, by name, so give a changed index or trigger a
 new name.
 
+**World indexes.** A database that worlds share has four indexes that begin with the
+world: `idx_quads_world_object`, `_subject`, `_predicate` and `_graph`. With them, a
+match on one of those terms, or on a predicate with an object or subject, reads about
+as many rows as it returns. Without them it is correct, but can read the whole world.
+Opening a database adds the missing ones only while `quads` has at most 5,000 rows
+and the database at most 100 MB, because D1 answers nothing else during a build and
+stops one after 30 seconds. For a larger one it logs a warning with the statements.
+Run them one at a time when the database is quiet:
+
+```sql
+CREATE INDEX IF NOT EXISTS idx_quads_world_object ON quads(world_id, o, p, quad_id);
+CREATE INDEX IF NOT EXISTS idx_quads_world_subject ON quads(world_id, s, p, quad_id);
+CREATE INDEX IF NOT EXISTS idx_quads_world_predicate ON quads(world_id, p, g, quad_id);
+CREATE INDEX IF NOT EXISTS idx_quads_world_graph ON quads(world_id, g, quad_id);
+```
+
+Each writes one row per quad, for each quad stored later too. Isolates that are
+already running use the indexes less well until they are replaced, for example by a
+deploy. So:
+
+- Before dropping an index, deploy a version that doesn't use it. An isolate that
+  expects it can read far more than the world without it.
+- After a Time Travel restore to before the build, deploy again, for the same reason.
+- If the database has no statistics (`sqlite_stat1`), don't run `ANALYZE` or `PRAGMA
+optimize`, as Cloudflare suggests. With statistics, queries that are not written for
+  the indexes read up to 11.5 times more rows.
+- If it has them, send each statement in one batch with `ANALYZE` of that index, in the
+  order above. SQLite otherwise prefers the new index, and reads a whole world for
+  matches that took 14 rows. Deleting the statistics makes reads slower too. One
+  `--command` with both statements is one batch, and two commands are not:
+
+  ```sh
+  wrangler d1 execute <database> --remote --command "CREATE INDEX IF NOT EXISTS idx_quads_world_object ON quads(world_id, o, p, quad_id); ANALYZE idx_quads_world_object"
+  ```
+
 **Lost tables.** If `quads` or `chunks` is gone but other tables show that it held
 facts, opening fails with an error instead of showing an empty world.
 

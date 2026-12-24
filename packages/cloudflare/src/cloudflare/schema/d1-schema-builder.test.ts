@@ -66,6 +66,24 @@ test("buildIndexes - returns 7 covering index DDL statements", () => {
   );
 });
 
+test("buildIndexes - a shared database also gets indexes by world", () => {
+  const shared = new D1SchemaBuilder(32, { worldId: "w" });
+  const indexes = shared.buildIndexes();
+  assert.deepStrictEqual(indexes.slice(0, 7), testSchemaBuilder.buildIndexes());
+  assert.match(indexes[7]!, /idx_quads_shapes ON quads\(world_id\) WHERE g = /);
+  assert.deepStrictEqual(indexes.slice(8), shared.buildWorldIndexes());
+  assert.deepStrictEqual(
+    shared.buildWorldIndexes().map((sql) => sql.split(" ON ")[1]),
+    [
+      "quads(world_id, o, p, quad_id)",
+      "quads(world_id, s, p, quad_id)",
+      "quads(world_id, p, g, quad_id)",
+      "quads(world_id, g, quad_id)",
+    ],
+  );
+  assert.deepStrictEqual(testSchemaBuilder.buildWorldIndexes(), []);
+});
+
 test("buildTables - returns quads and chunks DDL in dependency order, then world_versions", () => {
   const tables = testSchemaBuilder.buildTables();
   assert.deepStrictEqual(tables.length, 3);

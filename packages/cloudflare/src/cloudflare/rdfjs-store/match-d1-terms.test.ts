@@ -176,12 +176,33 @@ test("matchAny splits terms with much text over several queries", async () => {
     const store = new D1RdfjsStore({ connection });
     await store.ensureSchema();
     const long = range(5, (n) => literal(`${n}${"x".repeat(250_000)}`));
+    // One text alone can be over the limit for a query.
+    long.push(literal("y".repeat(700_000)));
     const insertions = long.map((text) => quad(ONE, NAME, text));
     await store.applyPatch({ insertions, deletions: [] });
     connection.queries = 0;
     const found = await idsOf(store.matchAny(null, NAME, long, null)!);
     assert.deepEqual(found, insertions.map((one) => hashQuad(one)).sort());
     assert.ok(connection.queries >= 3);
+  } finally {
+    await d1.dispose();
+  }
+});
+
+test("matchAny gives a literal of two terms once", async () => {
+  const d1 = await createTestD1();
+  try {
+    const connection = new BilledConnection(d1.database);
+    const store = new D1RdfjsStore({ connection, matchPageSize: PAGE });
+    await store.ensureSchema();
+    const [plain, english] = [literal("hi"), literal("hi", "en")];
+    const insertions = range(150, (n) => quad(person(n), NAME, english));
+    await store.applyPatch({ insertions, deletions: [] });
+    // A row without a datatype matches both terms.
+    await connection.execute({ sql: "UPDATE quads SET o_datatype = NULL" });
+    const terms = [plain, english];
+    const found = await idsOf(store.matchAny(null, NAME, terms, null)!);
+    assert.deepEqual(found, insertions.map((one) => hashQuad(one)).sort());
   } finally {
     await d1.dispose();
   }

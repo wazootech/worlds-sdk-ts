@@ -108,7 +108,7 @@ export async function* matchD1Terms(
     } else if (some.length > 1) {
       most = Math.ceil(some.length / 10);
     } else if (direct) {
-      // A row can match two of them, such as a literal with and without direction.
+      // A row without a datatype can match two of them: "hi" and "hi"@en.
       const seen = new Set<string>();
       for (const term of byValue.get(some[0]!)!) {
         for await (const found of pages({ ...pattern, [position]: term })) {

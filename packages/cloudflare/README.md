@@ -251,6 +251,11 @@ optimize`, as Cloudflare suggests. With statistics, queries that are not written
   wrangler d1 execute <database> --remote --command "CREATE INDEX IF NOT EXISTS idx_quads_world_object ON quads(world_id, o, p, quad_id); ANALYZE idx_quads_world_object"
   ```
 
+**Many terms at once.** `D1RdfjsStore.matchAny()` is `match()` with a list of
+subjects or objects. It looks up to 1,000 of them up in one query, so that a SPARQL
+join doesn't read every fact with a predicate. It reads a term with more facts in
+pages, or the whole pattern once if a shared database lacks the world indexes.
+
 **Lost tables.** If `quads` or `chunks` is gone but other tables show that it held
 facts, opening fails with an error instead of showing an empty world.
 

@@ -76,3 +76,21 @@ export class D1WriteQueue {
 
 /** flush() reports at most this many of the failures it aggregates. */
 const MAX_REPORTED_FAILURES = 10;
+
+/**
+ * logWriteFailure reports a fire-and-forget write failure (addQuad/removeQuad
+ * return synchronously, so their rejections would otherwise vanish); the write
+ * queue keeps draining, and the next flush() rejects with an AggregateError listing every failure since the previous flush.
+ */
+export function logWriteFailure(
+  operation: string,
+  worldId: string | undefined,
+  error: unknown,
+): void {
+  console.error(
+    `[d1-rdfjs-store] ${operation} write failed for world "${
+      worldId ?? "<unscoped>"
+    }"; awaiting flush() rejects with an AggregateError including it`,
+    error,
+  );
+}

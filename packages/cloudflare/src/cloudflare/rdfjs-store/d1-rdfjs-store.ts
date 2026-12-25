@@ -19,7 +19,7 @@ import {
   deleteD1Quad,
   insertD1Quad,
 } from "./d1-rdfjs-store-patch.ts";
-import { D1WriteQueue } from "./d1-write-queue.ts";
+import { D1WriteQueue, logWriteFailure } from "./d1-write-queue.ts";
 import { validateWorldId } from "@/cloudflare/validate-world-id.ts";
 import { applyD1Schema } from "./d1-rdfjs-store-lifecycle.ts";
 import {
@@ -30,24 +30,6 @@ import {
 import { matchD1Pages } from "./match-d1-pages.ts";
 
 export type { D1Transaction } from "./d1-rdfjs-transaction.ts";
-
-/**
- * logWriteFailure reports a fire-and-forget write failure (addQuad/removeQuad
- * return synchronously, so their rejections would otherwise vanish); the write
- * queue keeps draining, and the next flush() rejects with an AggregateError listing every failure since the previous flush.
- */
-function logWriteFailure(
-  operation: string,
-  worldId: string | undefined,
-  error: unknown,
-): void {
-  console.error(
-    `[d1-rdfjs-store] ${operation} write failed for world "${
-      worldId ?? "<unscoped>"
-    }"; awaiting flush() rejects with an AggregateError including it`,
-    error,
-  );
-}
 
 /**
  * D1RdfjsStoreOptions configures D1RdfjsStore.
@@ -110,6 +92,7 @@ export class D1RdfjsStore implements rdfjs.Store<rdfjs.Quad> {
   private readonly worldId?: string;
   private readonly requireDerivedColumn: boolean;
   private readonly writes: D1WriteQueue;
+  private setup?: Promise<unknown>;
 
   public constructor(options: D1RdfjsStoreOptions) {
     validateWorldId(options.worldId, "D1RdfjsStore");
@@ -139,11 +122,28 @@ export class D1RdfjsStore implements rdfjs.Store<rdfjs.Quad> {
    * shared sql-core emitters' multi-line DDL.
    */
   public async ensureSchema(): Promise<void> {
-    await applyD1Schema(this.connection, this.schemaBuilder, {
+    this.setup = applyD1Schema(this.connection, this.schemaBuilder, {
       worldId: this.worldId,
       requireDerivedColumn: this.requireDerivedColumn,
     });
+    await this.setup;
     await this.writes.refreshCount();
+  }
+
+  /**
+   * readsNarrowly tells a SPARQL engine whether several small matches cost less
+   * than one read of all quads. That takes the four world indexes, and only a
+   * store with a worldId uses them. In a database of its own, a match by graph
+   * or predicate sorts all its quads again for each page, which costs far more
+   * than reading everything once.
+   *
+   * It waits for a running ensureSchema and sends no query itself. When nothing
+   * has set up the connection, it answers false.
+   */
+  public async readsNarrowly(): Promise<boolean> {
+    // The caller of ensureSchema gets its error.
+    await this.setup?.catch(() => {});
+    return Boolean(this.worldId && this.connection.worldIndexed);
   }
 
   /** flush resolves once every queued write has committed. */

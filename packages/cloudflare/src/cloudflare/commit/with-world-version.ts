@@ -4,11 +4,8 @@ import type {
 } from "@wazootech/worlds-sqlite/sql-core";
 import type { D1Statement } from "@/cloudflare/d1/d1-connection-driver.ts";
 import { d1StatementWeight } from "@/cloudflare/d1/d1-statement-weight.ts";
-import {
-  buildRaiseVersion,
-  type WorldCondition,
-  type WorldScope,
-} from "./world-version.ts";
+import type { ShapesScope } from "@/cloudflare/shacl/shapes-graph.ts";
+import { buildRaiseVersion, type WorldCondition } from "./world-version.ts";
 
 /**
  * withWorldVersion makes a commit's first statement the one that counts it and
@@ -22,7 +19,7 @@ import {
 export function withWorldVersion(
   driver: SqlCommitDriver<D1Statement>,
   dialect: SqlDialect<D1Statement>,
-  scope: WorldScope,
+  scope: ShapesScope,
   condition: WorldCondition | undefined,
 ): {
   driver: SqlCommitDriver<D1Statement>;

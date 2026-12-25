@@ -1,6 +1,15 @@
 /** SHAPES_GRAPH is the named graph that holds a world's SHACL shapes. */
 export const SHAPES_GRAPH = "https://wazoo.dev/ns/worlds#shapes";
 
+/**
+ * SHAPES_GRAPHS are the two addresses of the shapes graph, the older one first. A
+ * world's shapes are the quads at both of them together. Write to {@link SHAPES_GRAPH}.
+ */
+export const SHAPES_GRAPHS: readonly string[] = [
+  SHAPES_GRAPH,
+  "https://schema.wazoo.dev/ShapesGraph",
+];
+
 /** SH is the namespace of SHACL. */
 export const SH = "http://www.w3.org/ns/shacl#";
 

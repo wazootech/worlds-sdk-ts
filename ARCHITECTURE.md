@@ -220,7 +220,11 @@ shapes. A storage package gives it the patch and a `ShaclSource` that reads the
 world, and commits only if it resolves.
 
 - **Shapes live in the world**, in the named graph
-  `https://wazoo.dev/ns/worlds#shapes`. All other graphs together are the data.
+  `https://wazoo.dev/ns/worlds#shapes`. `https://schema.wazoo.dev/ShapesGraph` is
+  its new address: shapes at either are read as one shapes graph, and all of them
+  are enforced. Our own code still writes the older address
+  ([workspace#134](https://github.com/wazootech/workspace/issues/134)). All other
+  graphs together are the data.
   A shape can't be limited to one named graph: finding the affected nodes
   ignores graphs, and no use so far needs one graph checked alone. If you need
   it, comment on [#378](https://github.com/wazootech/worlds-sdk-ts/issues/378).

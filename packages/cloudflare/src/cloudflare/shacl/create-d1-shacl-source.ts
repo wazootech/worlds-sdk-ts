@@ -3,9 +3,9 @@ import type { ShaclSource } from "@wazootech/worlds-sdk/shacl";
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import { quadFromD1Row } from "@/cloudflare/d1/d1-quad-row.ts";
 import { selectWorldVersion } from "@/cloudflare/commit/world-version.ts";
-import { SHAPES_GRAPH } from "./shapes-graph.ts";
+import { NOT_SHAPES, selectShapes } from "./shapes-graph.ts";
 
-/** MAX_SHAPE_QUADS is how large a world's shapes graph may be. */
+/** MAX_SHAPE_QUADS is how many quads of shapes a world may have, at both addresses together. */
 export const MAX_SHAPE_QUADS = 10_000;
 
 // Values travel as one JSON parameter per statement, which D1 caps at 2 MB.
@@ -33,14 +33,15 @@ export async function readShapes(
 ): Promise<{ shapes: rdfjs.Quad[]; version?: number }> {
   const { connection, worldId, inferenceEnabled } = options;
   const version = selectWorldVersion(options);
-  // The graph is written out because SQLite uses a partial index only for a
-  // condition it can compare with the index's own. One quad over the maximum is
-  // enough to see that there are too many.
+  const stored = selectShapes(
+    { worldId, worldIndexed: connection.worldIndexed },
+    `${COLUMNS}, ${version.sql}`,
+    { columnArgs: version.args, assertedOnly: inferenceEnabled },
+  );
+  // One quad over the maximum is enough to see that there are too many.
   const { rows } = await connection.execute<Record<string, unknown>>({
-    sql: `SELECT ${COLUMNS}, ${version.sql} FROM quads WHERE g = '${SHAPES_GRAPH}'${
-      inferenceEnabled ? " AND derived = 0" : ""
-    }${worldId ? " AND world_id = ?" : ""} LIMIT ${MAX_SHAPE_QUADS + 1}`,
-    args: [...version.args!, ...(worldId ? [worldId] : [])],
+    sql: `${stored.sql} LIMIT ${MAX_SHAPE_QUADS + 1}`,
+    args: stored.args,
   });
   return {
     shapes: rows.map(quadFromD1Row),
@@ -82,7 +83,7 @@ export function createD1ShaclSource(
       `${name} IN (SELECT value FROM json_each(?))`;
     for (const values of groupValues(terms)) {
       const rows = await select(
-        `${predicates ? `${among("p")} AND ` : ""}${among(column)} AND g <> '${SHAPES_GRAPH}'`,
+        `${predicates ? `${among("p")} AND ` : ""}${among(column)} AND ${NOT_SHAPES}`,
         [...(predicates ? [JSON.stringify(predicates)] : []), values],
         limit + 1 - found.length,
       );

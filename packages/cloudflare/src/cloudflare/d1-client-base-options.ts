@@ -59,7 +59,8 @@ export interface InferenceOptions {
 
 /**
  * ShaclOptions controls how writes are checked against the world's SHACL shapes,
- * which are the quads in `https://wazoo.dev/ns/worlds#shapes`.
+ * which are the quads in `https://wazoo.dev/ns/worlds#shapes` and in
+ * `https://schema.wazoo.dev/ShapesGraph`.
  */
 export interface ShaclOptions {
   /** enabled set to false stores every write unchecked. Checking is on by default. */

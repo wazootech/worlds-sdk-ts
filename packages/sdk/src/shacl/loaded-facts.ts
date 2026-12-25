@@ -3,7 +3,7 @@ import type { Patch } from "@/client/quad-store/mod.ts";
 import { ShaclLimitError } from "./shacl-errors.ts";
 import type { ShaclSource } from "./shacl-source.ts";
 import { termKey, tripleKey } from "./triple-index.ts";
-import { SHAPES_GRAPH } from "./vocabulary.ts";
+import { SHAPES_GRAPHS } from "./vocabulary.ts";
 import { WorldState } from "./world-state.ts";
 
 /** LoadedFactsOptions describes the write that a check is for. */
@@ -103,7 +103,7 @@ export class LoadedFacts {
 
 /** isData says whether shapes apply to a quad: the shapes themselves are not checked. */
 export function isData(quad: rdfjs.Quad): boolean {
-  return quad.graph.value !== SHAPES_GRAPH;
+  return !SHAPES_GRAPHS.includes(quad.graph.value);
 }
 
 /** quadKey identifies a quad, graph included: deleting one copy keeps the others. */

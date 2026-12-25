@@ -7,6 +7,7 @@ import {
   InferenceSizeGuardError,
 } from "./inference-limits.ts";
 import { quadKey } from "@/cloudflare/quad-key.ts";
+import { atDerivedGraphs } from "./derived-graphs.ts";
 import { DELETION_FACTOR, type SharedWork } from "./shared-work.ts";
 
 /** DELETION_LISTING is how many times the inferred quads a deletion may list. */
@@ -44,13 +45,16 @@ export interface InferencePlan {
 
   /**
    * derivedToRemove are the quads no longer entailed after the deletions. It
-   * can include the deleted quads; delete them as `derived = 1` rows only.
+   * can include the deleted quads; delete them as `derived = 1` rows only. A
+   * quad of the derived graph is listed at both of its addresses, because the
+   * row can be at either.
    */
   derivedToRemove: rdfjs.Quad[];
 
   /**
    * entailedDeletions are deleted quads that the remaining data still
-   * entails. They stop being asserted but must stay stored, as derived.
+   * entails. They stop being asserted but must stay stored, as derived. A quad
+   * of the derived graph is listed at the address the reasoner writes.
    */
   entailedDeletions: rdfjs.Quad[];
 
@@ -132,18 +136,22 @@ function plan(input: InferencePlanInput, reasoner: Reasoner): InferencePlan {
   // A quad already asserted would be counted twice by the reasoner.
   const fresh = insertions.filter((quad) => !asserted.has(quadKey(quad)));
   // One update lists the quads that only move to another graph, too.
-  const { removed: derivedToRemove, added: derivedToAdd } = reasoner.update(
+  const { removed, added: derivedToAdd } = reasoner.update(
     stored,
     fresh,
     "application",
   );
+  const isEntailed = (quad: rdfjs.Quad) =>
+    quad.predicate.termType === "NamedNode" &&
+    reasoner.has(quad.subject, quad.predicate, quad.object, quad.graph);
 
-  const entailedDeletions = deletions.filter(
-    (quad) =>
-      !asserted.has(quadKey(quad)) &&
-      quad.predicate.termType === "NamedNode" &&
-      reasoner.has(quad.subject, quad.predicate, quad.object, quad.graph),
+  // The other address is also a graph of its own, which can entail the quad alone.
+  const derivedToRemove = removed.flatMap((quad) =>
+    atDerivedGraphs(quad).filter((at) => at === quad || !isEntailed(at)),
   );
+  const entailedDeletions = deletions
+    .filter((quad) => !asserted.has(quadKey(quad)))
+    .flatMap((quad) => atDerivedGraphs(quad).filter(isEntailed));
 
   return {
     derivedToAdd,

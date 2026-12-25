@@ -6,39 +6,41 @@ const WAZOO = "https://schema.wazoo.dev/";
 const IDENTITY = "https://wazoo.dev/identity#";
 
 // Stored worlds can hold the older terms, the ones that replace them, or both.
-// In every list below, the store writes the first term and reads them all. If
-// two terms disagree about a field with one value, the earlier term wins.
-// https://github.com/wazootech/worlds-sdk-ts/issues/484 moves the writes.
+// In every list below, the store writes only the first term and reads them all.
+// Stop reading the others once no stored data has them:
+// https://github.com/wazootech/worlds-sdk-ts/issues/484
 
 /** The types that mark an entity of this store. */
 export const CANONICAL_ENTITY = [
-  `${IDENTITY}CanonicalEntity`,
   `${WAZOO}CanonicalEntity`,
+  `${IDENTITY}CanonicalEntity`,
 ];
 
 /** The predicates of each field. The store leaves all others alone. */
 export const PREDICATES = {
   class: [`${RDF}type`],
-  name: [`${SCHEMA_HTTP}name`, `${SCHEMA}name`],
+  name: [`${SCHEMA}name`, `${SCHEMA_HTTP}name`],
   alias: [`${SKOS}altLabel`],
   aliasUrn: [
-    `${IDENTITY}aliasUrn`,
     `${SCHEMA}identifier`,
     `${SCHEMA_HTTP}identifier`,
+    `${IDENTITY}aliasUrn`,
   ],
-  /** Which URN belongs to which alias, as JSON [alias, URN] pairs. */
-  aliasUrnsJson: [`${IDENTITY}aliasUrnsJson`, `${WAZOO}aliasUrnsJson`],
-  session: [`${IDENTITY}observedIn`, `${WAZOO}observedIn`],
-  embedding: [`${IDENTITY}embeddingJson`, `${WAZOO}embeddingJson`],
-  metadata: [`${IDENTITY}metadataJson`, `${WAZOO}metadata`],
+  /**
+   * Which URN belongs to which alias, as JSON [alias, URN] pairs. The alias is
+   * null for a URN of version 0.2.2 or older, which didn't store its alias.
+   */
+  aliasUrnsJson: [`${WAZOO}aliasUrnsJson`, `${IDENTITY}aliasUrnsJson`],
+  session: [`${WAZOO}observedIn`, `${IDENTITY}observedIn`],
+  embedding: [`${WAZOO}embeddingJson`, `${IDENTITY}embeddingJson`],
+  metadata: [`${WAZOO}metadata`, `${IDENTITY}metadataJson`],
 };
 
 export type Field = keyof typeof PREDICATES;
 
 /**
  * General terms, which anyone can use to give an entity an ID of their own. A
- * value is the store's only if the entity's aliasUrnsJson lists it too. Versions
- * up to 0.2.2 wrote no aliasUrnsJson, so converting their data has to add it.
+ * value is the store's only if the entity's aliasUrnsJson lists it too.
  */
 export const SHARED_PREDICATES = [
   `${SCHEMA}identifier`,

@@ -12,6 +12,9 @@ import {
  */
 export const PAGE_SIZE = 500;
 
+/** Facts in one deleteQuery, which keeps it well below 20,000 characters. */
+export const DELETE_SIZE = 100;
+
 /**
  * Selects one page of the facts of one entity, or of all canonical entities. The
  * engine finds facts by index only for terms that a pattern names itself. With

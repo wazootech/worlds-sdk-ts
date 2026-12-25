@@ -4,6 +4,7 @@ import {
   CANONICAL_ENTITY,
   type Field,
   PREDICATES,
+  sameSchemaOrg,
   SHARED_PREDICATES,
 } from "./worlds-entity-store-terms.ts";
 
@@ -45,7 +46,6 @@ export function factsFromRows(rows: SparqlBinding[]): Fact[] {
     const { entity, predicate, object } = row;
     if (entity.type !== "uri" || predicate.type !== "uri") return [];
     if (object.type !== "uri" && object.type !== "literal") return [];
-    if (CANONICAL_ENTITY.includes(object.value)) return [];
     return {
       entity: entity.value,
       predicate: predicate.value,
@@ -55,48 +55,56 @@ export function factsFromRows(rows: SparqlBinding[]): Fact[] {
   });
 }
 
-/** The values the store keeps for an entity, by field. */
-export function valuesFromEntity(
-  entity: StoredEntity,
-): Record<Field, string[]> {
-  const urns = [...entity.aliases].filter(([, urn]) => urn);
-  const json = (value: unknown) => (value ? [JSON.stringify(value)] : []);
-  return {
-    class: entity.classIri ? [entity.classIri] : [],
-    name: [entity.name],
-    alias: [...entity.aliases.keys()],
-    aliasUrn: [...new Set(urns.map(([, urn]) => urn))],
-    aliasUrnsJson: json(urns.length > 0 ? urns : undefined),
-    session: [...entity.sessions],
-    embedding: json(entity.embedding),
-    metadata: json(entity.metadata),
-  };
-}
-
 /**
  * The facts of one field, the preferred one first. The store writes text without
- * a language, so that comes before a translation that something else added, and
- * then the order of PREDICATES decides. The query has sorted the rest.
+ * a language, so that comes before a translation that something else added. Then
+ * the new terms win if the entity has the new type, which the first write in the
+ * new terms adds, and otherwise the old ones. The query has sorted the rest.
  */
 export function factsOf(field: Field, facts: Fact[]): Fact[] {
   const predicates = PREDICATES[field];
-  const rank = (fact: Fact) =>
-    (fact.language ? predicates.length : 0) +
-    predicates.indexOf(fact.predicate);
+  const isNew = facts.some(({ value }) => value === CANONICAL_ENTITY[0]);
+  const rank = ({ language, predicate }: Fact) => {
+    const index = predicates.indexOf(predicate);
+    return (language ? 10 : 0) + (isNew ? index : -index);
+  };
   const found = facts
     .filter((fact) => predicates.includes(fact.predicate))
     .sort((a, b) => rank(a) - rank(b));
   if (field !== "aliasUrn") return found;
-  const own = new Set(aliasUrnPairs(facts).map(([, urn]) => urn));
+  const own = new Set(pairsOf(facts).map(([, urn]) => urn));
   return found.filter(
     ({ predicate, value }) =>
       !SHARED_PREDICATES.includes(predicate) || own.has(value),
   );
 }
 
+/** An alias and its URN, as aliasUrnsJson stores them. */
+export type AliasUrn = [alias: string | null, urn: string];
+
 /** The [alias, URN] pairs of an entity, the preferred ones first. */
-function aliasUrnPairs(facts: Fact[]): [string, string][] {
-  return jsonOf("aliasUrnsJson", facts).flat() as [string, string][];
+function pairsOf(facts: Fact[]): AliasUrn[] {
+  return jsonOf("aliasUrnsJson", facts).flat() as AliasUrn[];
+}
+
+/** The URNs of an entity that no alias is known for. */
+export function unpairedUrns(facts: Fact[]): string[] {
+  const pairs = pairsOf(facts).filter(([alias]) => alias !== null);
+  const paired = new Set(pairs.map(([, urn]) => urn));
+  const urns = factsOf("aliasUrn", facts).map(({ value }) => value);
+  return [...new Set(urns)].filter((urn) => !paired.has(urn));
+}
+
+/**
+ * The first class of an entity. The order is that of older versions, which wrote
+ * schema.org with http, so an entity with other classes keeps the one it had.
+ */
+function classOf(facts: Fact[]): string | undefined {
+  const [first] = factsOf("class", facts)
+    .filter(({ value }) => !CANONICAL_ENTITY.includes(value))
+    .map(({ value }) => value.replace(/^https:(?=\/\/schema\.org\/)/, "http:"))
+    .sort();
+  return first && sameSchemaOrg(first);
 }
 
 function jsonOf(field: Field, facts: Fact[]) {
@@ -120,7 +128,7 @@ export function entityFromFacts(
   if (name === undefined) return undefined;
   const aliases = values("alias");
   // A Map keeps the last value of a key, and the preferred pair is the first.
-  const urns = new Map(aliasUrnPairs(facts).reverse());
+  const urns = new Map(pairsOf(facts).reverse());
   // Versions up to 0.2.2 didn't store which URN belongs to which alias.
   if (urns.size === 0 && aliases.length === 1) {
     urns.set(aliases[0], values("aliasUrn")[0] ?? "");
@@ -128,7 +136,7 @@ export function entityFromFacts(
   return {
     id,
     name,
-    classIri: values("class")[0],
+    classIri: classOf(facts),
     embedding: jsonOf("embedding", facts)[0],
     aliases: new Map(aliases.map((alias) => [alias, urns.get(alias) ?? ""])),
     sessions: new Set(values("session")),

@@ -7,9 +7,9 @@ import { type StoredEntity, WorldsEntityStore } from "../src/mod.ts";
 const ID = "urn:entity:1";
 const PREFIXES = `
   PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-  PREFIX schema: <http://schema.org/>
+  PREFIX schema: <https://schema.org/>
   PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
-  PREFIX identity: <https://wazoo.dev/identity#>
+  PREFIX wazoo: <https://schema.wazoo.dev/>
 `;
 
 function entity(fields: Partial<StoredEntity> = {}): StoredEntity {
@@ -26,7 +26,7 @@ function entity(fields: Partial<StoredEntity> = {}): StoredEntity {
 }
 
 const full = entity({
-  classIri: "http://schema.org/Person",
+  classIri: "https://schema.org/Person",
   embedding: [0.25, -1, 1e-7],
   aliases: new Map([
     ["melanie", "urn:person:s1/melanie"],
@@ -88,10 +88,10 @@ test("put writes facts that other queries can use", async () => {
   const { store, ask } = setup();
   await store.put(full);
   assert.ok(
-    await ask(`<${ID}> a identity:CanonicalEntity, schema:Person ;
+    await ask(`<${ID}> a wazoo:CanonicalEntity, schema:Person ;
       schema:name "Melanie" ; skos:altLabel "mel", "melanie", "m." ;
-      identity:aliasUrn <urn:person:s1/melanie>, <urn:person:s2/mel> ;
-      identity:observedIn "s1", "s2"`),
+      schema:identifier <urn:person:s1/melanie>, <urn:person:s2/mel> ;
+      wazoo:observedIn "s1", "s2"`),
   );
 });
 
@@ -99,7 +99,7 @@ test("put replaces every field, also with nothing", async () => {
   const { store, ask } = setup();
   const changed = entity({
     name: "Mel",
-    classIri: "http://schema.org/Organization",
+    classIri: "https://schema.org/Organization",
     embedding: [9],
     aliases: new Map([["melanie", "urn:person:s3/melanie"]]),
     sessions: new Set(["s2", "s3"]),

@@ -292,10 +292,10 @@ const sdk = await createCloudflareWorldsSdk({
   it as a derived row.
 - **Named graphs.** Default `"per-graph"`: entailment sees every graph; an
   inferred quad is listed in the graph(s) that entail it alone, else in
-  `https://wazoo.dev/ns/reasoner#derived`. `"union"` lists everything in the
-  default graph. Inferred rows at that graph's new address,
-  `https://schema.wazoo.dev/DerivedGraph`, are also removed when they no longer
-  follow, but nothing writes there yet.
+  `https://schema.wazoo.dev/DerivedGraph`. `"union"` lists everything in the
+  default graph. Inferred rows that earlier versions stored at that graph's older
+  address, `https://wazoo.dev/ns/reasoner#derived`, are also removed when they no
+  longer follow.
 - **Limits.** The reasoner has no serialize/restore, so every commit costs a
   read and run over all asserted quads. The options below bound that. A commit that
   would exceed one fails with `InferenceSizeGuardError`, and nothing of it is
@@ -346,8 +346,8 @@ const sdk = await createCloudflareWorldsSdk({
 ## SHACL shapes
 
 A world can hold its own rules as [SHACL](https://www.w3.org/TR/shacl/) shapes, in
-the named graph `https://wazoo.dev/ns/worlds#shapes`. Its new address,
-`https://schema.wazoo.dev/ShapesGraph`, works the same: shapes at both are one
+the named graph `https://schema.wazoo.dev/ShapesGraph`. Its older address,
+`https://wazoo.dev/ns/worlds#shapes`, works the same: shapes at both are one
 shapes graph, and all of them are enforced. Imports and SPARQL updates that would
 break them are rejected before anything is written. This is on by default and does
 nothing for a world without shapes.

@@ -6,7 +6,7 @@ import type { InferenceOptions } from "@/cloudflare/d1-client-base-options.ts";
 export const PREFIX = `PREFIX ex: <http://example.org/>
 PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
 `;
-export const DERIVED_GRAPH = "https://wazoo.dev/ns/reasoner#derived";
+export const DERIVED_GRAPH = "https://schema.wazoo.dev/DerivedGraph";
 
 export async function setup(inference?: InferenceOptions, worldId?: string) {
   const substrate = await createTestD1();

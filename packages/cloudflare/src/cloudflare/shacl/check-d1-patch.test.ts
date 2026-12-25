@@ -12,7 +12,7 @@ import {
   PERSON_SHAPE,
   withD1,
 } from "./shacl-test-helpers.ts";
-import { SHAPES_GRAPH } from "./shapes-graph.ts";
+import { OLD_SHAPES_GRAPH } from "./shapes-graph.ts";
 
 const ANN = `ex:ann a ex:Person ; ex:name "Ann" .`;
 
@@ -138,8 +138,8 @@ test("the write that makes the shapes too large is refused, and later ones are n
     await world.addShapes(shape("Small", 997));
     await world.update(`INSERT DATA { ex:ann ex:age 4 }`);
     await world.update(`
-      DELETE { GRAPH <${SHAPES_GRAPH}> { ex:Small sh:targetNode ex:none } }
-      INSERT { GRAPH <${SHAPES_GRAPH}> { ex:Small sh:targetNode ex:nobody } }
+      DELETE { GRAPH <${OLD_SHAPES_GRAPH}> { ex:Small sh:targetNode ex:none } }
+      INSERT { GRAPH <${OLD_SHAPES_GRAPH}> { ex:Small sh:targetNode ex:nobody } }
       WHERE {}
     `);
   });
@@ -151,14 +151,14 @@ test("a world that already holds too many shapes takes no writes", async () => {
     await d1.connection.execute({
       sql: `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 10001)
         INSERT INTO quads (quad_id, s, s_type, p, o, o_type, g, g_type)
-        SELECT i, 'urn:' || i, 'NamedNode', 'urn:p', 'urn:o', 'NamedNode', '${SHAPES_GRAPH}', 'NamedNode' FROM n`,
+        SELECT i, 'urn:' || i, 'NamedNode', 'urn:p', 'urn:o', 'NamedNode', '${OLD_SHAPES_GRAPH}', 'NamedNode' FROM n`,
     });
     await rejected(
       () => world.update(`INSERT DATA { ${ANN} }`),
       InvalidShapesError,
     );
     await world.update(
-      `DELETE DATA { GRAPH <${SHAPES_GRAPH}> { <urn:1> <urn:p> <urn:o> } }`,
+      `DELETE DATA { GRAPH <${OLD_SHAPES_GRAPH}> { <urn:1> <urn:p> <urn:o> } }`,
     );
   });
 });
@@ -169,7 +169,7 @@ test("the write that brings a world's first shapes is checked against them", asy
     await rejected(
       () =>
         world.update(
-          `INSERT DATA { ex:bob a ex:Person . GRAPH <${SHAPES_GRAPH}> { ${PERSON_SHAPE} } }`,
+          `INSERT DATA { ex:bob a ex:Person . GRAPH <${OLD_SHAPES_GRAPH}> { ${PERSON_SHAPE} } }`,
         ),
       ShaclViolationError,
     );
@@ -280,7 +280,7 @@ test("what is inferred from shapes is not a shape", async () => {
     // Inference turns ex:atLeast into sh:minCount, which would require a nickname.
     await world.update(`INSERT DATA {
       ex:bob a ex:Person .
-      GRAPH <${SHAPES_GRAPH}> {
+      GRAPH <${OLD_SHAPES_GRAPH}> {
         ex:PersonShape a sh:NodeShape ; sh:targetClass ex:Person ;
           sh:property ex:Nickname .
         ex:Nickname sh:path ex:nickname ; ex:atLeast 1 .

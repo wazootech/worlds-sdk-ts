@@ -1,15 +1,18 @@
 import type { D1Statement } from "@/cloudflare/d1/d1-connection-driver.ts";
 
 /**
- * SHAPES_GRAPH is the named graph that holds a world's SHACL shapes. It is the
- * constant of the same name in `@wazootech/worlds-sdk/shacl`, written out so that
- * a world without shapes never loads the validator.
+ * OLD_SHAPES_GRAPH is the older address of the named graph that holds a world's
+ * SHACL shapes. The index idx_quads_shapes covers it alone.
  */
-export const SHAPES_GRAPH = "https://wazoo.dev/ns/worlds#shapes";
+export const OLD_SHAPES_GRAPH = "https://wazoo.dev/ns/worlds#shapes";
 
-/** SHAPES_GRAPHS are both addresses of that graph, like the SDK's constant. */
+/**
+ * SHAPES_GRAPHS are both addresses of that graph. It is the constant of the same
+ * name in `@wazootech/worlds-sdk/shacl`, written out so that a world without
+ * shapes never loads the validator.
+ */
 export const SHAPES_GRAPHS: readonly string[] = [
-  SHAPES_GRAPH,
+  OLD_SHAPES_GRAPH,
   "https://schema.wazoo.dev/ShapesGraph",
 ];
 
@@ -46,7 +49,7 @@ export function selectShapes(
     // condition it can compare with the index's own. idx_quads_shapes holds the
     // older address alone. Without the world indexes, the other is looked up by its
     // graph: the plus keeps SQLite from looking up the world, and reading all of it.
-    const plus = graph === SHAPES_GRAPH || worldIndexed ? "" : "+";
+    const plus = graph === OLD_SHAPES_GRAPH || worldIndexed ? "" : "+";
     const world = worldId ? ` AND ${plus}world_id = ?` : "";
     return `SELECT ${columns} FROM quads WHERE g = '${graph}'${asserted}${world}`;
   });

@@ -10,7 +10,7 @@ import {
   recordStatements,
   withD1,
 } from "./shacl-test-helpers.ts";
-import { SHAPES_GRAPH, SHAPES_GRAPHS } from "./shapes-graph.ts";
+import { SHAPES_GRAPHS } from "./shapes-graph.ts";
 
 const { namedNode } = DataFactory;
 const ex = (name: string) => namedNode(`http://example.org/${name}`);
@@ -20,8 +20,7 @@ const names = (quads: rdfjs.Quad[]) =>
     .map((text) => text.replaceAll("http://example.org/", ""))
     .sort();
 
-test("the shapes graph is the SDK's", () => {
-  assert.deepStrictEqual(SHAPES_GRAPH, sdk.SHAPES_GRAPH);
+test("the shapes graphs are the SDK's", () => {
   assert.deepStrictEqual(SHAPES_GRAPHS, sdk.SHAPES_GRAPHS);
 });
 

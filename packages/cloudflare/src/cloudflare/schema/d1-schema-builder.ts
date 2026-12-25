@@ -1,4 +1,4 @@
-import { SHAPES_GRAPH } from "@/cloudflare/shacl/shapes-graph.ts";
+import { OLD_SHAPES_GRAPH } from "@/cloudflare/shacl/shapes-graph.ts";
 import { buildChunksQuadIdIndex } from "@wazootech/worlds-sqlite/sql-core";
 import { buildWorldVersionsTable } from "@/cloudflare/commit/world-version.ts";
 import { buildProvenanceTable } from "@wazootech/worlds-sqlite/sql-core";
@@ -82,7 +82,7 @@ export class D1SchemaBuilder {
       "CREATE INDEX IF NOT EXISTS idx_quads_gpso ON quads(g, p, s, o)",
       ...(this.worldId
         ? [
-            `CREATE INDEX IF NOT EXISTS idx_quads_shapes ON quads(world_id) WHERE g = '${SHAPES_GRAPH}'`,
+            `CREATE INDEX IF NOT EXISTS idx_quads_shapes ON quads(world_id) WHERE g = '${OLD_SHAPES_GRAPH}'`,
             ...this.buildWorldIndexes(),
           ]
         : []),

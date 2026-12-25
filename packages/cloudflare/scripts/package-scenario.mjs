@@ -81,7 +81,7 @@ async function checkShapes({ createCloudflareWorldsSdk }, database) {
   });
   await sdk.sparql({
     query: `PREFIX sh: <http://www.w3.org/ns/shacl#> PREFIX : <https://example.org/>
-      INSERT DATA { GRAPH <https://wazoo.dev/ns/worlds#shapes> {
+      INSERT DATA { GRAPH <https://schema.wazoo.dev/ShapesGraph> {
         :DogShape a sh:NodeShape ; sh:targetClass :Dog ; sh:property :DogTag .
         :DogTag sh:path :tag ; sh:minCount 1 ; sh:pattern "^[A-Z]+$" } }`,
   });

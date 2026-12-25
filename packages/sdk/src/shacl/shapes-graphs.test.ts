@@ -28,11 +28,11 @@ async function outcome(stored: string, add: string, remove = "") {
   }
 }
 
-test("the older address is still the one to write", () => {
-  expect(SHAPES_GRAPH).toBe("https://wazoo.dev/ns/worlds#shapes");
+test("the newer address is the one to write", () => {
+  expect(SHAPES_GRAPH).toBe("https://schema.wazoo.dev/ShapesGraph");
   expect([OLD, NEW]).toEqual([
+    "https://wazoo.dev/ns/worlds#shapes",
     SHAPES_GRAPH,
-    "https://schema.wazoo.dev/ShapesGraph",
   ]);
 });
 

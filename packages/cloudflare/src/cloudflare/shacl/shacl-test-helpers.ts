@@ -2,7 +2,7 @@ import { createCloudflareWorldsSdk } from "@/cloudflare/create-cloudflare-sdk.ts
 import type { CloudflareWorldsSdkOptions } from "@/cloudflare/create-cloudflare-sdk.ts";
 import type { D1Statement } from "@/cloudflare/d1/d1-connection-driver.ts";
 import { createTestD1, type TestD1 } from "@/cloudflare/d1-test-substrate.ts";
-import { NOT_SHAPES, SHAPES_GRAPH } from "./shapes-graph.ts";
+import { NOT_SHAPES, OLD_SHAPES_GRAPH } from "./shapes-graph.ts";
 
 export const PREFIXES = `
   PREFIX ex: <http://example.org/>
@@ -32,7 +32,7 @@ export async function openWorld(d1: TestD1, options: WorldOptions = {}) {
   return {
     sdk,
     update,
-    addShapes: (shapes: string, graph = SHAPES_GRAPH) =>
+    addShapes: (shapes: string, graph = OLD_SHAPES_GRAPH) =>
       update(`INSERT DATA { GRAPH <${graph}> { ${shapes} } }`),
     importTurtle: (data: string, mode: "merge" | "replace" = "merge") =>
       sdk.import({

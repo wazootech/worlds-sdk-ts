@@ -8,7 +8,7 @@ import {
   openWorld,
   withD1,
 } from "@/cloudflare/shacl/shacl-test-helpers.ts";
-import { SHAPES_GRAPH } from "@/cloudflare/shacl/shapes-graph.ts";
+import { OLD_SHAPES_GRAPH } from "@/cloudflare/shacl/shapes-graph.ts";
 
 type World = Awaited<ReturnType<typeof openWorld>>;
 type Options = NonNullable<Parameters<typeof openWorld>[1]>;
@@ -122,7 +122,7 @@ test("a write that brings the first shapes is checked with a fact it overlaps", 
         d1,
         (world) =>
           world.update(
-            `INSERT DATA { ex:bo a ex:Person ; ex:name "B" . GRAPH <${SHAPES_GRAPH}> { ${ONE_NAME} } }`,
+            `INSERT DATA { ex:bo a ex:Person ; ex:name "B" . GRAPH <${OLD_SHAPES_GRAPH}> { ${ONE_NAME} } }`,
           ),
         insert('ex:bo ex:name "A"'),
       ),

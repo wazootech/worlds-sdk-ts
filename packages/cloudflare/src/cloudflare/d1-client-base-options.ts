@@ -21,7 +21,7 @@ export interface InferenceOptions {
   /**
    * graphs is the reasoner's named-graph mode. `"per-graph"` (default) lists
    * each entailed quad in the graph(s) that entail it alone, else in
-   * `https://wazoo.dev/ns/reasoner#derived`; `"union"` merges all graphs and
+   * `https://schema.wazoo.dev/DerivedGraph`; `"union"` merges all graphs and
    * lists everything in the default graph.
    */
   graphs?: "per-graph" | "union";

@@ -17,7 +17,7 @@
         "@langchain/textsplitters": "^1.0.1",
         "@rdfjs/types": "^2.0.1",
         "@wazootech/reasoner": "^0.5.0",
-        "@wazootech/sparql-engine": "^0.5.19",
+        "@wazootech/sparql-engine": "^0.5.20",
         "@wazootech/worlds-sdk": "workspace:*",
         "@wazootech/worlds-sqlite": "workspace:*",
         "re2js": "2.11.0",
@@ -36,7 +36,7 @@
       "version": "0.16.13",
       "dependencies": {
         "@rdfjs/types": "^2.0.1",
-        "@wazootech/sparql-engine": "^0.5.19",
+        "@wazootech/sparql-engine": "^0.5.20",
         "@wazootech/worlds-client": "^0.9.0",
         "ai": "^7.0.0",
         "fast-check": "4.11.1",
@@ -78,7 +78,7 @@
         "@langchain/core": "^1.0.0",
         "@langchain/textsplitters": "^1.0.1",
         "@rdfjs/types": "^2.0.1",
-        "@wazootech/sparql-engine": "^0.5.19",
+        "@wazootech/sparql-engine": "^0.5.20",
         "@wazootech/worlds-sdk": "workspace:*",
         "sqlite-vec": "^0.1.9",
       },
@@ -98,7 +98,7 @@
       "name": "@wazootech/tools",
       "version": "0.16.13",
       "dependencies": {
-        "@wazootech/sparql-engine": "^0.5.19",
+        "@wazootech/sparql-engine": "^0.5.20",
         "@wazootech/worlds-sdk": "workspace:*",
         "ai": "^7.0.93",
         "zod": "^4.5.4",
@@ -614,7 +614,7 @@
 
     "@wazootech/reasoner": ["@wazootech/reasoner@0.5.0", "", { "dependencies": { "@rdfjs/types": "^2.0.1", "@wazootech/sparql-engine": "^0.5.19" } }, "sha512-vbAMZg3JTaw6CCVWsjbtXlH57/0BYaRO/nqe1h86WDLWMHPpnrsU81gCh/lipoi6d8TkveHJBONcmoHRmaLuyg=="],
 
-    "@wazootech/sparql-engine": ["@wazootech/sparql-engine@0.5.19", "", { "dependencies": { "@rdfjs/types": "^2.0.1" } }, "sha512-qieGqgZguvxNCU2OtrRJpPJPBBhN7p2898wzay6VllaLhsMQwB2uAZ27sY99R0ZwKPDScsrIIzbmxKmJJSzm1g=="],
+    "@wazootech/sparql-engine": ["@wazootech/sparql-engine@0.5.20", "", { "dependencies": { "@rdfjs/types": "^2.0.1" } }, "sha512-4B10pSb/5ehQ2RAn/I4pPpQ4DhjOypf2kgqPBaJNDHJAPpPCQEnb2GdIqy0OxlTERtBjMZcyNafDi6PEdgryzQ=="],
 
     "@wazootech/tools": ["@wazootech/tools@workspace:packages/tools"],
 

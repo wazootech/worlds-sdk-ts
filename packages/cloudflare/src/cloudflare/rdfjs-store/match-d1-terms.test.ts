@@ -60,6 +60,13 @@ async function open(
         SELECT 'other' || i, 'other-' || (i % 10), ?, 'NamedNode', ?, i, 'Literal', '', 'DefaultGraph' FROM n`,
       args: [SHARED.value, NAME.value],
     });
+    // Another world says the same about some people, in less than a page.
+    await connection.execute({
+      sql: `INSERT INTO quads (quad_id, world_id, s, s_type, p, o, o_type, o_datatype, g, g_type)
+        SELECT 'copy' || quad_id, 'other-copy', s, s_type, p, o, o_type, o_datatype, g, g_type
+        FROM quads WHERE world_id = ? AND p = ? AND s LIKE 'urn:p24_'`,
+      args: [worldId, NAME.value],
+    });
   }
   if (!indexed) {
     for (const sql of D1_WORLD_INDEXES) {
@@ -145,13 +152,26 @@ for (const [kind, opening] of Object.entries(openings)) {
       );
       assert.equal(found.length, 250);
       assert.equal(connection.queries, 3);
-      assert.ok(connection.rowsRead <= 4 * 250, `${connection.rowsRead} rows`);
+      // The 10 are what the other world says about the same people.
+      assert.ok(
+        connection.rowsRead <= 4 * 250 + 10,
+        `${connection.rowsRead} rows`,
+      );
 
       for (const [name, ask] of Object.entries(asks)) {
         const ids = await idsOf(store.matchAny(...ask)!);
         assert.deepEqual(ids, await wantedOf(store, ask), name);
       }
       assert.equal(store.matchAny([ONE, G], null, [ONE, G], null), null);
+      const people = range(3, person);
+      for (const [some, others] of [
+        [[], people],
+        [people, []],
+        [[], null],
+      ]) {
+        const none = store.matchAny(some, null, others, null)!;
+        assert.deepEqual(await idsOf(none), []);
+      }
 
       // A term with many quads, here and in other worlds, comes at the price of
       // a few queries more than reading the pattern once.
@@ -175,15 +195,18 @@ test("matchAny splits terms with much text over several queries", async () => {
     const connection = new BilledConnection(d1.database);
     const store = new D1RdfjsStore({ connection });
     await store.ensureSchema();
-    const long = range(5, (n) => literal(`${n}${"x".repeat(250_000)}`));
-    // One text alone can be over the limit for a query.
-    long.push(literal("y".repeat(700_000)));
+    const long = [
+      ...range(5, (n) => literal(`${n}${"x".repeat(400_000)}`)),
+      // JSON writes these control characters with six bytes, and a line end with two.
+      ...range(2, (n) => literal(`${n}${"\u0001".repeat(290_000)}`)),
+      literal("\n".repeat(1_100_000)),
+    ];
     const insertions = long.map((text) => quad(ONE, NAME, text));
     await store.applyPatch({ insertions, deletions: [] });
     connection.queries = 0;
     const found = await idsOf(store.matchAny(null, NAME, long, null)!);
     assert.deepEqual(found, insertions.map((one) => hashQuad(one)).sort());
-    assert.ok(connection.queries >= 3);
+    assert.ok(connection.queries >= 2);
   } finally {
     await d1.dispose();
   }
@@ -203,6 +226,27 @@ test("matchAny gives a literal of two terms once", async () => {
     const terms = [plain, english];
     const found = await idsOf(store.matchAny(null, NAME, terms, null)!);
     assert.deepEqual(found, insertions.map((one) => hashQuad(one)).sort());
+  } finally {
+    await d1.dispose();
+  }
+});
+
+test("matchAny takes about one query for each term with many quads", async () => {
+  const d1 = await createTestD1();
+  try {
+    const connection = new BilledConnection(d1.database);
+    const store = new D1RdfjsStore({ connection, matchPageSize: PAGE });
+    await store.ensureSchema();
+    const teams = range(20, (index) => namedNode(`urn:team${index}`));
+    const insertions = range(1200, (index) =>
+      quad(person(index), TEAM, teams[index % 20]!),
+    );
+    await store.applyPatch({ insertions, deletions: [] });
+    connection.queries = connection.rowsRead = 0;
+    const found = await idsOf(store.matchAny(null, TEAM, teams, null)!);
+    assert.equal(found.length, 1200);
+    assert.ok(connection.queries <= 23, `${connection.queries} queries`);
+    assert.ok(connection.rowsRead <= 4 * 1200, `${connection.rowsRead} rows`);
   } finally {
     await d1.dispose();
   }

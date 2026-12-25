@@ -10,10 +10,10 @@ import { D1_READ_BYTES, matchD1StoredPages } from "./match-d1-pages.ts";
 import { wholeQuads } from "./whole-quads.ts";
 
 /**
- * MAX_VALUE_LENGTH is how much text one query may name, unless one value has
- * more. A character takes up to 3 bytes, and D1 allows 2 MB for a parameter.
+ * MAX_VALUES_BYTES is how much JSON of values one query may get. D1 allows 2 MB for
+ * a parameter.
  */
-const MAX_VALUE_LENGTH = 600_000;
+const MAX_VALUES_BYTES = 1_500_000;
 
 /** TermsMatch is a pattern with a list of terms at its subject or object. */
 export interface TermsMatch {
@@ -35,6 +35,10 @@ export type MatchAnyTerms = [
 export function termsMatch(
   ...[subjects, predicate, objects, graph]: MatchAnyTerms
 ): TermsMatch | null {
+  if (subjects?.length === 0 || objects?.length === 0) {
+    const pattern = { subject: null, predicate, object: null, graph };
+    return { position: "subject", terms: [], pattern };
+  }
   const [subject = null, ...moreSubjects] = subjects ?? [];
   const [object = null, ...moreObjects] = objects ?? [];
   if (moreSubjects.length > 0 && moreObjects.length > 0) return null;
@@ -59,7 +63,7 @@ export interface TermsRead {
  * the terms and not their type, so it can also give quads of a similar term.
  *
  * A query that finds more rows than it may look at is repeated for fewer terms.
- * If one term alone has more, its quads come page by page. Without the world
+ * If one term alone has more, or too long a text, its quads come page by page. Without the world
  * indexes those pages would go through the whole world, for this term and maybe
  * for the next, so then one read of the whole pattern serves all that are left.
  */
@@ -87,9 +91,7 @@ export async function* matchD1Terms(
       graph,
     );
 
-  let most = limit - 1;
-  for (let next = 0; next < values.length;) {
-    const some = takeValues(values, next, most);
+  const rowsOf = async (some: string[]): Promise<QuadRow[]> => {
     const { rows } = await connection.execute<QuadRow>(
       buildMatchQuadsOfTerms(
         { column, values: some },
@@ -99,18 +101,29 @@ export async function* matchD1Terms(
         direct,
       ),
     );
-    if (rows.length < limit) {
+    return rows;
+  };
+
+  let most = limit - 1;
+  for (let next = 0; next < values.length;) {
+    const some = takeValues(values, next, most);
+    // Pages alone cost less for a single term, as none of its rows is read twice.
+    const paged = some.length === 0 || (values.length === 1 && direct);
+    const rows = paged ? null : await rowsOf(some);
+    if (rows && rows.length < limit) {
       const found = rows.filter((row) => row.id !== null);
       const read = wholeQuads(connection, found, worldId, D1_READ_BYTES);
       for await (const { quad } of read) yield quad;
       next += some.length;
-      most = Math.min(limit - 1, most * 2);
+      // As many terms as nearly fill a query, if they have as many quads as these.
+      const fitting = (0.9 * some.length * limit) / Math.max(1, rows.length);
+      most = Math.min(limit - 1, Math.max(1, Math.floor(fitting)));
     } else if (some.length > 1) {
       most = Math.ceil(some.length / 10);
     } else if (direct) {
       // A row without a datatype can match two of them: "hi" and "hi"@en.
       const seen = new Set<string>();
-      for (const term of byValue.get(some[0]!)!) {
+      for (const term of byValue.get(values[next]!)!) {
         for await (const found of pages({ ...pattern, [position]: term })) {
           if (!seen.has(found.quadId)) yield found.quad;
           seen.add(found.quadId);
@@ -130,14 +143,21 @@ export async function* matchD1Terms(
 /** textOf is the text that a term is stored as. */
 const textOf = (term: rdfjs.Term): string => fromRdfjsTerm(term).value;
 
-/** takeValues takes up to `most` values that fit in one query, and at least one. */
+/**
+ * takeValues takes up to `most` values that fit in one query. It takes none if the
+ * first is too long for that.
+ */
 function takeValues(values: string[], from: number, most: number): string[] {
-  let length = 0;
+  let bytes = 0;
   let end = from;
   while (end < values.length && end - from < most) {
-    length += values[end]!.length;
-    if (end > from && length > MAX_VALUE_LENGTH) break;
+    bytes += jsonBytes(values[end]!);
+    if (bytes > MAX_VALUES_BYTES) break;
     end++;
   }
   return values.slice(from, end);
 }
+
+/** jsonBytes is the size of a value in the JSON that a query gets. */
+const jsonBytes = (value: string): number =>
+  new TextEncoder().encode(JSON.stringify(value)).length + 1;

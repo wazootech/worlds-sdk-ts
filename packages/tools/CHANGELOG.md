@@ -1,5 +1,14 @@
 # @wazootech/tools
 
+## 0.16.14
+
+### Patch Changes
+
+- 0dc9b74: `WorldsEntityStore` writes only the terms of <https://schema.wazoo.dev/> and `https://schema.org/`. Classes such as `http://schema.org/Person` are returned with `https`. The new method `convertTerms` rewrites the entities that a world holds in older terms. Update every app that shares a world first: versions up to 0.16.12 don't see entities in the new terms and would create them again.
+- f964296: `searchWorld` returns 10 results by default, not the search index's 100. The model can still ask for up to 100 with `topK`.
+- Updated dependencies [5893946]
+  - @wazootech/worlds-sdk@0.16.14
+
 ## 0.16.13
 
 ### Patch Changes

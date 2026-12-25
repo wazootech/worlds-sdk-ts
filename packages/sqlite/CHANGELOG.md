@@ -1,5 +1,12 @@
 # @wazootech/worlds-sqlite
 
+## 0.16.14
+
+### Patch Changes
+
+- Updated dependencies [5893946]
+  - @wazootech/worlds-sdk@0.16.14
+
 ## 0.16.13
 
 ### Patch Changes

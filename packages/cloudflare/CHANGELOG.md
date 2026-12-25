@@ -1,5 +1,14 @@
 # @wazootech/worlds-cloudflare
 
+## 0.16.14
+
+### Patch Changes
+
+- 5893946: `SHAPES_GRAPH` is now <https://schema.wazoo.dev/ShapesGraph>, and facts that only several graphs together entail are stored in <https://schema.wazoo.dev/DerivedGraph>. Shapes and inferred facts at the older addresses still work. Update every app that shares a database to 0.16.13 or later first: earlier versions don't check shapes at the new address, and don't remove inferred facts from it.
+- Updated dependencies [5893946]
+  - @wazootech/worlds-sdk@0.16.14
+  - @wazootech/worlds-sqlite@0.16.14
+
 ## 0.16.13
 
 ### Patch Changes

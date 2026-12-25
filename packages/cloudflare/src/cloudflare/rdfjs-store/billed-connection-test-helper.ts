@@ -18,7 +18,7 @@ export class BilledConnection extends D1ConnectionDriver {
   }
 
   public override async execute<Row>({ sql, args }: D1Statement) {
-    const bound = this.billed.prepare(sql).bind(...(args as unknown[]));
+    const bound = this.billed.prepare(sql).bind(...(args ?? []));
     const { results, meta } = (await bound.all()) as unknown as {
       results: Row[];
       meta: { rows_read: number };

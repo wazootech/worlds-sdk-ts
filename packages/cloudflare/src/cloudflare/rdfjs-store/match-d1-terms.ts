@@ -7,13 +7,8 @@ import type {
   QuadRow,
 } from "@/cloudflare/quad-store/d1-quad-sql-types.ts";
 import { D1_READ_BYTES, matchD1StoredPages } from "./match-d1-pages.ts";
+import { takeValues } from "./take-values.ts";
 import { wholeQuads } from "./whole-quads.ts";
-
-/**
- * MAX_VALUES_BYTES is how much JSON of values one query may get. D1 allows 2 MB for
- * a parameter.
- */
-const MAX_VALUES_BYTES = 1_500_000;
 
 /** TermsMatch is a pattern with a list of terms at its subject or object. */
 export interface TermsMatch {
@@ -62,10 +57,12 @@ export interface TermsRead {
  * with about one query for each `matchPageSize` quads. It compares the text of
  * the terms and not their type, so it can also give quads of a similar term.
  *
- * A query that finds more rows than it may look at is repeated for fewer terms.
- * If one term alone has more, or too long a text, its quads come page by page. Without the world
- * indexes those pages would go through the whole world, for this term and maybe
- * for the next, so then one read of the whole pattern serves all that are left.
+ * A query that stops early has read all quads of the terms before the one it
+ * stopped at, so the next query starts there. If all its rows are of that one
+ * term, the quads of the term come page by page, as do those of a term with too
+ * long a text. Without the world indexes those pages would go through the whole
+ * world, for this term and maybe for the next, so then one read of the whole
+ * pattern serves all that are left.
  */
 export async function* matchD1Terms(
   { connection, worldId, matchPageSize }: TermsRead,
@@ -80,7 +77,10 @@ export async function* matchD1Terms(
   const values = [...byValue.keys()];
   const limit = Math.max(1, Math.floor(matchPageSize)) + 1;
   const direct = !worldId || connection.worldIndexed;
-  const pages = ({ subject, predicate, object, graph }: D1QuadPattern) =>
+  const pages = (
+    { subject, predicate, object, graph }: D1QuadPattern,
+    isLarge = false,
+  ) =>
     matchD1StoredPages(
       connection,
       matchPageSize,
@@ -89,6 +89,8 @@ export async function* matchD1Terms(
       predicate,
       object,
       graph,
+      D1_READ_BYTES,
+      isLarge ? 0 : matchPageSize,
     );
 
   const rowsOf = async (some: string[]): Promise<QuadRow[]> => {
@@ -104,27 +106,28 @@ export async function* matchD1Terms(
     return rows;
   };
 
-  let most = limit - 1;
   for (let next = 0; next < values.length;) {
-    const some = takeValues(values, next, most);
+    const some = takeValues(values, next, limit - 1);
     // Pages alone cost less for a single term, as none of its rows is read twice.
     const paged = some.length === 0 || (values.length === 1 && direct);
-    const rows = paged ? null : await rowsOf(some);
-    if (rows && rows.length < limit) {
-      const found = rows.filter((row) => row.id !== null);
-      const read = wholeQuads(connection, found, worldId, D1_READ_BYTES);
-      for await (const { quad } of read) yield quad;
-      next += some.length;
-      // As many terms as nearly fill a query, if they have as many quads as these.
-      const fitting = (0.9 * some.length * limit) / Math.max(1, rows.length);
-      most = Math.min(limit - 1, Math.max(1, Math.floor(fitting)));
-    } else if (some.length > 1) {
-      most = Math.ceil(some.length / 10);
-    } else if (direct) {
+    const rows = paged ? [] : await rowsOf(some);
+    const isWhole = rows.length < limit;
+    const last = rows.reduce((most, row) => Math.max(most, indexOf(row)), 0);
+    const done = paged ? 0 : isWhole ? some.length : last;
+    const found = rows.filter((row) => row.id !== null && indexOf(row) < done);
+    const read = wholeQuads(connection, found, worldId, D1_READ_BYTES);
+    for await (const { quad } of read) yield quad;
+    next += done;
+    const isLarge = !isWhole && rows.every((row) => indexOf(row) === last);
+    if (!paged && !isLarge) continue;
+    if (direct) {
       // A row without a datatype can match two of them: "hi" and "hi"@en.
       const seen = new Set<string>();
       for (const term of byValue.get(values[next]!)!) {
-        for await (const found of pages({ ...pattern, [position]: term })) {
+        for await (const found of pages(
+          { ...pattern, [position]: term },
+          isLarge,
+        )) {
           if (!seen.has(found.quadId)) yield found.quad;
           seen.add(found.quadId);
         }
@@ -140,24 +143,8 @@ export async function* matchD1Terms(
   }
 }
 
+/** indexOf is the index in the query's list of the value that a row was found by. */
+const indexOf = (row: QuadRow): number => Number(row["value_index"]);
+
 /** textOf is the text that a term is stored as. */
 const textOf = (term: rdfjs.Term): string => fromRdfjsTerm(term).value;
-
-/**
- * takeValues takes up to `most` values that fit in one query. It takes none if the
- * first is too long for that.
- */
-function takeValues(values: string[], from: number, most: number): string[] {
-  let bytes = 0;
-  let end = from;
-  while (end < values.length && end - from < most) {
-    bytes += jsonBytes(values[end]!);
-    if (bytes > MAX_VALUES_BYTES) break;
-    end++;
-  }
-  return values.slice(from, end);
-}
-
-/** jsonBytes is the size of a value in the JSON that a query gets. */
-const jsonBytes = (value: string): number =>
-  new TextEncoder().encode(JSON.stringify(value)).length + 1;

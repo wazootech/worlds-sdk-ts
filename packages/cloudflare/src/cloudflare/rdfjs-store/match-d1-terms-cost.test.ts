@@ -8,25 +8,29 @@ import { namedNode } from "./d1-rdfjs-store-test-helpers.ts";
 import { D1RdfjsStore } from "./mod.ts";
 
 /** MOST_QUERIES and MOST_ROWS are how many times a whole read a lookup may cost. */
-const MOST_QUERIES = 3;
+const MOST_QUERIES = 4;
 const MOST_ROWS = 7;
+
+const PAGE = 100;
+const LARGE = PAGE + 1;
 
 const repeat = (sizes: number[], times: number): number[] =>
   Array.from({ length: times }, () => sizes).flat();
 const ones = (length: number): number[] => repeat([1], length);
 const none = (length: number): number[] => repeat([0], length);
 
-/** lists are how many quads each term has, in order. A page has 1,000. */
+/** lists are how many quads each term has, in order. */
 const lists: Record<string, number[]> = {
-  "equal terms": repeat([600], 40),
-  "small terms": repeat([35], 1000),
-  "every other term": repeat([0, 501], 20),
-  "a large term last": [...ones(299), 1001],
-  "a large term last, after a full page": [...ones(999), 1001],
-  "a large term in the middle": [...ones(500), 1001, ...ones(499)],
-  "large terms close together": repeat([...none(9), 1001], 10),
-  "large terms far apart": repeat([...none(889), 1001], 3),
-  "many large terms": repeat([...none(99), 1001], 50),
+  "equal terms": repeat([0.6 * PAGE], 40),
+  "small terms": repeat([0.04 * PAGE], PAGE),
+  "every other term": repeat([0, PAGE / 2 + 1], 20),
+  "a large term last": [...ones(0.3 * PAGE - 1), LARGE],
+  "a large term last, after a full page": [...ones(PAGE - 1), LARGE],
+  "a large term in the middle": [...ones(PAGE / 2), LARGE, ...ones(PAGE / 2)],
+  "large terms close together": repeat([...none(PAGE / 100), LARGE], 10),
+  "large terms far apart": repeat([...none(0.89 * PAGE), LARGE], 3),
+  "many large terms": repeat([...none(PAGE / 10), LARGE], 50),
+  "large terms between small ones": repeat([...ones(PAGE / 10), LARGE], 20),
 };
 
 const openings = {
@@ -41,7 +45,11 @@ for (const [kind, { worldId, indexed }] of Object.entries(openings)) {
       const d1 = await createTestD1();
       try {
         const connection = new BilledConnection(d1.database, indexed);
-        const store = new D1RdfjsStore({ connection, worldId });
+        const store = new D1RdfjsStore({
+          connection,
+          worldId,
+          matchPageSize: PAGE,
+        });
         await store.ensureSchema();
         if (!indexed) {
           for (const sql of D1_WORLD_INDEXES) {

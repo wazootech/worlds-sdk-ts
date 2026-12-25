@@ -31,7 +31,8 @@ export async function* matchD1Pages(
 
 /**
  * matchD1StoredPages is matchD1Pages, yielding each quad with its stored id.
- * `scanLimit` is how many rows an index may take to find a small match.
+ * `scanLimit` is how many rows an index may take to find a small match, or 0 if
+ * the match is known to be larger.
  */
 export async function* matchD1StoredPages(
   connection: D1ConnectionDriver,
@@ -64,13 +65,15 @@ export async function* matchD1StoredPages(
   }
 
   const worldIndexed = Boolean(worldId && connection.worldIndexed);
-  const small = await readSmallMatch({
-    connection,
-    worldId,
-    pattern,
-    scanLimit,
-    readBytes,
-  });
+  const small =
+    scanLimit > 0 &&
+    (await readSmallMatch({
+      connection,
+      worldId,
+      pattern,
+      scanLimit,
+      readBytes,
+    }));
   if (small) {
     yield* whole(small);
     return;

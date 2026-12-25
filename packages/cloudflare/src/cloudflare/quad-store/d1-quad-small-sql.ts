@@ -99,10 +99,12 @@ export function buildMatchQuadsAmong(
  * buildMatchQuadsOfTerms looks up each of the `values` in an index of `column`,
  * and stops at `limit` quads that have one of them and the other terms of the
  * pattern. It returns a row for each: the quad if it is in the world and matches
- * the whole pattern, else one with a null id. So fewer than `limit` rows hold
- * all the matches.
+ * the whole pattern, else one with a null id. `value_index` is the index of its
+ * value. So fewer than `limit` rows hold all the matches, and `limit` rows hold
+ * those of every value before the highest index among them.
  *
- * CROSS JOIN makes SQLite look up each value. `inWorld` is for a database with
+ * CROSS JOIN makes SQLite look up each value, and ORDER BY makes it do so in order.
+ * The rowid of json_each has that order without sorting; its key does not. `inWorld` is for a database with
  * the world indexes, which find only quads of the world.
  */
 export function buildMatchQuadsOfTerms(
@@ -124,11 +126,11 @@ export function buildMatchQuadsOfTerms(
     ...bound.map((one) => `quads.${one.column} = ?`),
   ];
   return {
-    sql: `SELECT ${pageColumns(page.maxRowBytes)}
+    sql: `SELECT value_index, ${pageColumns(page.maxRowBytes)}
       FROM (
-        SELECT CASE WHEN ${conditions.join(" AND ") || "TRUE"} THEN quads.rowid END AS match_row
+        SELECT terms.key AS value_index, CASE WHEN ${conditions.join(" AND ") || "TRUE"} THEN quads.rowid END AS match_row
         FROM json_each(?) AS terms CROSS JOIN quads ON ${lookup.join(" AND ")}
-        LIMIT ${Math.max(1, Math.floor(page.limit))}
+        ORDER BY terms.rowid LIMIT ${Math.max(1, Math.floor(page.limit))}
       ) LEFT JOIN quads ON quads.rowid = match_row`,
     args: [...args, JSON.stringify(values), ...bound.map(({ value }) => value)],
   };

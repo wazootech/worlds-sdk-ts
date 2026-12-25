@@ -126,7 +126,7 @@ async function tryCommit(
   const commit = withWorldVersion(
     recorded.driver,
     recorded.dialect,
-    options,
+    { worldId, worldIndexed: connection.worldIndexed },
     version === undefined ? checked.condition : { version },
   );
   // A wipe deletes the chunk rows whose vector ids are the only record of what to remove from the vector index

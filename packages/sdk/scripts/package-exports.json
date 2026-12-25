@@ -344,6 +344,7 @@
       "DEFAULT_MAX_CHECKED_FACTS",
       "InvalidShapesError",
       "SHAPES_GRAPH",
+      "SHAPES_GRAPHS",
       "ShaclLimitError",
       "ShaclViolationError",
       "createRdfjsShaclSource",

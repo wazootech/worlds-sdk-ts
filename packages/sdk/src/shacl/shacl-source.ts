@@ -2,7 +2,7 @@ import type * as rdfjs from "@rdfjs/types";
 import { DataFactory } from "@wazootech/sparql-engine/data-model";
 import type { RdfjsStoreLike } from "@/client/quad-store/mod.ts";
 import { collectQuadsFromStream } from "@/client/quad-store/rdf-media-transcoder.ts";
-import { SHAPES_GRAPH } from "./vocabulary.ts";
+import { SHAPES_GRAPHS } from "./vocabulary.ts";
 
 const { namedNode } = DataFactory;
 
@@ -12,7 +12,7 @@ const { namedNode } = DataFactory;
  * `limit` quads it may stop: the check is refused either way.
  */
 export interface ShaclSource {
-  /** shapes returns the quads in {@link SHAPES_GRAPH}. */
+  /** shapes returns the quads in all {@link SHAPES_GRAPHS}. */
   shapes(): Promise<rdfjs.Quad[]>;
 
   /** outgoing returns the facts of these subjects, all of them or only some properties. */
@@ -38,7 +38,14 @@ export function createRdfjsShaclSource(
     collectQuadsFromStream(store.match(...pattern));
 
   return {
-    shapes: () => read(null, null, null, namedNode(SHAPES_GRAPH)),
+    async shapes() {
+      const found: rdfjs.Quad[] = [];
+      for (const graph of SHAPES_GRAPHS) {
+        const quads = await read(null, null, null, namedNode(graph));
+        for (const quad of quads) found.push(quad);
+      }
+      return found;
+    },
 
     async outgoing({ subjects, predicates, limit }) {
       const wanted = predicates && new Set(predicates);

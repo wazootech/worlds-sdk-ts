@@ -2,7 +2,10 @@ import type {
   D1ConnectionDriver,
   D1Statement,
 } from "@/cloudflare/d1/d1-connection-driver.ts";
-import { SHAPES_GRAPH } from "@/cloudflare/shacl/shapes-graph.ts";
+import {
+  selectShapes,
+  type ShapesScope,
+} from "@/cloudflare/shacl/shapes-graph.ts";
 
 /**
  * WorldCondition is what a commit relies on when its batch runs: that nothing was
@@ -51,19 +54,16 @@ export async function readWorldVersion(
  * table refuses. SQLite has no other way to stop a batch without a trigger.
  */
 export function buildRaiseVersion(
-  { worldId }: WorldScope,
+  scope: ShapesScope,
   condition?: WorldCondition,
 ): D1Statement {
-  const world = worldId ?? "";
+  const world = scope.worldId ?? "";
+  const shapes = selectShapes(scope, "1");
   const [holds, args] =
     condition === undefined
       ? ["TRUE", []]
       : condition === "no shapes"
-        ? [
-            // Written out, because only then does SQLite use the index of shapes.
-            `NOT EXISTS (SELECT 1 FROM quads WHERE g = '${SHAPES_GRAPH}'${worldId ? " AND world_id = ?" : ""})`,
-            worldId ? [worldId] : [],
-          ]
+        ? [`NOT EXISTS (${shapes.sql})`, shapes.args!]
         : [`${CURRENT_VERSION} = ?`, [world, condition.version]];
   return {
     sql: `INSERT INTO world_versions (world_id, version) VALUES (?, CASE WHEN ${holds} THEN 1 END) ON CONFLICT (world_id) DO UPDATE SET version = version + 1`,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type * as rdfjs from "@rdfjs/types";
 import { DataFactory } from "@wazootech/sparql-engine/data-model";
-import { SHAPES_GRAPH as SDK_SHAPES_GRAPH } from "@wazootech/worlds-sdk/shacl";
+import * as sdk from "@wazootech/worlds-sdk/shacl";
 import { createD1ShaclSource } from "./create-d1-shacl-source.ts";
 import {
   openWorld,
@@ -10,7 +10,7 @@ import {
   recordStatements,
   withD1,
 } from "./shacl-test-helpers.ts";
-import { SHAPES_GRAPH } from "./shapes-graph.ts";
+import { SHAPES_GRAPH, SHAPES_GRAPHS } from "./shapes-graph.ts";
 
 const { namedNode } = DataFactory;
 const ex = (name: string) => namedNode(`http://example.org/${name}`);
@@ -21,7 +21,8 @@ const names = (quads: rdfjs.Quad[]) =>
     .sort();
 
 test("the shapes graph is the SDK's", () => {
-  assert.deepStrictEqual(SHAPES_GRAPH, SDK_SHAPES_GRAPH);
+  assert.deepStrictEqual(SHAPES_GRAPH, sdk.SHAPES_GRAPH);
+  assert.deepStrictEqual(SHAPES_GRAPHS, sdk.SHAPES_GRAPHS);
 });
 
 test("outgoing and incoming read data, never shapes", async () => {
@@ -31,7 +32,8 @@ test("outgoing and incoming read data, never shapes", async () => {
     await world.update(`INSERT DATA {
       ex:a ex:p ex:b ; ex:q ex:c . ex:b ex:p ex:c .
       GRAPH ex:g { ex:a ex:p ex:d }
-      GRAPH <${SHAPES_GRAPH}> { ex:a ex:p ex:c }
+      GRAPH <${SHAPES_GRAPHS[0]}> { ex:a ex:p ex:c }
+      GRAPH <${SHAPES_GRAPHS[1]}> { ex:a ex:p ex:c }
     }`);
     const source = createD1ShaclSource({
       connection: d1.connection,

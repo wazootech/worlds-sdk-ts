@@ -1,4 +1,4 @@
-export { SHAPES_GRAPH } from "./vocabulary.ts";
+export { SHAPES_GRAPH, SHAPES_GRAPHS } from "./vocabulary.ts";
 export { DEFAULT_MAX_CHECKED_FACTS, validateWrite } from "./validate-write.ts";
 export type {
   ValidateWriteRequest,

@@ -40,7 +40,7 @@ export interface ValidateWriteResult {
 
 /**
  * validateWrite rejects when a write would add new violations of the world's own
- * shapes, which are the quads in {@link SHAPES_GRAPH}. Call it before writing.
+ * shapes, which are the quads in {@link SHAPES_GRAPHS}. Call it before writing.
  *
  * It checks only the nodes the write can affect, and reads only the facts those
  * checks look at. A violation is new when the checked node didn't have it before, so

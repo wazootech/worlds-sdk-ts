@@ -17,7 +17,7 @@ import {
   MAX_SHAPE_QUADS,
   readShapes,
 } from "./create-d1-shacl-source.ts";
-import { SHAPES_GRAPH } from "./shapes-graph.ts";
+import { SHAPES_GRAPHS } from "./shapes-graph.ts";
 import type { ShaclViolation } from "@wazootech/worlds-sdk/shacl";
 
 /** ShaclCheck is what a commit's SHACL check found, when the commit may go ahead. */
@@ -99,7 +99,7 @@ export async function checkD1Patch(
 }
 
 function isShape(quad: rdfjs.Quad): boolean {
-  return quad.graph.value === SHAPES_GRAPH;
+  return SHAPES_GRAPHS.includes(quad.graph.value);
 }
 
 function countShapesAfter(

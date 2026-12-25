@@ -8,70 +8,20 @@ import {
   type StoredEntity,
   WorldsEntityStore,
 } from "../src/mod.ts";
-
-const ID = "urn:entity:1";
-const OLD = "https://wazoo.dev/identity#";
-const NEW = "https://schema.wazoo.dev/";
-const RDF_TYPE = "http://www.w3.org/1999/02/22-rdf-syntax-ns#type";
-const ALT_LABEL = "http://www.w3.org/2004/02/skos/core#altLabel";
-const PAIRS = `[["mel","urn:person:s2/mel"],["melanie","urn:person:s1/melanie"]]`;
-
-const melanie: StoredEntity = {
-  id: ID,
-  name: "Melanie",
-  classIri: "http://schema.org/Person",
-  embedding: [0.5, -1],
-  aliases: new Map([
-    ["mel", "urn:person:s2/mel"],
-    ["melanie", "urn:person:s1/melanie"],
-  ]),
-  sessions: new Set(["s1", "s2"]),
-  metadata: { source: "chat" },
-};
-
-type Row = [predicate: string, value: string];
-
-/** What every released version has written for `melanie`. */
-const oldRows: Row[] = [
-  [RDF_TYPE, `${OLD}CanonicalEntity`],
-  [RDF_TYPE, "http://schema.org/Person"],
-  ["http://schema.org/name", "Melanie"],
-  [ALT_LABEL, "mel"],
-  [ALT_LABEL, "melanie"],
-  [`${OLD}aliasUrn`, "urn:person:s1/melanie"],
-  [`${OLD}aliasUrn`, "urn:person:s2/mel"],
-  [`${OLD}aliasUrnsJson`, PAIRS],
-  [`${OLD}observedIn`, "s1"],
-  [`${OLD}observedIn`, "s2"],
-  [`${OLD}embeddingJson`, "[0.5,-1]"],
-  [`${OLD}metadataJson`, `{"source":"chat"}`],
-];
-
-/** The same facts in the terms of https://schema.wazoo.dev/. */
-const newRows: Row[] = [
-  [RDF_TYPE, `${NEW}CanonicalEntity`],
-  [RDF_TYPE, "https://schema.org/Person"],
-  ["https://schema.org/name", "Melanie"],
-  [ALT_LABEL, "mel"],
-  [ALT_LABEL, "melanie"],
-  ["https://schema.org/identifier", "urn:person:s1/melanie"],
-  ["https://schema.org/identifier", "urn:person:s2/mel"],
-  [`${NEW}aliasUrnsJson`, PAIRS],
-  [`${NEW}observedIn`, "s1"],
-  [`${NEW}observedIn`, "s2"],
-  [`${NEW}embeddingJson`, "[0.5,-1]"],
-  [`${NEW}metadata`, `{"source":"chat"}`],
-];
-
-const isUrn = ([predicate]: Row) =>
-  /type$|aliasUrn$|identifier$/.test(predicate);
-const turtle = (rows: Row[], id = ID) =>
-  rows
-    .map((row) => {
-      const value = isUrn(row) ? `<${row[1]}>` : JSON.stringify(row[1]);
-      return `<${id}> <${row[0]}> ${value} .\n`;
-    })
-    .join("");
+import {
+  ALT_LABEL,
+  forms,
+  ID,
+  melanie,
+  NEW,
+  newRows,
+  OLD,
+  oldRows,
+  RDF_TYPE,
+  type Row,
+  sorted,
+  turtle,
+} from "./entity-fixtures.ts";
 
 /** A client over a world with these facts, which counts what it sends. */
 async function world(data = "") {
@@ -104,39 +54,42 @@ async function world(data = "") {
   return { store: new WorldsEntityStore(sdk), sdk, quads, add, writes, rows };
 }
 
-const sorted = (rows: Row[]) => rows.map((row) => row.join(" ")).sort();
-
-test("put writes the same facts as before", async () => {
+test("put writes only the new terms, also for a class with http", async () => {
   const { store, rows } = await world();
-  await store.put(melanie);
-  assert.deepEqual(sorted(rows()), sorted(oldRows));
+  await store.put({ ...melanie, classIri: "http://schema.org/Person" });
+  assert.deepEqual(sorted(rows()), sorted(newRows));
+  assert.deepEqual(await store.get(ID), melanie);
 });
 
-const half = (rows: Row[], rest: number) =>
-  rows.filter((_, index) => index % 2 === rest);
-const forms: Record<string, Row[]> = {
-  "old terms": oldRows,
-  "new terms": newRows,
-  "both terms": [...oldRows, ...newRows],
-  "some facts in each": [...half(oldRows, 0), ...half(newRows, 1)],
-};
-
 for (const [form, stored] of Object.entries(forms)) {
-  const classIri = stored.some(([, value]) => value === melanie.classIri)
-    ? melanie.classIri
-    : "https://schema.org/Person";
-  const expected = { ...melanie, classIri };
-
   test(`${form}: get and list return the entity once`, async () => {
     const { store } = await world(turtle(stored));
-    assert.deepEqual(await store.get(ID), expected);
-    assert.deepEqual(await store.list(), [expected]);
+    assert.deepEqual(await store.get(ID), melanie);
+    assert.deepEqual(await store.list(), [melanie]);
   });
 
-  test(`${form}: putting the same entity sends nothing`, async () => {
-    const { store, writes } = await world(turtle(stored));
+  test(`${form}: putting the same entity leaves only the new terms`, async () => {
+    const { store, writes, rows } = await world(turtle(stored));
     await store.put((await store.get(ID))!);
-    assert.deepEqual(writes, []);
+    assert.deepEqual(sorted(rows()), sorted(newRows));
+    const expected = {
+      "old terms": ["import", "delete"],
+      "new terms": [],
+      "both terms": ["delete"],
+      "some facts in each": ["import", "delete"],
+    }[form];
+    assert.deepEqual(writes, expected);
+    await store.put(melanie);
+    assert.deepEqual(writes, expected);
+  });
+
+  test(`${form}: a change to one field leaves only the new terms`, async () => {
+    const { store, rows } = await world(turtle(stored));
+    await store.put({ ...melanie, name: "Mel" });
+    const changed = newRows.map(([predicate, value]): Row => {
+      return [predicate, value === "Melanie" ? "Mel" : value];
+    });
+    assert.deepEqual(sorted(rows()), sorted(changed));
   });
 
   test(`${form}: put leaves no old value in any term`, async () => {
@@ -154,7 +107,7 @@ for (const [form, stored] of Object.entries(forms)) {
     assert.deepEqual(await store.get(ID), changed);
     const values = rows().map(([, value]) => value);
     for (const [, value] of stored) {
-      const isType = value.endsWith("CanonicalEntity");
+      const isType = value === `${NEW}CanonicalEntity`;
       assert.equal(values.includes(value), isType, value);
     }
     const bare = {
@@ -172,7 +125,7 @@ for (const [form, stored] of Object.entries(forms)) {
     const { store, rows } = await world(turtle(stored) + other);
     await store.delete(ID);
     assert.deepEqual(rows(), []);
-    assert.deepEqual(await store.list(), [{ ...expected, id: "urn:entity:2" }]);
+    assert.deepEqual(await store.list(), [{ ...melanie, id: "urn:entity:2" }]);
   });
 
   for (const scheme of ["http", "https"]) {
@@ -214,43 +167,63 @@ test("a class of another kind still doesn't match", async () => {
   assert.equal(found.matched, false);
 });
 
-test("if the terms disagree, the one that put writes wins, and put removes the other", async () => {
-  const { store, writes, rows } = await world(
-    turtle([
-      [RDF_TYPE, `${NEW}CanonicalEntity`],
-      ["https://schema.org/name", "Anna"],
-      ["http://schema.org/name", "Melanie"],
-      [ALT_LABEL, "mel"],
-      [`${NEW}aliasUrnsJson`, `[["mel","urn:a"]]`],
-      [`${OLD}aliasUrnsJson`, `[["mel","urn:b"]]`],
-      ["https://schema.org/identifier", "urn:a"],
-      [`${OLD}aliasUrn`, "urn:b"],
-      [`${NEW}embeddingJson`, "[1]"],
-      [`${OLD}embeddingJson`, "[2]"],
-      [`${NEW}metadata`, `{"a":1}`],
-      [`${OLD}metadataJson`, `{"b":2}`],
-      [`${NEW}observedIn`, "s1"],
-      [`${OLD}observedIn`, "s2"],
-    ]),
-  );
-  const winner = {
-    id: ID,
-    name: "Melanie",
-    classIri: undefined,
-    embedding: [2],
-    aliases: new Map([["mel", "urn:b"]]),
-    sessions: new Set(["s1", "s2"]),
-    metadata: { b: 2 },
-  };
-  assert.deepEqual(await store.get(ID), winner);
-  await store.put(winner);
-  assert.deepEqual(writes, ["delete"]);
-  assert.deepEqual(await store.get(ID), winner);
-  const values = rows().map(([, value]) => value);
-  for (const lost of ["Anna", `[["mel","urn:a"]]`, "urn:a", "[1]", `{"a":1}`]) {
-    assert.ok(!values.includes(lost), lost);
-  }
-});
+const disagreeing: Row[] = [
+  ["https://schema.org/name", "Anna"],
+  ["http://schema.org/name", "Melanie"],
+  [ALT_LABEL, "mel"],
+  [`${NEW}aliasUrnsJson`, `[["mel","urn:a"]]`],
+  [`${OLD}aliasUrnsJson`, `[["mel","urn:b"]]`],
+  ["https://schema.org/identifier", "urn:a"],
+  [`${OLD}aliasUrn`, "urn:b"],
+  [`${NEW}embeddingJson`, "[1]"],
+  [`${OLD}embeddingJson`, "[2]"],
+  [`${NEW}metadata`, `{"a":1}`],
+  [`${OLD}metadataJson`, `{"b":2}`],
+  [`${NEW}observedIn`, "s1"],
+  [`${OLD}observedIn`, "s2"],
+];
+const [anna, mel] = [
+  { name: "Anna", embedding: [1], urn: "urn:a", metadata: { a: 1 } },
+  { name: "Melanie", embedding: [2], urn: "urn:b", metadata: { b: 2 } },
+];
+
+// The first write in the new terms adds the new type. Without it, only the old
+// terms can come from the store.
+for (const [types, wins, loses] of [
+  [[NEW], anna, mel],
+  [[OLD, NEW], anna, mel],
+  [[OLD], mel, anna],
+] as const) {
+  test(`if the terms disagree, ${wins.name} wins with the types ${types}`, async () => {
+    const marks = types.map((base): Row => [
+      RDF_TYPE,
+      `${base}CanonicalEntity`,
+    ]);
+    const { store, rows } = await world(turtle([...marks, ...disagreeing]));
+    const { urn, ...fields } = wins;
+    const winner = {
+      ...fields,
+      id: ID,
+      classIri: undefined,
+      aliases: new Map([["mel", urn]]),
+      sessions: new Set(["s1", "s2"]),
+    };
+    assert.deepEqual(await store.get(ID), winner);
+    await store.put(winner);
+    assert.deepEqual(await store.get(ID), winner);
+    const left = sorted(rows()).join("\n");
+    for (const lost of [
+      loses.name,
+      loses.urn,
+      `[${loses.embedding}]`,
+      JSON.stringify(loses.metadata),
+      OLD,
+      "http://schema.org/",
+    ]) {
+      assert.ok(!left.includes(lost), lost);
+    }
+  });
+}
 
 for (const scheme of ["http", "https"]) {
   const identifier = `${scheme}://schema.org/identifier`;

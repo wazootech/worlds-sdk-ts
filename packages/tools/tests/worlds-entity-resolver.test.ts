@@ -66,7 +66,7 @@ test("the resolveEntity tool works with a Worlds client", async () => {
   assert.deepEqual(await new WorldsEntityStore(sdk).get(id), {
     id,
     name,
-    classIri: "http://schema.org/Person",
+    classIri: "https://schema.org/Person",
     embedding: undefined,
     aliases: new Map([[alias, "urn:person:s2/melanie"]]),
     sessions: new Set(["s1", "s2"]),
@@ -112,7 +112,7 @@ test("the resolveEntity tool works with a Worlds client", async () => {
   assert.equal(await ask(link), true);
 });
 
-test("a translated name is read and not rewritten", async () => {
+test("a translated name keeps its language", async () => {
   const { store, ask } = await worldWith(
     `; schema:name "Melanie"@en, "メラニー"@ja ; skos:altLabel "Mel"@en`,
   );
@@ -126,12 +126,12 @@ test("a translated name is read and not rewritten", async () => {
     scopedUrn: "urn:person:s1/melanie",
   });
   assert.equal(resolved.id, ID);
+  const name = "<https://schema.org/name>";
   assert.ok(
-    await ask(
-      `schema:name "Melanie"@en, "メラニー"@ja ; skos:altLabel "Mel"@en`,
-    ),
+    await ask(`${name} "Melanie"@en, "メラニー"@ja ; skos:altLabel "Mel"@en`),
   );
-  assert.equal(await ask(`schema:name "Melanie"`), false);
+  assert.equal(await ask(`${name} "Melanie"`), false);
+  assert.equal(await ask("schema:name ?any"), false);
 
   await store.put({ ...stored, name: "Zoë", aliases: new Map() });
   assert.equal((await store.get(ID))?.name, "Zoë");

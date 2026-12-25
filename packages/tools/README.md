@@ -93,11 +93,33 @@ removes outdated ones with a SPARQL update, so its client needs to be allowed to
 do all three. IDs, classes and scoped URNs must be absolute IRIs, such as
 `urn:person:s1/melanie`.
 
-Entities can be stored in two sets of terms: the older ones, which the store still
-writes, and the ones of <https://schema.wazoo.dev/> with `https://schema.org/`.
-The store reads both, also when one entity mixes them. If they disagree about a
-name, embedding, metadata or the URN of an alias, the older term wins. A
-`schema:identifier` that the store didn't write is left alone.
+The store writes the terms of <https://schema.wazoo.dev/>, and schema.org terms with
+`https://schema.org/`. A class such as `http://schema.org/Person` is stored and
+returned as `https://schema.org/Person`. A `schema:identifier` that the store didn't
+write is left alone.
+
+### Entities in older terms
+
+Older versions wrote `https://wazoo.dev/identity#` and `http://schema.org/`. The
+store still reads those, also when one entity mixes them with the new terms, and
+`put` rewrites the entity it stores. To convert all entities of a world:
+
+```typescript
+const converted = await new WorldsEntityStore(worlds).convertTerms();
+```
+
+`converted` is the number of entities that changed. Entity IDs, aliases and what the
+store returns stay the same.
+
+- Versions up to 0.16.12 don't see entities in the new terms and would create them
+  again. First update every app that uses the world.
+- Export the world first, and run this while nothing else writes entities.
+- It is safe to run twice. If it stops part way, run it again. It returns 0 once
+  nothing is left.
+- The version that first read the new terms still writes the older ones. If an app
+  used it after the conversion, update that app and convert again.
+- If an entity has different values in both terms, such as two names, only the one
+  that the store returns is kept.
 
 ## Development
 

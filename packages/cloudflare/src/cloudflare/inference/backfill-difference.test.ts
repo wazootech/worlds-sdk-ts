@@ -105,7 +105,7 @@ test("a backfill removes more stale facts than one read returns, and only its wo
       await d1.connection.execute({
         sql: `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${stale})
           INSERT INTO quads (quad_id, world_id, s, s_type, p, o, o_type, g, g_type, derived)
-          SELECT printf('stale%05d', i), ?, 'urn:s' || i, 'NamedNode', 'urn:p', 'urn:o', 'NamedNode', '', 'DefaultGraph', 1 FROM n`,
+          SELECT printf('%05d-stale', i), ?, 'urn:s' || i, 'NamedNode', 'urn:p', 'urn:o', 'NamedNode', '', 'DefaultGraph', 1 FROM n`,
         args: [worldId],
       });
     }

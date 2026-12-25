@@ -4,13 +4,17 @@ import type {
   D1ConnectionDriver,
   D1Statement,
 } from "@/cloudflare/d1/d1-connection-driver.ts";
-import { DEFAULT_D1_MAX_WRITE_BATCH_SIZE } from "@/cloudflare/d1/d1-batch-executor.ts";
+import { hashQuads } from "@wazootech/worlds-sdk/quad-store";
+import {
+  DEFAULT_D1_MAX_WRITE_BATCH_SIZE,
+  effectiveLookupChunkSize,
+} from "@/cloudflare/d1/d1-batch-executor.ts";
 import {
   buildBulkInsertQuads,
-  buildDeleteAllDerivedQuads,
-  type InsertQuadRow,
+  buildDeleteDerivedQuadsByQuadIds,
+  buildSelectDerivedIdsPage,
 } from "@/cloudflare/quad-store/d1-quad-query-builder.ts";
-import { quadToInsertRow } from "@/cloudflare/d1/d1-quad-row.ts";
+import { buildInsertRow } from "@/cloudflare/d1/d1-quad-row.ts";
 import {
   buildRaiseVersion,
   readWorldVersion,
@@ -19,6 +23,9 @@ import {
 import type { InferenceLimits } from "@/cloudflare/inference/inference-limits.ts";
 import { loadAssertedQuads } from "@/cloudflare/inference/load-asserted-quads.ts";
 import { planInference } from "@/cloudflare/inference/inference-planner.ts";
+
+/** DERIVED_IDS_PAGE_SIZE is how many ids one read returns, about 0.8 MB. */
+const DERIVED_IDS_PAGE_SIZE = 10_000;
 
 /** BackfillScope is what one attempt of a backfill needs. */
 export interface BackfillScope {
@@ -43,7 +50,7 @@ export interface BackfillInferenceReport {
   /** derivedWritten is how many inferred rows exist after the backfill. */
   derivedWritten: number;
 
-  /** derivedRemoved is how many inferred rows were cleared first. */
+  /** derivedRemoved is how many inferred rows were removed because they no longer follow. */
   derivedRemoved: number;
 
   /** inconsistencies are the OWL 2 RL `false` rules the data violates. */
@@ -51,11 +58,12 @@ export interface BackfillInferenceReport {
 }
 
 /**
- * backfillOnce reads the world's version before it reads the asserted quads.
- * Its first batch clears the inferred rows only if nothing was written since,
- * and every later batch counts as a write. When the version at the end isn't
- * the one its own batches made, another write got in between them, and it
- * throws `WorldVersionMovedError` so that the caller runs it again.
+ * backfillOnce reads the world's version before it reads the quads, and writes
+ * only the difference between the inferred rows that are stored and those that
+ * should be. Its first batch applies only if nothing was written since, and
+ * every later batch counts as a write. When the version at the end isn't the
+ * one its own batches made, another write got in between them, and it throws
+ * `WorldVersionMovedError` so that the caller runs it again.
  */
 export async function backfillOnce(
   scope: BackfillScope,
@@ -70,17 +78,14 @@ export async function backfillOnce(
     graphs: scope.graphs,
     limits,
   });
-  const derivedRemoved = await countDerived(connection, worldId);
+  const wanted = inferredById(plan.derivedToAdd, asserted);
+  const stored = await loadDerivedIds(connection, worldId);
+  const stale = [...stored].filter((id) => !wanted.has(id));
 
   const batches = writeBatches(
-    [
-      buildRaiseVersion({ worldId }, { version }),
-      buildDeleteAllDerivedQuads(worldId),
-    ],
-    // OR IGNORE keeps an asserted row asserted when the closure re-derives it.
-    buildBulkInsertQuads(await derivedRows(plan.derivedToAdd, worldId), {
-      orIgnore: true,
-    }),
+    buildRaiseVersion({ worldId }, { version }),
+    // New rows go first, so that a quad that moves to another graph is never gone.
+    [...insertMissing(wanted, stored, worldId), ...deleteStale(stale, worldId)],
     buildRaiseVersion({ worldId }),
   );
   for (const batch of batches) await connection.batch(batch);
@@ -92,51 +97,84 @@ export async function backfillOnce(
   }
   return {
     assertedQuads: asserted.length,
-    derivedWritten: await countDerived(connection, worldId),
-    derivedRemoved,
+    derivedWritten: wanted.size,
+    derivedRemoved: stale.length,
     inconsistencies: plan.inconsistencies,
   };
 }
 
-/** writeBatches puts `first` alone and `rest` in batches that each end with `count`. */
+/**
+ * writeBatches spreads `changes` over full batches: the first one begins with
+ * `check`, and each later one ends with `count`. No changes need no batch.
+ */
 export function writeBatches(
-  first: D1Statement[],
-  rest: D1Statement[],
+  check: D1Statement,
+  changes: D1Statement[],
   count: D1Statement,
 ): D1Statement[][] {
   const size = DEFAULT_D1_MAX_WRITE_BATCH_SIZE - 1;
-  const batches = [first];
-  for (let index = 0; index < rest.length; index += size) {
-    batches.push([...rest.slice(index, index + size), count]);
+  const batches: D1Statement[][] = [];
+  for (let index = 0; index < changes.length; index += size) {
+    const part = changes.slice(index, index + size);
+    batches.push(index === 0 ? [check, ...part] : [...part, count]);
   }
   return batches;
 }
 
-/** derivedRows turns inferred quads into rows, once each. */
-async function derivedRows(
-  quads: readonly rdfjs.Quad[],
-  worldId: string | undefined,
-): Promise<InsertQuadRow[]> {
-  const rows = new Map<string, InsertQuadRow>();
-  for (const quad of quads) {
-    const row = await quadToInsertRow(quad);
-    if (!rows.has(row.quad_id)) {
-      rows.set(row.quad_id, { ...row, world_id: worldId, derived: 1 });
-    }
-  }
-  return [...rows.values()];
+/** inferredById lists the inferred quads once each, without the asserted ones. */
+function inferredById(
+  inferred: readonly rdfjs.Quad[],
+  asserted: readonly rdfjs.Quad[],
+): Map<string, rdfjs.Quad> {
+  const ids = hashQuads([...inferred]);
+  const byId = new Map(inferred.map((quad, index) => [ids[index]!, quad]));
+  for (const id of hashQuads([...asserted])) byId.delete(id);
+  return byId;
 }
 
-/** countDerived counts the world's inferred rows. */
-async function countDerived(
+function insertMissing(
+  wanted: ReadonlyMap<string, rdfjs.Quad>,
+  stored: ReadonlySet<string>,
+  worldId: string | undefined,
+): D1Statement[] {
+  const rows = [...wanted]
+    .filter(([id]) => !stored.has(id))
+    .map(([id, quad]) => ({
+      ...buildInsertRow(quad, id),
+      world_id: worldId,
+      derived: 1 as const,
+    }));
+  // OR IGNORE keeps a quad asserted that another write asserts meanwhile.
+  return buildBulkInsertQuads(rows, { orIgnore: true });
+}
+
+function deleteStale(
+  ids: string[],
+  worldId: string | undefined,
+): D1Statement[] {
+  const size = effectiveLookupChunkSize(undefined, worldId !== undefined);
+  const statements: D1Statement[] = [];
+  for (let index = 0; index < ids.length; index += size) {
+    statements.push(
+      buildDeleteDerivedQuadsByQuadIds(ids.slice(index, index + size), worldId),
+    );
+  }
+  return statements;
+}
+
+/** loadDerivedIds reads the ids of the world's inferred rows. */
+async function loadDerivedIds(
   connection: D1ConnectionDriver,
   worldId: string | undefined,
-): Promise<number> {
-  const { rows } = await connection.execute<{ count: number }>({
-    sql: `SELECT COUNT(*) AS count FROM quads WHERE derived = 1${
-      worldId ? " AND world_id = ?" : ""
-    }`,
-    args: worldId ? [worldId] : [],
-  });
-  return Number(rows[0]?.count ?? 0);
+): Promise<Set<string>> {
+  const ids = new Set<string>();
+  let after = "";
+  for (;;) {
+    const { rows } = await connection.execute<{ quad_id: string }>(
+      buildSelectDerivedIdsPage(after, DERIVED_IDS_PAGE_SIZE, worldId),
+    );
+    for (const row of rows) ids.add(row.quad_id);
+    if (rows.length < DERIVED_IDS_PAGE_SIZE) return ids;
+    after = rows.at(-1)!.quad_id;
+  }
 }

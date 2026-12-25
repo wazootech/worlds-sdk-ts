@@ -14,9 +14,19 @@ import {
 } from "@/cloudflare/shacl/shacl-test-helpers.ts";
 import { backfillInference } from "./backfill-inference.ts";
 
-/** The backfill's write batches: 0 clears the inferred rows, 1 writes the first of them. */
-const CLEAR = 0;
-const FIRST_WRITE = 1;
+/** Enough members of one class that their inferred types take two batches. */
+const MEMBERS = 2_100;
+const members = Array.from(
+  { length: MEMBERS },
+  (_, n) => `ex:m${n} a ex:Dog .`,
+).join("\n");
+
+/** openBoth opens one world twice. Only what `on` writes is reasoned over. */
+async function openBoth(d1: TestD1, worldId?: string) {
+  const off = await openWorld(d1, { worldId });
+  const on = await openWorld(d1, { worldId, inference: { enabled: true } });
+  return { off, on };
+}
 
 /**
  * duringBackfill holds the backfill's `nth` write batch, runs `write` while it
@@ -31,7 +41,11 @@ async function duringBackfill(
   const { database, reached, release } = holdBatch(d1.database, nth);
   const pending = backfillInference({ database, worldId });
   pending.catch(() => {});
-  await Promise.race([reached, pending]);
+  const early = await Promise.race([
+    reached.then(() => false),
+    pending.then(() => true),
+  ]);
+  assert.equal(early, false, "the backfill ended before that batch");
   await write();
   release();
   return await pending;
@@ -39,68 +53,82 @@ async function duringBackfill(
 
 for (const worldId of [undefined, "world-a"]) {
   const scope = worldId ?? "unscoped";
-  const options = { worldId, inference: { enabled: true } };
 
-  test(`a write before the backfill clears keeps its inferred facts (${scope})`, () =>
+  test(`a write before the backfill's first batch keeps its inferred facts (${scope})`, () =>
     withD1(async (d1) => {
-      const world = await openWorld(d1, options);
-      await world.update("INSERT DATA { ex:Dog rdfs:subClassOf ex:Animal }");
-      await duringBackfill(
-        d1,
-        CLEAR,
-        () => world.update("INSERT DATA { ex:rex a ex:Dog }"),
-        worldId,
+      const { off, on } = await openBoth(d1, worldId);
+      await off.update(
+        "INSERT DATA { ex:Dog rdfs:subClassOf ex:Animal . ex:fido a ex:Dog }",
       );
-      assert.ok((await dataRows(d1)).includes("rex type Animal"));
-    }));
-
-  test(`a write between the backfill's batches leaves no stale inferred fact (${scope})`, () =>
-    withD1(async (d1) => {
-      const world = await openWorld(d1, options);
-      await world.update(
-        "INSERT DATA { ex:Dog rdfs:subClassOf ex:Animal . ex:rex a ex:Dog }",
-      );
-      await duringBackfill(
-        d1,
-        FIRST_WRITE,
-        () => world.update("DELETE DATA { ex:rex a ex:Dog }"),
-        worldId,
-      );
-      assert.deepEqual(await dataRows(d1), ["Dog subClassOf Animal"]);
-    }));
-
-  test(`a write between the backfill's batches keeps its inferred facts (${scope})`, () =>
-    withD1(async (d1) => {
-      const world = await openWorld(d1, options);
-      await world.update("INSERT DATA { ex:Dog rdfs:subClassOf ex:Animal }");
       const report = await duringBackfill(
         d1,
-        FIRST_WRITE,
-        () => world.update("INSERT DATA { ex:rex a ex:Dog }"),
+        0,
+        () => on.update("INSERT DATA { ex:rex a ex:Dog }"),
         worldId,
       );
-      assert.ok((await dataRows(d1)).includes("rex type Animal"));
-      assert.deepEqual(report.assertedQuads, 2);
+      const rows = await dataRows(d1);
+      assert.ok(rows.includes("rex type Animal"));
+      assert.ok(rows.includes("fido type Animal"));
+      assert.equal(report.assertedQuads, 3);
     }));
 }
 
+/** The hosted service scopes every world, so these slower tests do too. */
+const WORLD = "world-a";
+
+test(`a write between the backfill's batches leaves no stale inferred fact`, () =>
+  withD1(async (d1) => {
+    const { off, on } = await openBoth(d1, WORLD);
+    await off.importTurtle(`ex:Dog rdfs:subClassOf ex:Animal . ${members}`);
+    // One member of each batch: the second would come back with the held one.
+    const last = MEMBERS - 1;
+    const report = await duringBackfill(
+      d1,
+      1,
+      () => on.update(`DELETE DATA { ex:m0 a ex:Dog . ex:m${last} a ex:Dog }`),
+      WORLD,
+    );
+    const rows = await dataRows(d1);
+    assert.equal(rows.includes("m0 type Animal"), false);
+    assert.equal(rows.includes(`m${last} type Animal`), false);
+    assert.equal(report.derivedWritten, MEMBERS - 2);
+    assert.equal(rows.length, 1 + 2 * (MEMBERS - 2));
+  }));
+
+test(`a write between the backfill's batches keeps its inferred facts`, () =>
+  withD1(async (d1) => {
+    const { off, on } = await openBoth(d1, WORLD);
+    await off.importTurtle(`ex:Dog rdfs:subClassOf ex:Animal . ${members}`);
+    const report = await duringBackfill(
+      d1,
+      1,
+      () => on.update("INSERT DATA { ex:rex a ex:Dog }"),
+      WORLD,
+    );
+    assert.ok((await dataRows(d1)).includes("rex type Animal"));
+    assert.equal(report.derivedWritten, MEMBERS + 1);
+  }));
+
 test("a backfill that a write interrupts every time gives up", () =>
   withD1(async (d1) => {
-    const world = await openWorld(d1, { inference: { enabled: true } });
-    await world.update("INSERT DATA { ex:Dog rdfs:subClassOf ex:Animal }");
+    const { off, on } = await openBoth(d1);
+    await off.update(
+      "INSERT DATA { ex:Dog rdfs:subClassOf ex:Animal . ex:fido a ex:Dog }",
+    );
     let sent = 0;
     const database: D1DatabaseLike = {
       prepare: (sql) => d1.database.prepare(sql),
       exec: (sql) => d1.database.exec(sql),
       batch: async (statements) => {
-        await world.update(`INSERT DATA { ex:dog${sent++} a ex:Dog }`);
+        await on.update(`INSERT DATA { ex:dog${sent++} a ex:Dog }`);
         return await d1.database.batch(statements);
       },
     };
     await assert.rejects(backfillInference({ database }), ConcurrentWriteError);
     assert.equal(sent, MAX_COMMIT_ATTEMPTS);
-    // Nothing was cleared: the commits' own inferred facts are all there.
+    // The backfill wrote nothing, and the commits' own inferred facts are all there.
     const rows = await dataRows(d1);
+    assert.equal(rows.includes("fido type Animal"), false);
     for (let n = 0; n < sent; n++)
       assert.ok(rows.includes(`dog${n} type Animal`));
   }));

@@ -28,15 +28,16 @@ export interface BackfillInferenceOptions {
 /**
  * backfillInference materializes inference for a world that already holds
  * data, which enabling `inference` alone does not do (it only reacts to later
- * writes). It reads every asserted quad, runs the reasoner once, clears the
- * world's inferred rows, and writes the closure. Asserted rows are never
- * touched, and the size guard (`maxAssertedQuads`) applies before any write.
+ * writes). It reads every asserted quad, runs the reasoner once, and compares
+ * the result with the inferred rows that are stored. It adds the missing ones,
+ * then removes those that no longer follow, so a run that finds nothing to
+ * change writes nothing. Asserted rows are never touched, and the size guard
+ * (`maxAssertedQuads`) applies before any write.
  *
  * Writes may go on meanwhile. When one gets in, the backfill runs again with
  * it in view, up to `MAX_COMMIT_ATTEMPTS` times, and then throws
- * `ConcurrentWriteError`. It is idempotent. The clear and the writes are
- * separate D1 batches, so a failure part way leaves a subset of the inferred
- * rows: run it again.
+ * `ConcurrentWriteError`. It is idempotent. Many changes take several D1
+ * batches, so a failure part way leaves some of them undone: run it again.
  */
 export async function backfillInference(
   options: BackfillInferenceOptions,

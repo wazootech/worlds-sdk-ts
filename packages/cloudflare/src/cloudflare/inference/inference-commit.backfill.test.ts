@@ -49,12 +49,12 @@ test("backfillInference materializes inference for data written with it off", as
     });
     assert.deepStrictEqual(Number(asserted.rows[0]!.n), 4);
 
-    // Idempotent: a second run clears and rewrites the same inferred rows.
+    // Idempotent: a second run finds the same inferred rows.
     const again = await backfillInference({
       database: substrate.database,
       worldId: "world-a",
     });
-    assert.deepStrictEqual(again.derivedRemoved, 1);
+    assert.deepStrictEqual(again.derivedRemoved, 0);
     assert.deepStrictEqual(again.derivedWritten, 1);
 
     // Reads see the inference.

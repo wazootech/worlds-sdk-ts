@@ -333,10 +333,11 @@ const sdk = await createCloudflareWorldsSdk({
   Enabling alone does not back-fill: inferred rows appear only for later
   changes. To materialize inference for data already stored, call
   `backfillInference({ database, worldId, inference })`. It runs the reasoner
-  once over the asserted quads, clears the world's inferred rows, writes the
-  closure, and reports counts and inconsistencies. It is idempotent, honors
-  the limits before any write, and never touches asserted rows. The
-  clear and the writes are separate batches, so after a failure run it again.
+  once over the asserted quads, adds the inferred rows that are missing, removes
+  those that no longer follow, and reports counts and inconsistencies. It is
+  idempotent, honors the limits before any write, and never touches asserted
+  rows. A run that finds nothing to change writes nothing. Many changes take
+  several batches, so after a failure run it again.
   Writes may go on while it runs: when one gets in, it runs again (see
   [Simultaneous writes](#simultaneous-writes)).
 - **Inconsistencies.** `backfillInference` returns the reasoner's
@@ -403,7 +404,7 @@ and is planned again, with the other write in view.
 - **Large commits.** One that doesn't fit in a batch checks only before its first
   batch. A write between its batches can still break a shape with it or leave an
   inferred fact wrong.
-- **Backfills.** `backfillInference` clears the inferred rows only if nothing was
+- **Backfills.** `backfillInference` starts to write only if nothing was
   written since it read the world, and each of its later batches counts as a write.
   If the count at the end isn't its own, another write got in, and it runs again.
   After 8 attempts it fails with `ConcurrentWriteError`.

@@ -9,7 +9,6 @@ export {
 } from "./d1-quad-sql-types.ts";
 export type { D1QuadPattern, InsertQuadRow } from "./d1-quad-sql-types.ts";
 export {
-  buildDeleteAllDerivedQuads,
   buildDeleteDerivedQuadsByQuadIds,
   buildDeleteQuadsByQuadIds,
   buildWipeAllGraphDataStatements,
@@ -19,6 +18,7 @@ export {
   buildCountQuadsQuery,
   buildMatchQuadsQuery,
   buildSelectAssertedQuadsPage,
+  buildSelectDerivedIdsPage,
   buildSelectExistingQuadIds,
 } from "./d1-quad-select-sql.ts";
 export { buildBulkInsertQuads, buildInsertQuad } from "./d1-quad-insert-sql.ts";

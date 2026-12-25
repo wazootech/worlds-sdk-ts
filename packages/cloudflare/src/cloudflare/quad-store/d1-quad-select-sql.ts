@@ -116,3 +116,17 @@ export function buildCountQuadsQuery(
       : d1WorldScope(worldId),
   );
 }
+
+/** buildSelectDerivedIdsPage pages the ids of the inferred rows by quad_id. */
+export function buildSelectDerivedIdsPage(
+  afterQuadId: string,
+  limit: number,
+  worldId?: string,
+): { sql: string; args: (string | number)[] } {
+  return {
+    sql: `SELECT quad_id FROM quads WHERE derived = 1 AND quad_id > ?${
+      worldId ? " AND world_id = ?" : ""
+    } ORDER BY quad_id ASC LIMIT ?`,
+    args: [afterQuadId, ...(worldId ? [worldId] : []), limit],
+  };
+}

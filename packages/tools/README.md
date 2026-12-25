@@ -82,6 +82,8 @@ write.
 
 The tools also bound what the model can ask for: `executeSparql` lowers a
 `timeoutMs` above 5000 ms to 5000 ms, and `searchWorld` refuses a `topK` above 100. Both match the hosted Worlds API.
+`searchWorld` returns 10 results unless the model sets `topK`, to keep the
+conversation small.
 
 The identity layer persists canonical entities, aliases, and co-reference links
 through `WorldsEntityStore` when backed by a Worlds SDK client. Canonical IDs

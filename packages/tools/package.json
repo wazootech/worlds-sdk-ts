@@ -1,6 +1,6 @@
 {
   "name": "@wazootech/tools",
-  "version": "0.16.12",
+  "version": "0.16.13",
   "description": "Give a Vercel AI SDK agent tools to search, query, import and export a Worlds knowledge graph, and to keep one ID per person or thing.",
   "keywords": [
     "wazoo",

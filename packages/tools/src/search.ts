@@ -8,6 +8,12 @@ import type {
 import { SEARCH_WORLD_TOOL_DESCRIPTION } from "./descriptions.ts";
 import { z } from "zod";
 
+/**
+ * Results returned when the model doesn't set topK. Everything a tool returns
+ * stays in the conversation, so the default is small and the model can ask for more.
+ */
+const DEFAULT_TOP_K = 10;
+
 /** Candidates fetched for reranking when neither recall nor the request's topK is set. */
 const DEFAULT_RECALL = 50;
 
@@ -54,7 +60,7 @@ export interface SearchWorldOptions {
   /**
    * When provided, results are recalled generously via the SDK search index
    * (topK), reordered by the reranking model, and cut to topN before the tool
-   * returns. Omit to keep the plain pass-through behavior.
+   * returns. Omit to return the results in search order.
    */
   rerank?: SearchWorldRerankOptions;
 }
@@ -88,7 +94,9 @@ export const SearchToolInput = z.object({
     .positive()
     .max(MAX_TOP_K)
     .optional()
-    .describe(`Maximum number of results to return (1 to ${MAX_TOP_K}).`),
+    .describe(
+      `Maximum number of results to return (1 to ${MAX_TOP_K}). Defaults to ${DEFAULT_TOP_K}.`,
+    ),
   minScore: z
     .number()
     .optional()
@@ -118,16 +126,13 @@ export function createSearchWorldTool(
         // Recall stage: when reranking, fetch generously (recall ?? topK ?? 50)
         // so the reranker has room to reorder. include/exclude filters apply at
         // recall time — the reranker never sees filtered-out results.
-        const response = await client.search(
-          rerankOptions
-            ? {
-                ...request,
-                topK: rerankOptions.recall ?? request.topK ?? DEFAULT_RECALL,
-              }
-            : request,
-        );
+        const response = await client.search({
+          ...request,
+          topK: rerankOptions
+            ? (rerankOptions.recall ?? request.topK ?? DEFAULT_RECALL)
+            : (request.topK ?? DEFAULT_TOP_K),
+        });
 
-        // Pass-through: no rerank option, byte-for-byte today's behavior.
         if (!rerankOptions) {
           return { success: true, data: response };
         }

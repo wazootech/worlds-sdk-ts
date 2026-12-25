@@ -114,8 +114,8 @@ test("searchWorld passes the raw response through when no rerank option is given
     results: [searchResult("a", "a-doc", 0.9), searchResult("b", "b-doc", 0.5)],
   });
   assert.deepStrictEqual(res.warning, undefined);
-  // Pass-through must not inject a topK into the request.
-  assert.deepStrictEqual(requests, [{ query: "hello" }]);
+  // Without a topK, the tool asks for 10 results, not the index's own 100.
+  assert.deepStrictEqual(requests, [{ query: "hello", topK: 10 }]);
 });
 
 test("searchWorld reranks and annotates results when configured", async () => {

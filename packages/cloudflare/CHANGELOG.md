@@ -1,5 +1,14 @@
 # @wazootech/worlds-cloudflare
 
+## 0.16.13
+
+### Patch Changes
+
+- 826f5a0: SHACL shapes at `https://schema.wazoo.dev/ShapesGraph` are enforced like those at `https://wazoo.dev/ns/worlds#shapes`, and together with them. The new `SHAPES_GRAPHS` export lists both addresses. Inferred facts stored at `https://schema.wazoo.dev/DerivedGraph` are removed when they no longer follow, like those at `https://wazoo.dev/ns/reasoner#derived`. The older addresses are still the ones written.
+- Updated dependencies [826f5a0]
+  - @wazootech/worlds-sdk@0.16.13
+  - @wazootech/worlds-sqlite@0.16.13
+
 ## 0.16.12
 
 ### Patch Changes

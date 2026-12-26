@@ -130,3 +130,22 @@ export function buildSelectDerivedIdsPage(
     args: [afterQuadId, ...(worldId ? [worldId] : []), limit],
   };
 }
+
+/**
+ * buildCountQuadsUpTo counts the quads matching the pattern, and stops at `limit`.
+ * With a world, it needs the world indexes.
+ */
+export function buildCountQuadsUpTo(
+  pattern: D1QuadPattern,
+  limit: number,
+  worldId?: string,
+): QuadRowQuery {
+  const where = buildD1QuadPatternWhereClause(pattern);
+  const { conditions, args } = worldId
+    ? inWorldIndex(where, pattern, worldId)
+    : where;
+  return {
+    sql: `SELECT COUNT(*) AS count FROM (SELECT 1 FROM quads WHERE ${conditions.join(" AND ")} LIMIT ${limit})`,
+    args,
+  };
+}

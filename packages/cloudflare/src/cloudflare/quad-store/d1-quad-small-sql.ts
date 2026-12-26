@@ -104,8 +104,9 @@ export function buildMatchQuadsAmong(
  * those of every value before the highest index among them.
  *
  * CROSS JOIN makes SQLite look up each value, and ORDER BY makes it do so in order.
- * The rowid of json_each has that order without sorting; its key does not. `inWorld` is for a database with
- * the world indexes, which find only quads of the world.
+ * The rowid of json_each has that order without sorting; its key does not.
+ * `inWorld` is for a database with the world indexes, which find only quads of
+ * the world.
  */
 export function buildMatchQuadsOfTerms(
   { column, values }: { column: "s" | "o"; values: readonly string[] },

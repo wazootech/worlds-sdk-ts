@@ -3,12 +3,13 @@ import test from "node:test";
 import type * as rdfjs from "@rdfjs/types";
 import { DataFactory } from "@wazootech/sparql-engine/data-model";
 import { createTestD1 } from "@/cloudflare/d1-test-substrate.ts";
+import { buildMatchQuadsOfTerms } from "@/cloudflare/quad-store/d1-quad-small-sql.ts";
 import type { TestD1 } from "@/cloudflare/d1-test-substrate.ts";
 import { D1_WORLD_INDEXES } from "@/cloudflare/schema/d1-world-indexes.ts";
 import { hashQuad } from "@wazootech/worlds-sdk/quad-store";
 import { BilledConnection } from "./billed-connection-test-helper.ts";
 import { literal, namedNode } from "./d1-rdfjs-store-test-helpers.ts";
-import type { MatchAnyTerms } from "./match-d1-terms.ts";
+import type { MatchAnyTerms } from "./terms-match.ts";
 import { D1RdfjsStore } from "./mod.ts";
 
 const { quad } = DataFactory;
@@ -250,4 +251,15 @@ test("matchAny takes about one query for each term with many quads", async () =>
   } finally {
     await d1.dispose();
   }
+});
+
+test("a lookup asks for its terms in order", () => {
+  // SQLite happens to give them in order without being asked, so no result shows
+  // it. If that changed, a lookup would lose quads of the terms it leaves for later.
+  const { sql } = buildMatchQuadsOfTerms(
+    { column: "s", values: ["urn:a", "urn:b"] },
+    { subject: null, predicate: NAME, object: null, graph: null },
+    { limit: 10, maxRowBytes: 1000 },
+  );
+  assert.match(sql, /ORDER BY terms\.rowid LIMIT 10\b/);
 });

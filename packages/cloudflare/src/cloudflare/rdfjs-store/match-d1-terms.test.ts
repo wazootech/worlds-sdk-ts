@@ -9,7 +9,7 @@ import { D1_WORLD_INDEXES } from "@/cloudflare/schema/d1-world-indexes.ts";
 import { hashQuad } from "@wazootech/worlds-sdk/quad-store";
 import { BilledConnection } from "./billed-connection-test-helper.ts";
 import { literal, namedNode } from "./d1-rdfjs-store-test-helpers.ts";
-import type { MatchAnyTerms } from "./match-d1-terms.ts";
+import type { MatchAnyTerms } from "./terms-match.ts";
 import { D1RdfjsStore } from "./mod.ts";
 
 const { quad } = DataFactory;

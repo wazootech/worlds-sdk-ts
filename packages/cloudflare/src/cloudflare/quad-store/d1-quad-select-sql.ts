@@ -130,3 +130,20 @@ export function buildSelectDerivedIdsPage(
     args: [afterQuadId, ...(worldId ? [worldId] : []), limit],
   };
 }
+
+/** buildCountQuadsUpTo counts the quads matching the pattern, and stops at `limit`. */
+export function buildCountQuadsUpTo(
+  pattern: D1QuadPattern,
+  limit: number,
+  worldId?: string,
+): QuadRowQuery {
+  const { conditions, args } = buildD1QuadPatternWhereClause(pattern);
+  if (worldId) {
+    conditions.push("world_id = ?");
+    args.push(worldId);
+  }
+  return {
+    sql: `SELECT COUNT(*) AS count FROM (SELECT 1 FROM quads WHERE ${conditions.join(" AND ")} LIMIT ${limit})`,
+    args,
+  };
+}

@@ -28,11 +28,8 @@ import {
   removeMatchedQuads,
 } from "./d1-rdfjs-store-read.ts";
 import { matchD1Pages } from "./match-d1-pages.ts";
-import {
-  type MatchAnyTerms,
-  matchD1Terms,
-  termsMatch,
-} from "./match-d1-terms.ts";
+import { matchD1Terms } from "./match-d1-terms.ts";
+import { type MatchAnyTerms, termsMatch } from "./terms-match.ts";
 
 export type { D1Transaction } from "./d1-rdfjs-transaction.ts";
 

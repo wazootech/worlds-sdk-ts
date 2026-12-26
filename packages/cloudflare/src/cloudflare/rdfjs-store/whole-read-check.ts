@@ -1,5 +1,5 @@
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
-import { buildCountQuadsUpTo } from "@/cloudflare/quad-store/d1-quad-small-sql.ts";
+import { buildCountQuadsUpTo } from "@/cloudflare/quad-store/d1-quad-select-sql.ts";
 import type { D1QuadPattern } from "@/cloudflare/quad-store/d1-quad-sql-types.ts";
 
 /** WholeReadCheckOptions says which pattern a lookup is for, and how it reads. */

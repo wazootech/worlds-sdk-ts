@@ -262,6 +262,25 @@ test("a pattern with a subject and an object is never read whole", async () => {
   });
 });
 
+test("a page size of 0 or with a fraction is rounded", async () => {
+  const facts = [
+    { size: 5, subject: "urn:a" },
+    { size: 40, subject: "urn:a", graph: "urn:other" },
+    { size: 5, subject: "urn:unasked" },
+  ];
+  await withQuads(facts, async (connection) => {
+    for (const matchPageSize of [0, 2.7]) {
+      const store = new D1RdfjsStore({
+        connection,
+        worldId: "w",
+        matchPageSize,
+      });
+      const stream = store.matchAny([namedNode("urn:a")], P, null, GRAPH)!;
+      assert.equal((await collectQuads(stream)).length, 5);
+    }
+  });
+});
+
 test("long texts of other graphs are not fetched", async () => {
   await withQuads([{ size: 1, subject: "urn:a" }], async (connection) => {
     await connection.execute({

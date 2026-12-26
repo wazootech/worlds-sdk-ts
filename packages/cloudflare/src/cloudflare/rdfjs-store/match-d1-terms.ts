@@ -53,7 +53,7 @@ export async function* matchD1Terms(
           connection,
           worldId,
           pattern,
-          pageSize: matchPageSize,
+          pageSize: limit - 1,
         })
       : undefined;
   const pages = (

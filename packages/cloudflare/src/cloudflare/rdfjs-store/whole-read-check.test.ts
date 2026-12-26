@@ -145,3 +145,105 @@ test("a lookup without quads in other graphs counts nothing", async () => {
     assert.ok(!statements.some((sql) => sql.includes("COUNT(*)")));
   });
 });
+
+test("a large term is compared with the pattern, and each quad counted once", async () => {
+  const other = { subject: "urn:a", graph: "urn:other" };
+  for (const predicate of [P, null]) {
+    for (const [unasked, elsewhere, isCheaper] of [
+      [100, 300, true],
+      [100, 190, false],
+      [1000, 1900, false],
+      [0, 100, true],
+    ] as const) {
+      const facts = [{ size: unasked }, { ...other, size: elsewhere }];
+      await withQuads(facts, async (connection) => {
+        const check = new WholeReadCheck({
+          connection,
+          worldId: "w",
+          pattern: { ...pattern, predicate },
+          pageSize: PAGE,
+        });
+        const term = { ...pattern, predicate, subject: namedNode("urn:a") };
+        assert.equal(await check.isCheaperThan(term), isCheaper);
+        const { rowsRead } = connection;
+        const most = unasked + elsewhere + 4 * PAGE;
+        assert.ok(rowsRead <= most, `${rowsRead} rows, of ${most}`);
+      });
+    }
+  }
+});
+
+test("large terms add up, and those that a check counted are not counted again", async () => {
+  const subjects = ["urn:a", "urn:b", "urn:c"];
+  const facts = subjects.map((subject) => ({
+    size: 100,
+    subject,
+    graph: "urn:other",
+  }));
+  await withQuads([{ size: 140 }, ...facts], async (connection) => {
+    const check = new WholeReadCheck({
+      connection,
+      worldId: "w",
+      pattern,
+      pageSize: PAGE,
+    });
+    const answers = [];
+    for (const subject of subjects) {
+      const term = { ...pattern, subject: namedNode(subject) };
+      answers.push(await check.isCheaperThan(term));
+    }
+    // Two quads of other graphs weigh as much as one that is returned.
+    assert.deepEqual(answers, [false, false, true]);
+    // The other rows are those of the counts themselves.
+    const { rowsRead } = connection;
+    assert.ok(rowsRead <= 3 * 100 + 140 + 20 * 3, `${rowsRead} rows`);
+  });
+});
+
+test("a pattern with a subject and an object is never read whole", async () => {
+  const facts = [
+    { size: 1, subject: "urn:a" },
+    { size: 20 * PAGE, subject: "urn:a", graph: "urn:other" },
+  ];
+  await withQuads(facts, async (connection) => {
+    const store = new D1RdfjsStore({
+      connection,
+      worldId: "w",
+      matchPageSize: PAGE,
+    });
+    const statements: string[] = [];
+    const execute = connection.execute.bind(connection);
+    connection.execute = (statement) => {
+      statements.push(statement.sql);
+      return execute(statement);
+    };
+    const objects = Array.from({ length: 30 }, (_, index) =>
+      namedNode(`urn:o${index + 1}`),
+    );
+    const stream = store.matchAny([namedNode("urn:a")], P, objects, GRAPH)!;
+    assert.equal((await collectQuads(stream)).length, 1);
+    assert.ok(!statements.some((sql) => sql.includes("COUNT(*)")));
+  });
+});
+
+test("long texts of other graphs are not fetched", async () => {
+  await withQuads([{ size: 1, subject: "urn:a" }], async (connection) => {
+    await connection.execute({
+      sql: `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60)
+        INSERT INTO quads (quad_id, world_id, s, s_type, p, o, o_type, g, g_type)
+        SELECT 'long' || i, 'w', 'urn:a', 'NamedNode', 'urn:p', i || hex(zeroblob(50000)), 'Literal', 'urn:other', 'NamedNode' FROM n`,
+    });
+    const options = { connection, worldId: "w", matchPageSize: PAGE };
+    const store = new D1RdfjsStore(options);
+    let bytes = 0;
+    const execute = connection.execute.bind(connection);
+    connection.execute = async (statement) => {
+      const result = await execute(statement);
+      bytes += JSON.stringify(result.rows).length;
+      return result as never;
+    };
+    const stream = store.matchAny([namedNode("urn:a")], P, null, GRAPH)!;
+    assert.equal((await collectQuads(stream)).length, 1);
+    assert.ok(bytes < 100_000, `${bytes} bytes`);
+  });
+});

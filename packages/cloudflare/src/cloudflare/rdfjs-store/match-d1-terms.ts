@@ -30,7 +30,7 @@ export interface TermsRead {
  * long a text. Without the world indexes those pages would go through the whole
  * world, for this term and maybe for the next, so then one read of the whole
  * pattern serves all that are left. So it does once the terms turn out to have
- * more quads in other graphs than the pattern has in its own (WholeReadCheck).
+ * far more quads in other graphs than the pattern has in its own (WholeReadCheck).
  */
 export async function* matchD1Terms(
   { connection, worldId, matchPageSize }: TermsRead,
@@ -99,7 +99,10 @@ export async function* matchD1Terms(
   for (let next = 0; next < values.length;) {
     const some = takeValues(values, next, limit - 1);
     // Pages alone cost less for a single term, as none of its rows is read twice.
-    const paged = some.length === 0 || (values.length === 1 && direct);
+    // But they go through all that other graphs of a shared database say about it.
+    const paged =
+      some.length === 0 ||
+      (values.length === 1 && direct && !(check && worldId));
     const rows = paged ? [] : await rowsOf(some);
     const isWhole = rows.length < limit;
     const last = rows.reduce((most, row) => Math.max(most, indexOf(row)), 0);
@@ -109,25 +112,22 @@ export async function* matchD1Terms(
     for await (const { quad } of read) yield quad;
     next += done;
     if (next === values.length) return;
-    const wasted = rows.filter((row) => row.id === null).length;
-    if (await check?.isCheaper(wasted)) return yield* readWhole(next);
     const isLarge = !isWhole && rows.every((row) => indexOf(row) === last);
+    // In a shared database, isCheaperThan counts a large term below.
+    if (!isLarge || !worldId) {
+      const wasted = rows.filter((row) => row.id === null).length;
+      if (await check?.isCheaper(wasted)) return yield* readWhole(next);
+    }
     if (!paged && !isLarge) continue;
     if (!direct) return yield* readWhole(next);
     // A row without a datatype can match two of them: "hi" and "hi"@en.
     const seen = new Set<string>();
     for (const term of byValue.get(values[next]!)!) {
-      // To count the quads of other graphs, the pages have to include them. In a
-      // database of its own, an index finds a term in its graph.
-      const inAll = check && worldId;
-      const one = { ...pattern, [position]: term, graph: inAll ? null : graph };
+      const one = { ...pattern, [position]: term };
+      if (await check?.isCheaperThan(one)) return yield* readWhole(next, seen);
       for await (const { quad, quadId } of pages(one, isLarge)) {
-        if (graph && !graph.equals(quad.graph)) {
-          if (await check?.isCheaper(1)) return yield* readWhole(next, seen);
-        } else {
-          if (!seen.has(quadId)) yield quad;
-          seen.add(quadId);
-        }
+        if (!seen.has(quadId)) yield quad;
+        seen.add(quadId);
       }
     }
     next++;

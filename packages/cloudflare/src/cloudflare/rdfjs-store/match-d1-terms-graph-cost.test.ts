@@ -8,8 +8,8 @@ import { namedNode } from "./d1-rdfjs-store-test-helpers.ts";
 import { D1RdfjsStore } from "./mod.ts";
 
 /**
- * MOST_QUERIES and MOST_ROWS are how many times a whole read a lookup may cost.
- * The dearest is a pattern with a few more quads than WholeReadCheck counted.
+ * MOST_QUERIES and MOST_ROWS are how many times the best way a lookup may cost: a
+ * read of the whole pattern, or one read for each term with many quads.
  */
 const MOST_QUERIES = 5;
 const MOST_ROWS = 8;
@@ -24,6 +24,8 @@ const graphs = {
 interface Case {
   here: number[];
   elsewhere: number[];
+  /** unasked is how many more quads the pattern has. */
+  unasked?: number;
 }
 
 const times = (length: number, size: number): number[] =>
@@ -46,6 +48,16 @@ const cases: Record<string, Case> = {
     here: [...times(PAGE, 1), 3 * PAGE],
     elsewhere: [...times(PAGE, 0), 40 * PAGE],
   },
+  "a term has as many quads elsewhere as the pattern has": {
+    here: [1],
+    elsewhere: [60 * PAGE],
+    unasked: 60 * PAGE,
+  },
+  "a few terms have half as many quads elsewhere each": {
+    here: [1, 1, 1],
+    elsewhere: times(3, 30 * PAGE),
+    unasked: 60 * PAGE,
+  },
 };
 
 for (const [kind, graph] of Object.entries(graphs)) {
@@ -63,11 +75,11 @@ for (const [kind, graph] of Object.entries(graphs)) {
           });
           await store.ensureSchema();
           for (const position of ["subject", "object"] as const) {
-            const { here, elsewhere } = sizes;
+            const { here, elsewhere, unasked = 9 } = sizes;
             // The last term is not asked for.
             await insert(
               connection,
-              [...here, 9],
+              [...here, unasked],
               graph.value,
               position,
               worldId,
@@ -101,16 +113,32 @@ for (const [kind, graph] of Object.entries(graphs)) {
                 ? store.matchAny(terms, predicate, null, graph)!
                 : store.matchAny(null, predicate, terms, graph)!,
             );
+            // A read of each term, for the few cases without many terms.
+            const each = { queries: 0, rows: 0 };
+            for (const term of terms.length > 5 ? [] : terms) {
+              const { queries, rows } = await cost(
+                position === "subject"
+                  ? store.match(term, predicate, null, graph)
+                  : store.match(null, predicate, term, graph),
+              );
+              each.queries += queries;
+              each.rows += rows;
+            }
+            const best =
+              each.queries > 0 && each.rows < whole.rows ? each : whole;
             const unasked = `urn:t${terms.length}`;
             const wanted = whole.found.filter(
               (quad) => !quad.split(" ").includes(unasked),
             );
-            assert.equal(wanted.length, whole.found.length - 9);
+            assert.equal(
+              wanted.length,
+              whole.found.length - (sizes.unasked ?? 9),
+            );
             assert.deepEqual(some.found, wanted, position);
             assert.ok(
-              some.queries <= MOST_QUERIES * whole.queries &&
-                some.rows <= MOST_ROWS * whole.rows,
-              `by ${position}: ${some.queries} queries and ${some.rows} rows, against ${whole.queries} and ${whole.rows}`,
+              some.queries <= MOST_QUERIES * best.queries &&
+                some.rows <= MOST_ROWS * best.rows,
+              `by ${position}: ${some.queries} queries and ${some.rows} rows, against ${best.queries} and ${best.rows}`,
             );
           }
         } finally {

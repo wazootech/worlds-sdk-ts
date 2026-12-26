@@ -54,9 +54,9 @@ async function withQuads(
   }
 }
 
-test("a check counts at each doubling, and only the world's quads", async () => {
+test("a check counts more only when it has to, and only the world's quads", async () => {
   await withQuads(
-    [{ size: PAGE + 1 }, { size: 50, world: "other" }],
+    [{ size: 10 * PAGE }, { size: 50, world: "other" }],
     async (connection) => {
       const check = new WholeReadCheck({
         connection,
@@ -64,18 +64,17 @@ test("a check counts at each doubling, and only the world's quads", async () => 
         pattern,
         pageSize: PAGE,
       });
-      assert.equal(await check.isCheaper(PAGE - 1), false);
-      assert.equal(connection.queries, 0);
-      assert.equal(
-        await check.isCheaper(1),
-        false,
-        "one quad more than wasted",
-      );
-      assert.equal(connection.queries, 1);
-      assert.equal(await check.isCheaper(PAGE - 1), false);
-      assert.equal(connection.queries, 1);
-      assert.equal(await check.isCheaper(1), true);
-      assert.equal(connection.queries, 2);
+      for (const [wasted, isCheaper, queries] of [
+        [PAGE - 1, false, 0],
+        [1, false, 1], // counts four pages
+        [3 * PAGE - 1, false, 1],
+        [1, false, 2], // counts up to 16 pages, and finds 10
+        [6 * PAGE - 1, false, 2],
+        [1, true, 2],
+      ] as const) {
+        assert.equal(await check.isCheaper(wasted), isCheaper);
+        assert.equal(connection.queries, queries);
+      }
     },
   );
 });
@@ -146,57 +145,94 @@ test("a lookup without quads in other graphs counts nothing", async () => {
   });
 });
 
-test("a large term is compared with the pattern, and each quad counted once", async () => {
+// With this page, a query skips 6 quads for the cost of returning one.
+const LARGE_PAGE = 1000;
+
+test("a large term is compared with the pattern", async () => {
   const other = { subject: "urn:a", graph: "urn:other" };
-  for (const predicate of [P, null]) {
-    for (const [unasked, elsewhere, isCheaper] of [
-      [100, 300, true],
-      [100, 190, false],
-      [1000, 1900, false],
-      [0, 100, true],
-    ] as const) {
-      const facts = [{ size: unasked }, { ...other, size: elsewhere }];
-      await withQuads(facts, async (connection) => {
+  for (const [unasked, elsewhere, isCheaper] of [
+    [2000, 11_990, false],
+    [2000, 12_000, true],
+    [5000, 29_990, false],
+    [5000, 30_000, true],
+    [LARGE_PAGE, 1010, true],
+  ] as const) {
+    const facts = [{ size: unasked }, { ...other, size: elsewhere }];
+    await withQuads(facts, async (connection) => {
+      for (const predicate of [P, null]) {
+        connection.rowsRead = 0;
         const check = new WholeReadCheck({
           connection,
           worldId: "w",
           pattern: { ...pattern, predicate },
-          pageSize: PAGE,
+          pageSize: LARGE_PAGE,
         });
         const term = { ...pattern, predicate, subject: namedNode("urn:a") };
         assert.equal(await check.isCheaperThan(term), isCheaper);
         const { rowsRead } = connection;
-        const most = unasked + elsewhere + 4 * PAGE;
+        const most = 2 * (unasked + elsewhere) + 100;
         assert.ok(rowsRead <= most, `${rowsRead} rows, of ${most}`);
-      });
-    }
+      }
+    });
   }
 });
 
-test("large terms add up, and those that a check counted are not counted again", async () => {
+test("large terms add up, with the queries that they take", async () => {
   const subjects = ["urn:a", "urn:b", "urn:c"];
   const facts = subjects.map((subject) => ({
-    size: 100,
+    size: 10_000,
     subject,
     graph: "urn:other",
   }));
-  await withQuads([{ size: 140 }, ...facts], async (connection) => {
+  await withQuads([{ size: 8000 }, ...facts], async (connection) => {
     const check = new WholeReadCheck({
       connection,
       worldId: "w",
       pattern,
-      pageSize: PAGE,
+      pageSize: LARGE_PAGE,
     });
     const answers = [];
     for (const subject of subjects) {
       const term = { ...pattern, subject: namedNode(subject) };
       answers.push(await check.isCheaperThan(term));
     }
-    // Two quads of other graphs weigh as much as one that is returned.
+    // Each costs as much as 3,333 returned quads: a sixth of its own, and two queries.
     assert.deepEqual(answers, [false, false, true]);
-    // The other rows are those of the counts themselves.
-    const { rowsRead } = connection;
-    assert.ok(rowsRead <= 3 * 100 + 140 + 20 * 3, `${rowsRead} rows`);
+    // The pattern is counted to 4,000 and then to its end, and the terms four times.
+    assert.equal(connection.queries, 6);
+  });
+});
+
+test("a switch in the middle of a text gives no quad again", async () => {
+  await withQuads([{ size: 3 * PAGE }], async (connection) => {
+    const languages = ["", "en", "fr", "de", "es", "it"];
+    await connection.execute({
+      sql: `WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 29)
+        INSERT INTO quads (quad_id, world_id, s, s_type, p, o, o_type, o_lang, g, g_type)
+        SELECT 'hi' || i, 'w', 'urn:x' || i, 'NamedNode', 'urn:p', 'hi', 'Literal', NULLIF(json_extract(?, '$[' || (i % 6) || ']'), ''), '', 'DefaultGraph' FROM n`,
+      args: [JSON.stringify(languages)],
+    });
+    const store = new D1RdfjsStore({
+      connection,
+      worldId: "w",
+      matchPageSize: PAGE,
+    });
+    let countedTerms = 0;
+    const execute = connection.execute.bind(connection);
+    connection.execute = (statement) => {
+      const { sql, args = [] } = statement;
+      if (sql.includes("COUNT(*)") && args.includes("hi")) countedTerms++;
+      return execute(statement);
+    };
+    const terms = languages.map((language) =>
+      DataFactory.literal("hi", language || undefined),
+    );
+    const found = await collectQuads(store.matchAny(null, P, terms, GRAPH)!);
+    const subjects = found.map(({ subject }) => subject.value);
+    assert.equal(new Set(subjects).size, 30);
+    assert.equal(subjects.length, 30);
+    // It read some of the terms by themselves, and then the whole pattern.
+    assert.ok(countedTerms > 0 && countedTerms < terms.length);
   });
 });
 

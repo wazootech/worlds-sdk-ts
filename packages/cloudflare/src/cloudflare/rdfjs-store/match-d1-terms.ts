@@ -113,11 +113,8 @@ export async function* matchD1Terms(
     next += done;
     if (next === values.length) return;
     const isLarge = !isWhole && rows.every((row) => indexOf(row) === last);
-    // In a shared database, isCheaperThan counts a large term below.
-    if (!isLarge || !worldId) {
-      const wasted = rows.filter((row) => row.id === null).length;
-      if (await check?.isCheaper(wasted)) return yield* readWhole(next);
-    }
+    const wasted = rows.filter((row) => row.id === null).length;
+    if (await check?.isCheaper(wasted)) return yield* readWhole(next);
     if (!paged && !isLarge) continue;
     if (!direct) return yield* readWhole(next);
     // A row without a datatype can match two of them: "hi" and "hi"@en.

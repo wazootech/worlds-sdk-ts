@@ -1,12 +1,6 @@
 import type { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
-import {
-  buildCountPage,
-  buildCountTermPage,
-  type CountPage,
-} from "@/cloudflare/quad-store/d1-quad-count-sql.ts";
 import { buildCountQuadsUpTo } from "@/cloudflare/quad-store/d1-quad-select-sql.ts";
 import type { D1QuadPattern } from "@/cloudflare/quad-store/d1-quad-sql-types.ts";
-import type { QuadRowQuery } from "@/cloudflare/quad-store/d1-quad-where-sql.ts";
 
 /** WholeReadCheckOptions says which pattern a lookup is for, and how it reads. */
 export interface WholeReadCheckOptions {
@@ -17,60 +11,42 @@ export interface WholeReadCheckOptions {
   pageSize: number;
 }
 
-/** FIRST_PAGES is how many pages of a term the first query counts. Each next one counts twice as many. */
+/** QUERY_ROWS is how many rows a query goes through in the time that one more query takes, on local D1. */
+export const QUERY_ROWS = 5000;
+
+/** FIRST_PAGES is how many pages of the pattern the first count goes through. Each next one goes through GROWTH times as many. */
 const FIRST_PAGES = 4;
-
-/**
- * SKIPPED_PER_READ is how many quads of other graphs to go through rather than return
- * one more. On local D1, six took as long. Fewer keeps the rows that are billed down.
- */
-const SKIPPED_PER_READ = 2;
-
-/** Counts is what one query counted, as d1-quad-count-sql.ts names it. */
-interface Counts {
-  term_count?: number;
-  term_last?: string | null;
-  whole_count: number;
-  whole_last: string | null;
-}
+const GROWTH = 4;
 
 /**
  * WholeReadCheck tells when a lookup by terms should give up and read the whole
  * pattern. No index of a shared database has a term together with its graph, so a
  * lookup goes through what other graphs say about the term too, and that can be far
- * more than the pattern has. This counts the quads of both, but not many more than
- * the cheaper way goes through, and each of them once.
+ * more than the pattern has.
+ *
+ * It compares the cost of both, where a query costs as much as QUERY_ROWS rows. The
+ * unit is a quad that a page returns: its row, and its part of the page's query.
  */
 export class WholeReadCheck {
-  /** wasted is what the lookup spent for nothing so far, in quads returned. */
+  /** wasted is what the lookup spent on quads of other graphs. */
   private wasted = 0;
-  private next: number;
-  /** counted is how many quads of the pattern were counted, up to `last`. */
+  /** counted is how many quads the pattern has, or how many it has at least. */
   private counted = 0;
-  private last: string | null = null;
+  private isAll = false;
+  /** skippedPerQuad is how many quads a query can skip for the cost of returning one. */
+  private readonly skippedPerQuad: number;
 
   public constructor(private readonly options: WholeReadCheckOptions) {
-    this.next = options.pageSize;
+    this.skippedPerQuad = 1 + QUERY_ROWS / options.pageSize;
   }
 
-  /** isCheaper adds `wasted` quads of other graphs, and tells whether to give up. */
+  /** isCheaper adds `wasted` quads that a page returned for nothing, and tells whether to give up. */
   public async isCheaper(wasted: number): Promise<boolean> {
     this.wasted += wasted;
-    if (this.wasted < this.next) return false;
-    this.next = 2 * this.wasted;
-    const { connection, worldId, pattern, pageSize } = this.options;
-    if (worldId) {
-      const whole = this.wholeUpTo(this.wasted + 1);
-
-      await this.count(buildCountPage(whole, worldId));
-      return this.counted <= this.wasted;
-    }
-    // Without a world, each page of the pattern goes through all of its quads.
-    const most = Math.floor(Math.sqrt(this.wasted * pageSize));
-    const { rows } = await connection.execute<{ count: number }>(
-      buildCountQuadsUpTo(pattern, most + 1),
-    );
-    return Number(rows[0]?.count) <= most;
+    if (this.wasted < this.options.pageSize) return false;
+    while (!this.isAll && this.wholeCost() <= this.wasted)
+      await this.countMore();
+    return this.wholeCost() <= this.wasted;
   }
 
   /**
@@ -81,32 +57,43 @@ export class WholeReadCheck {
   public async isCheaperThan(term: D1QuadPattern): Promise<boolean> {
     const { worldId, pageSize } = this.options;
     if (!worldId) return false;
-    const pattern = { ...term, graph: null };
-    let after: string | null = null;
-    for (let limit = FIRST_PAGES * pageSize; ; limit *= 2) {
-      const page = { pattern, after, limit };
-      const whole = this.wholeUpTo(this.wasted);
-      const { term_count, term_last } = await this.count(
-        buildCountTermPage(page, whole, SKIPPED_PER_READ, worldId),
-      );
-      this.wasted += Math.floor(Number(term_count) / SKIPPED_PER_READ);
-      if (this.counted < this.wasted) return true;
-      if (Number(term_count) < limit) return false;
-      after = term_last!;
+    if (this.counted === 0) await this.countMore();
+    while (!this.isAll || this.counted > pageSize) {
+      const left = this.counted - this.wasted;
+      const most = Math.max(0, Math.floor(left * this.skippedPerQuad));
+      const count = await this.count({ ...term, graph: null }, most);
+      if (count < most) {
+        // The term takes a query to count it, and one to read it.
+        this.wasted += (count + 2 * QUERY_ROWS) / this.skippedPerQuad;
+        return false;
+      }
+      if (this.isAll) return true;
+      await this.countMore();
     }
+    return true;
   }
 
-  /** wholeUpTo is the page of the pattern to count until `count` quads are. */
-  private wholeUpTo(count: number): CountPage {
-    const { pattern } = this.options;
-    return { pattern, after: this.last, limit: count - this.counted };
+  /** wholeCost is what a read of the pattern costs, or what it costs at least. */
+  private wholeCost(): number {
+    const { worldId, pageSize } = this.options;
+    // Without a world, each page of the pattern goes through all of its quads.
+    const pages = worldId ? 1 : Math.max(1, this.counted / pageSize);
+    return this.counted * pages;
   }
 
-  private async count(query: QuadRowQuery): Promise<Counts> {
-    const { rows } = await this.options.connection.execute<Counts>(query);
-    const counts = rows[0]!;
-    this.counted += Number(counts.whole_count);
-    this.last = counts.whole_last ?? this.last;
-    return counts;
+  private async countMore(): Promise<void> {
+    const { pattern, pageSize } = this.options;
+    const most = Math.max(FIRST_PAGES * pageSize, GROWTH * this.counted);
+    this.counted = await this.count(pattern, most);
+    this.isAll = this.counted < most;
+  }
+
+  private async count(pattern: D1QuadPattern, most: number): Promise<number> {
+    if (most === 0) return 0;
+    const { connection, worldId } = this.options;
+    const { rows } = await connection.execute<{ count: number }>(
+      buildCountQuadsUpTo(pattern, most, worldId),
+    );
+    return Number(rows[0]?.count);
   }
 }

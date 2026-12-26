@@ -6,13 +6,13 @@ import { createTestD1 } from "@/cloudflare/d1-test-substrate.ts";
 import { BilledConnection } from "./billed-connection-test-helper.ts";
 import { namedNode } from "./d1-rdfjs-store-test-helpers.ts";
 import { D1RdfjsStore } from "./mod.ts";
+import { QUERY_ROWS } from "./whole-read-check.ts";
 
 /**
- * MOST_QUERIES and MOST_ROWS are how many times the best way a lookup may cost: a
- * read of the whole pattern, or one read for each term with many quads.
+ * MOST_COST is how many times the cheaper way a lookup may cost: a read of the whole
+ * pattern, or one read for each term. A query costs as much as QUERY_ROWS rows.
  */
-const MOST_QUERIES = 5;
-const MOST_ROWS = 8;
+const MOST_COST = 4;
 
 const PAGE = 100;
 const graphs = {
@@ -113,9 +113,8 @@ for (const [kind, graph] of Object.entries(graphs)) {
                 ? store.matchAny(terms, predicate, null, graph)!
                 : store.matchAny(null, predicate, terms, graph)!,
             );
-            // A read of each term, for the few cases without many terms.
             const each = { queries: 0, rows: 0 };
-            for (const term of terms.length > 5 ? [] : terms) {
+            for (const term of terms) {
               const { queries, rows } = await cost(
                 position === "subject"
                   ? store.match(term, predicate, null, graph)
@@ -124,8 +123,9 @@ for (const [kind, graph] of Object.entries(graphs)) {
               each.queries += queries;
               each.rows += rows;
             }
-            const best =
-              each.queries > 0 && each.rows < whole.rows ? each : whole;
+            const costs = [some, whole, each].map(
+              ({ queries, rows }) => queries * QUERY_ROWS + rows,
+            );
             const unasked = `urn:t${terms.length}`;
             const wanted = whole.found.filter(
               (quad) => !quad.split(" ").includes(unasked),
@@ -136,9 +136,8 @@ for (const [kind, graph] of Object.entries(graphs)) {
             );
             assert.deepEqual(some.found, wanted, position);
             assert.ok(
-              some.queries <= MOST_QUERIES * best.queries &&
-                some.rows <= MOST_ROWS * best.rows,
-              `by ${position}: ${some.queries} queries and ${some.rows} rows, against ${best.queries} and ${best.rows}`,
+              costs[0] <= MOST_COST * Math.min(costs[1], costs[2]),
+              `by ${position}: ${costs}`,
             );
           }
         } finally {

@@ -64,6 +64,14 @@ for (const [name, request] of Object.entries(requests)) {
   });
 }
 
+test("it waits before it sends a request again", async () => {
+  const { database } = failing(1, DROPPED);
+  const start = performance.now();
+  await requests.all!(retryDroppedConnections(database));
+  // A timer may fire a little early.
+  assert.ok(performance.now() - start >= 20);
+});
+
 test("a batch of wrapped statements reaches the real database", async () => {
   const d1 = await createTestD1();
   try {

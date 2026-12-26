@@ -60,11 +60,7 @@ async function retry<T>(
 
 /** isDropped tells a lost connection from an error that the database reports. */
 function isDropped(error: unknown): boolean {
-  return (
-    error instanceof Error &&
-    ((error as { code?: unknown }).code === "ECONNRESET" ||
-      error.message.startsWith("ECONNRESET"))
-  );
+  return error instanceof Error && error.message.startsWith("ECONNRESET");
 }
 
 function sleep(ms: number): Promise<void> {

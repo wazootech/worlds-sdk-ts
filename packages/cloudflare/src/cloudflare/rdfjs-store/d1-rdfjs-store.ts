@@ -28,8 +28,21 @@ import {
   removeMatchedQuads,
 } from "./d1-rdfjs-store-read.ts";
 import { matchD1Pages } from "./match-d1-pages.ts";
+import {
+  type MatchAnyTerms,
+  matchD1Terms,
+  termsMatch,
+} from "./match-d1-terms.ts";
 
 export type { D1Transaction } from "./d1-rdfjs-transaction.ts";
+
+/** MatchTerms are the arguments of match(), where null or nothing matches any term. */
+type MatchTerms = [
+  subject?: rdfjs.Term | null,
+  predicate?: rdfjs.Term | null,
+  object?: rdfjs.Term | null,
+  graph?: rdfjs.Term | null,
+];
 
 /**
  * D1RdfjsStoreOptions configures D1RdfjsStore.
@@ -251,31 +264,27 @@ export class D1RdfjsStore implements rdfjs.Store<rdfjs.Quad> {
     );
   }
 
+  /**
+   * matchAny is match() for any of a list of subjects or of objects, which it
+   * looks up together (see matchD1Terms). The SPARQL engine joins with it. It
+   * returns null for two lists with several terms each, and may also give quads
+   * whose term has the same text and another type.
+   */
+  public matchAny(...lists: MatchAnyTerms): AsyncQuadStream | null {
+    const { connection, worldId, matchPageSize } = this;
+    const match = termsMatch(...lists);
+    const read = { connection, worldId, matchPageSize };
+    return match && new AsyncQuadStream(() => matchD1Terms(read, match));
+  }
+
   /** getQuads collects the matching quads into an array. */
-  public getQuads(
-    subject?: rdfjs.Term | null,
-    predicate?: rdfjs.Term | null,
-    object?: rdfjs.Term | null,
-    graph?: rdfjs.Term | null,
-  ): Promise<rdfjs.Quad[]> {
-    return collectQuads(this.match(subject, predicate, object, graph));
+  public getQuads(...pattern: MatchTerms): Promise<rdfjs.Quad[]> {
+    return collectQuads(this.match(...pattern));
   }
 
   /** countQuads returns the number of quads matching the pattern. */
-  public countQuads(
-    subject?: rdfjs.Term | null,
-    predicate?: rdfjs.Term | null,
-    object?: rdfjs.Term | null,
-    graph?: rdfjs.Term | null,
-  ): Promise<number> {
-    return countD1Matches(
-      this.connection,
-      this.worldId,
-      subject,
-      predicate,
-      object,
-      graph,
-    );
+  public countQuads(...pattern: MatchTerms): Promise<number> {
+    return countD1Matches(this.connection, this.worldId, ...pattern);
   }
 
   /**

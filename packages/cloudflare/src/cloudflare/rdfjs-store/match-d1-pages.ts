@@ -8,7 +8,7 @@ import {
 } from "@/cloudflare/quad-store/d1-quad-page-sql.ts";
 import type { QuadRow as Row } from "@/cloudflare/quad-store/d1-quad-sql-types.ts";
 import { readSmallMatch } from "./read-small-match.ts";
-import { quadFromD1Row } from "@/cloudflare/d1/d1-quad-row.ts";
+import { type StoredQuad, wholeQuads } from "./whole-quads.ts";
 
 /**
  * D1_READ_BYTES is the most bytes of text that one query of a read returns,
@@ -16,18 +16,7 @@ import { quadFromD1Row } from "@/cloudflare/d1/d1-quad-row.ts";
  */
 export const D1_READ_BYTES = 4_000_000;
 
-/** MAX_IDS is the most rows one query looks up, so that their ids fit in a parameter. */
-const MAX_IDS = 1000;
-
-/** StoredQuad is a quad read back from D1 with the id it was stored under. */
-export interface StoredQuad {
-  /**
-   * quadId is the stored `quad_id`. Prefer it to hashing `quad`: a row keeps no
-   * text direction, so the quad read back may hash to a different id.
-   */
-  quadId: string;
-  quad: rdfjs.Quad;
-}
+export type { StoredQuad } from "./whole-quads.ts";
 
 /**
  * matchD1Pages keyset-pages the quads matching a pattern, in the order of their
@@ -42,7 +31,8 @@ export async function* matchD1Pages(
 
 /**
  * matchD1StoredPages is matchD1Pages, yielding each quad with its stored id.
- * `scanLimit` is how many rows an index may take to find a small match.
+ * `scanLimit` is how many rows an index may take to find a small match, or 0 if
+ * the match is known to be larger.
  */
 export async function* matchD1StoredPages(
   connection: D1ConnectionDriver,
@@ -62,13 +52,8 @@ export async function* matchD1StoredPages(
     graph: graph ?? null,
   };
   const limit = Math.max(1, Math.floor(matchPageSize));
-  async function* whole(rows: Row[]): AsyncGenerator<StoredQuad> {
-    const large = new LargeRows(connection, rows, worldId, readBytes);
-    for (const [index, row] of rows.entries()) {
-      const read = row.large_bytes === null ? row : await large.read(index);
-      if (read) yield { quadId: String(row.id), quad: quadFromD1Row(read) };
-    }
-  }
+  const whole = (rows: Row[]) =>
+    wholeQuads(connection, rows, worldId, readBytes);
 
   /** withText reads a row again if it came without its text. */
   async function withText(row: Row): Promise<Row | undefined> {
@@ -80,13 +65,15 @@ export async function* matchD1StoredPages(
   }
 
   const worldIndexed = Boolean(worldId && connection.worldIndexed);
-  const small = await readSmallMatch({
-    connection,
-    worldId,
-    pattern,
-    scanLimit,
-    readBytes,
-  });
+  const small =
+    scanLimit > 0 &&
+    (await readSmallMatch({
+      connection,
+      worldId,
+      pattern,
+      scanLimit,
+      readBytes,
+    }));
   if (small) {
     yield* whole(small);
     return;
@@ -109,53 +96,5 @@ export async function* matchD1StoredPages(
     yield* whole(rows);
     if (!end) return;
     after = { quadId: String(end.id), term: order && String(end[order]) };
-  }
-}
-
-/**
- * LargeRows reads the rows of a page that came without their text, when the page
- * gets to them: as many at a time as fit in `readBytes`, or one that does not fit
- * on its own.
- */
-class LargeRows {
-  private readonly loaded = new Map<string, Row>();
-  private loadedUntil = 0;
-
-  public constructor(
-    private readonly connection: D1ConnectionDriver,
-    private readonly page: readonly Row[],
-    private readonly worldId: string | undefined,
-    private readonly readBytes: number,
-  ) {}
-
-  /** read returns the row at `index`, or undefined if it was deleted since. */
-  public async read(index: number): Promise<Row | undefined> {
-    if (index >= this.loadedUntil) {
-      const { rows } = await this.connection.execute<Row>(
-        buildSelectQuadsById(this.nextIds(index), this.worldId),
-      );
-      for (const row of rows) this.loaded.set(String(row.id), row);
-    }
-    const id = String(this.page[index]!.id);
-    const row = this.loaded.get(id);
-    this.loaded.delete(id);
-    return row;
-  }
-
-  /** nextIds takes the large rows from `index` on that fit in one read. */
-  private nextIds(index: number): string[] {
-    const ids: string[] = [];
-    let bytes = 0;
-    let next = index;
-    for (; next < this.page.length; next++) {
-      const row = this.page[next]!;
-      if (row.large_bytes === null) continue;
-      bytes += Number(row.large_bytes);
-      if (ids.length > 0 && bytes > this.readBytes) break;
-      if (ids.length === MAX_IDS) break;
-      ids.push(String(row.id));
-    }
-    this.loadedUntil = next;
-    return ids;
   }
 }

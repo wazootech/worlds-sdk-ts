@@ -95,6 +95,47 @@ export function buildMatchQuadsAmong(
   };
 }
 
+/**
+ * buildMatchQuadsOfTerms looks up each of the `values` in an index of `column`,
+ * and stops at `limit` quads that have one of them and the other terms of the
+ * pattern. It returns a row for each: the quad if it is in the world and matches
+ * the whole pattern, else one with a null id. `value_index` is the index of its
+ * value. So fewer than `limit` rows hold all the matches, and `limit` rows hold
+ * those of every value before the highest index among them.
+ *
+ * CROSS JOIN makes SQLite look up each value, and ORDER BY makes it do so in order.
+ * The rowid of json_each has that order without sorting; its key does not. `inWorld` is for a database with
+ * the world indexes, which find only quads of the world.
+ */
+export function buildMatchQuadsOfTerms(
+  { column, values }: { column: "s" | "o"; values: readonly string[] },
+  pattern: D1QuadPattern,
+  page: SmallMatchOptions,
+  worldId?: string,
+  inWorld = false,
+): QuadRowQuery {
+  const bound = boundTerms({ ...pattern, graph: null });
+  if (worldId && inWorld) bound.push({ column: "world_id", value: worldId });
+  const { conditions, args } = buildD1QuadPatternWhereClause(pattern);
+  if (worldId) {
+    conditions.push("world_id = ?");
+    args.push(worldId);
+  }
+  const lookup = [
+    `quads.${column} = terms.value`,
+    ...bound.map((one) => `quads.${one.column} = ?`),
+  ];
+  return {
+    sql: `SELECT value_index, ${pageColumns(page.maxRowBytes)}
+      FROM (
+        SELECT terms.key AS value_index, CASE WHEN ${conditions.join(" AND ") || "TRUE"} THEN quads.rowid END AS match_row
+        FROM json_each(?) AS terms CROSS JOIN quads ON ${lookup.join(" AND ")}
+        ORDER BY terms.rowid LIMIT ${Math.max(1, Math.floor(page.limit))}
+      ) LEFT JOIN quads ON quads.rowid = match_row`,
+    args: [...args, JSON.stringify(values), ...bound.map(({ value }) => value)],
+  };
+}
+
 /** buildMatchQuadById looks for the pattern's quad under one id, by the key of the table. */
 export function buildMatchQuadById(
   pattern: D1QuadPattern,

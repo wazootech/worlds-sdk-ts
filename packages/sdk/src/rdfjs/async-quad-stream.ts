@@ -1,24 +1,13 @@
 import type * as rdfjs from "@rdfjs/types";
 import { QuadEmitter } from "./quad-emitter.ts";
+import {
+  type AsyncQuadStreamOptions,
+  type QuadSource,
+  SourceGate,
+  toError,
+} from "./quad-source.ts";
 
-/**
- * QuadSource opens the quads of an AsyncQuadStream. It is called once, when
- * the stream starts. signal aborts when the stream is destroyed, so a source
- * with side effects (such as deleting each record) can stop before the next.
- */
-export type QuadSource = (
-  signal: AbortSignal,
-) => AsyncIterable<rdfjs.Quad> | Iterable<rdfjs.Quad>;
-
-/** AsyncQuadStreamOptions configures an AsyncQuadStream. */
-export interface AsyncQuadStreamOptions {
-  /**
-   * highWaterMark is how many unread quads pull mode buffers before it
-   * stops asking the source for more (default 16). Infinity never pauses,
-   * for a source that cannot wait, such as an IndexedDB cursor.
-   */
-  highWaterMark?: number;
-}
+export type { AsyncQuadStreamOptions, QuadSource };
 
 /**
  * AsyncQuadStream is the RDF/JS Stream every Worlds store returns from
@@ -32,6 +21,8 @@ export interface AsyncQuadStreamOptions {
  *   source that deletes as it goes still deletes everything,
  * - `end` follows the last quad, once every quad has been consumed,
  * - a source failure emits `error`, after which nothing else is emitted,
+ * - pause() stops flow mode after the current quad. The source is not asked for
+ *   another one until resume(), so a store reads no further page,
  * - destroy() stops the read: the source is never asked for another quad,
  *   and its signal aborts.
  */
@@ -41,8 +32,9 @@ export class AsyncQuadStream
 {
   private readonly buffer: rdfjs.Quad[] = [];
   private readonly abort = new AbortController();
-  private resume?: () => void;
+  private readonly gate = new SourceGate();
   private flowing = false;
+  private paused = false;
   private pulling = false;
   private started = false;
   private sourceDone = false;
@@ -64,8 +56,22 @@ export class AsyncQuadStream
     if (this.buffer.length === 0 && this.sourceDone) {
       queueMicrotask(() => this.end());
     }
-    if (this.buffer.length < this.highWaterMark()) this.wake();
+    if (this.buffer.length < this.highWaterMark()) this.gate.open();
     return quad;
+  }
+
+  /** pause stops flow mode until resume() is called. */
+  public pause(): this {
+    this.paused = true;
+    return this;
+  }
+
+  /** resume continues flow mode after pause(). */
+  public resume(): this {
+    this.paused = false;
+    // In pull mode, read() takes the buffered quads.
+    if (this.flowing) queueMicrotask(() => this.flush());
+    return this;
   }
 
   /** destroy stops the stream, emitting `error` first when one is given. */
@@ -74,7 +80,7 @@ export class AsyncQuadStream
       this.ended = true;
       this.buffer.length = 0;
       this.abort.abort();
-      this.wake();
+      this.gate.open();
       if (error) this.emit("error", error);
     }
     this.removeAllListeners();
@@ -108,58 +114,53 @@ export class AsyncQuadStream
   }
 
   private async pump(): Promise<void> {
-    if (this.ended) return;
     try {
+      if (this.mustWait()) await this.gate.wait();
+      if (this.ended) return;
       for await (const quad of this.source(this.abort.signal)) {
         if (this.ended) return;
         this.push(quad);
-        // A listener may have destroyed the stream: ask for nothing more.
+        // A listener may have paused or destroyed the stream.
+        if (this.mustWait()) await this.gate.wait();
         if (this.ended) return;
-        if (!this.flowing && this.buffer.length >= this.highWaterMark()) {
-          await new Promise<void>((resolve) => (this.resume = resolve));
-          if (this.ended) return;
-        }
       }
       this.sourceDone = true;
-      if (this.buffer.length === 0) this.end();
+      // In pull mode, pause() holds nothing back.
+      const held = this.flowing && this.paused;
+      if (this.buffer.length === 0 && !held) this.end();
     } catch (error) {
       if (this.ended) return;
       this.ended = true;
-      this.emit(
-        "error",
-        error instanceof Error ? error : new Error(String(error)),
-      );
+      this.emit("error", toError(error));
     }
   }
 
+  /** mustWait tells whether the source must not be asked for more yet. */
+  private mustWait(): boolean {
+    const most = this.highWaterMark();
+    if (this.flowing) return this.paused && most !== Infinity;
+    return this.buffer.length >= most;
+  }
+
   private push(quad: rdfjs.Quad): void {
-    if (this.flowing) {
-      // Quads buffered before flow mode began go first.
-      this.drain();
-      if (!this.ended) this.emit("data", quad);
-    } else if (this.pulling) {
-      this.buffer.push(quad);
-      this.emit("readable");
-    }
+    if (!this.flowing && !this.pulling) return;
+    this.buffer.push(quad);
+    // Quads buffered before go first, and a listener may pause among them.
+    if (this.flowing) this.drain();
+    else this.emit("readable");
   }
 
   /** flush emits the quads buffered before flow mode began. */
   private flush(): void {
     this.drain();
-    if (this.sourceDone) this.end();
-    this.wake();
+    if (this.sourceDone && !this.paused) this.end();
+    if (!this.paused) this.gate.open();
   }
 
   private drain(): void {
-    while (!this.ended && this.buffer.length > 0) {
+    while (!this.ended && !this.paused && this.buffer.length > 0) {
       this.emit("data", this.buffer.shift());
     }
-  }
-
-  private wake(): void {
-    const resume = this.resume;
-    this.resume = undefined;
-    resume?.();
   }
 
   private end(): void {

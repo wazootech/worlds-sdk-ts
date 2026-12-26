@@ -171,3 +171,28 @@ for (const error of [undefined, new Error("stop")]) {
     });
   });
 }
+
+test("match reads no further page while its stream is paused", async () => {
+  const texts = Array.from({ length: 250 }, (_, index) => `fact ${index}`);
+  await withStore({ matchPageSize: 100 }, texts, async (store, reads) => {
+    const stream = store.match(null, PREDICATE);
+    const quads: rdfjs.Quad[] = [];
+    const paused = new Promise<void>((resolve) => {
+      stream.on("data", (quad: rdfjs.Quad) => {
+        quads.push(quad);
+        if (quads.length === 100) {
+          stream.pause();
+          resolve();
+        }
+      });
+    });
+    const ended = new Promise<void>((resolve) => stream.on("end", resolve));
+    await paused;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(reads.length, 1);
+    stream.resume();
+    await ended;
+    assert.equal(reads.length, 3);
+    assert.deepStrictEqual(valuesOf(quads), expected(texts));
+  });
+});

@@ -70,7 +70,7 @@
     "@langchain/textsplitters": "^1.0.1",
     "@rdfjs/types": "^2.0.1",
     "@wazootech/reasoner": "^0.5.0",
-    "@wazootech/sparql-engine": "^0.5.19",
+    "@wazootech/sparql-engine": "^0.5.20",
     "@wazootech/worlds-sdk": "workspace:*",
     "@wazootech/worlds-sqlite": "workspace:*",
     "re2js": "2.11.0"

@@ -61,7 +61,7 @@
     "mutation": "stryker run"
   },
   "dependencies": {
-    "@wazootech/sparql-engine": "^0.5.19",
+    "@wazootech/sparql-engine": "^0.5.20",
     "@wazootech/worlds-sdk": "workspace:*",
     "ai": "^7.0.93",
     "zod": "^4.5.4"

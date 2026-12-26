@@ -104,8 +104,9 @@ export function buildMatchQuadsAmong(
  * those of every value before the highest index among them.
  *
  * CROSS JOIN makes SQLite look up each value, and ORDER BY makes it do so in order.
- * The rowid of json_each has that order without sorting; its key does not. `inWorld` is for a database with
- * the world indexes, which find only quads of the world.
+ * The rowid of json_each has that order without sorting; its key does not.
+ * `inWorld` is for a database with the world indexes, which find only quads of
+ * the world.
  */
 export function buildMatchQuadsOfTerms(
   { column, values }: { column: "s" | "o"; values: readonly string[] },
@@ -133,6 +134,23 @@ export function buildMatchQuadsOfTerms(
         ORDER BY terms.rowid LIMIT ${Math.max(1, Math.floor(page.limit))}
       ) LEFT JOIN quads ON quads.rowid = match_row`,
     args: [...args, JSON.stringify(values), ...bound.map(({ value }) => value)],
+  };
+}
+
+/** buildCountQuadsUpTo counts the quads matching the pattern, and stops at `limit`. */
+export function buildCountQuadsUpTo(
+  pattern: D1QuadPattern,
+  limit: number,
+  worldId?: string,
+): QuadRowQuery {
+  const { conditions, args } = buildD1QuadPatternWhereClause(pattern);
+  if (worldId) {
+    conditions.push("world_id = ?");
+    args.push(worldId);
+  }
+  return {
+    sql: `SELECT COUNT(*) AS count FROM (SELECT 1 FROM quads WHERE ${conditions.join(" AND ")} LIMIT ${limit})`,
+    args,
   };
 }
 

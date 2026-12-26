@@ -8,6 +8,7 @@ import type {
 } from "@/cloudflare/quad-store/d1-quad-sql-types.ts";
 import { D1_READ_BYTES, matchD1StoredPages } from "./match-d1-pages.ts";
 import { takeValues } from "./take-values.ts";
+import { WholeReadCheck } from "./whole-read-check.ts";
 import { wholeQuads } from "./whole-quads.ts";
 
 /** TermsMatch is a pattern with a list of terms at its subject or object. */
@@ -62,7 +63,8 @@ export interface TermsRead {
  * term, the quads of the term come page by page, as do those of a term with too
  * long a text. Without the world indexes those pages would go through the whole
  * world, for this term and maybe for the next, so then one read of the whole
- * pattern serves all that are left.
+ * pattern serves all that are left. So it does once the terms turn out to have
+ * more quads in other graphs than the pattern has in its own (WholeReadCheck).
  */
 export async function* matchD1Terms(
   { connection, worldId, matchPageSize }: TermsRead,
@@ -77,6 +79,17 @@ export async function* matchD1Terms(
   const values = [...byValue.keys()];
   const limit = Math.max(1, Math.floor(matchPageSize)) + 1;
   const direct = !worldId || connection.worldIndexed;
+  // With a subject and an object, the whole pattern has no fewer quads to go through.
+  const { subject, object, graph } = pattern;
+  const check =
+    graph && direct && !subject && !object
+      ? new WholeReadCheck({
+          connection,
+          worldId,
+          pattern,
+          pageSize: matchPageSize,
+        })
+      : undefined;
   const pages = (
     { subject, predicate, object, graph }: D1QuadPattern,
     isLarge = false,
@@ -106,6 +119,17 @@ export async function* matchD1Terms(
     return rows;
   };
 
+  /** readWhole reads the pattern once for the values from `next` on. */
+  async function* readWhole(
+    next: number,
+    seen?: Set<string>,
+  ): AsyncGenerator<rdfjs.Quad> {
+    const left = new Set(values.slice(next));
+    for await (const { quad, quadId } of pages(pattern)) {
+      if (left.has(textOf(quad[position])) && !seen?.has(quadId)) yield quad;
+    }
+  }
+
   for (let next = 0; next < values.length;) {
     const some = takeValues(values, next, limit - 1);
     // Pages alone cost less for a single term, as none of its rows is read twice.
@@ -118,28 +142,29 @@ export async function* matchD1Terms(
     const read = wholeQuads(connection, found, worldId, D1_READ_BYTES);
     for await (const { quad } of read) yield quad;
     next += done;
+    if (next === values.length) return;
+    const wasted = rows.filter((row) => row.id === null).length;
+    if (await check?.isCheaper(wasted)) return yield* readWhole(next);
     const isLarge = !isWhole && rows.every((row) => indexOf(row) === last);
     if (!paged && !isLarge) continue;
-    if (direct) {
-      // A row without a datatype can match two of them: "hi" and "hi"@en.
-      const seen = new Set<string>();
-      for (const term of byValue.get(values[next]!)!) {
-        for await (const found of pages(
-          { ...pattern, [position]: term },
-          isLarge,
-        )) {
-          if (!seen.has(found.quadId)) yield found.quad;
-          seen.add(found.quadId);
+    if (!direct) return yield* readWhole(next);
+    // A row without a datatype can match two of them: "hi" and "hi"@en.
+    const seen = new Set<string>();
+    for (const term of byValue.get(values[next]!)!) {
+      // To count the quads of other graphs, the pages have to include them. In a
+      // database of its own, an index finds a term in its graph.
+      const inAll = check && worldId;
+      const one = { ...pattern, [position]: term, graph: inAll ? null : graph };
+      for await (const { quad, quadId } of pages(one, isLarge)) {
+        if (graph && !graph.equals(quad.graph)) {
+          if (await check?.isCheaper(1)) return yield* readWhole(next, seen);
+        } else {
+          if (!seen.has(quadId)) yield quad;
+          seen.add(quadId);
         }
       }
-      next++;
-    } else {
-      const left = new Set(values.slice(next));
-      for await (const { quad } of pages(pattern)) {
-        if (left.has(textOf(quad[position]))) yield quad;
-      }
-      return;
     }
+    next++;
   }
 }
 

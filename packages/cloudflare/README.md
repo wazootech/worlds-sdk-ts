@@ -254,7 +254,8 @@ optimize`, as Cloudflare suggests. With statistics, queries that are not written
 **Many terms at once.** `D1RdfjsStore.matchAny()` is `match()` with a list of
 subjects or objects. It looks up to 1,000 of them up in one query, so that a SPARQL
 join doesn't read every fact with a predicate. It reads a term with more facts in
-pages, or the whole pattern once if a shared database lacks the world indexes.
+pages. It reads the whole pattern once instead if a shared database lacks the world
+indexes, or if other graphs have more facts about the terms than the pattern has.
 
 **Lost tables.** If `quads` or `chunks` is gone but other tables show that it held
 facts, opening fails with an error instead of showing an empty world.

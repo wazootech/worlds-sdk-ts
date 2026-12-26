@@ -117,3 +117,42 @@ test("resume leaves pull mode as it is", async () => {
   expect(count.asked).toBe(2);
   expect(stream.read()).toEqual(quads[0]);
 });
+
+test("a quad that arrives around resume keeps its turn", async () => {
+  // How far the resumed stream is when the last quad arrives.
+  for (const steps of [0, 1, 2, 3, 4]) {
+    let arrive = () => {};
+    const last = new Promise<void>((resolve) => (arrive = resolve));
+    const stream = new AsyncQuadStream(
+      async function* () {
+        yield* quads.slice(0, 3);
+        await last;
+        yield quads[3]!;
+      },
+      { highWaterMark: Infinity },
+    );
+    const got: rdfjs.Quad[] = [];
+    stream.on("data", (item: rdfjs.Quad) => {
+      got.push(item);
+      stream.pause();
+    });
+    await settle();
+    arrive();
+    for (let step = 0; step < steps; step++) await Promise.resolve();
+    for (let resumed = 1; resumed < 4; resumed++) {
+      stream.resume();
+      await settle();
+      expect(got).toEqual(quads.slice(0, resumed + 1));
+    }
+  }
+});
+
+test("pause does not hold back the end in pull mode", async () => {
+  const { stream, count } = opened();
+  stream.on("readable", () => {
+    while (stream.read() !== null);
+  });
+  stream.pause();
+  await settle();
+  expect(count.ended).toBe(true);
+});

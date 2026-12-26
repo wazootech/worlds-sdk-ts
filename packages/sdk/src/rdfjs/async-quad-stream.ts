@@ -125,7 +125,9 @@ export class AsyncQuadStream
         if (this.ended) return;
       }
       this.sourceDone = true;
-      if (this.buffer.length === 0 && !this.paused) this.end();
+      // In pull mode, pause() holds nothing back.
+      const held = this.flowing && this.paused;
+      if (this.buffer.length === 0 && !held) this.end();
     } catch (error) {
       if (this.ended) return;
       this.ended = true;
@@ -141,14 +143,11 @@ export class AsyncQuadStream
   }
 
   private push(quad: rdfjs.Quad): void {
-    if (this.flowing && !this.paused) {
-      // Quads buffered before flow mode began go first.
-      this.drain();
-      if (!this.ended) this.emit("data", quad);
-    } else if (this.pulling || this.flowing) {
-      this.buffer.push(quad);
-      this.emit("readable");
-    }
+    if (!this.flowing && !this.pulling) return;
+    this.buffer.push(quad);
+    // Quads buffered before go first, and a listener may pause among them.
+    if (this.flowing) this.drain();
+    else this.emit("readable");
   }
 
   /** flush emits the quads buffered before flow mode began. */

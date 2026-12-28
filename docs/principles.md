@@ -1,8 +1,3 @@
----
-name: design-principles
-description: Worlds' durable rules for making design decisions, each tied to a past failure and to what enforces it. Use when designing, changing or reviewing anything in the Worlds SDK, its stores, the SPARQL engine or the Worlds API.
----
-
 # Worlds design principles
 
 Apply the ones the change touches. In the pull request, name each one that
@@ -23,7 +18,7 @@ changed a decision, and say what it changed.
      overlapping writes broke inferred facts and provenance
      (worlds-api#248, #249).
 1. **One world behaves the same on every store.** A storage change goes down the
-   [layers](../../../ARCHITECTURE.md#where-a-change-lands), starting with the
+   [layers](../ARCHITECTURE.md#where-a-change-lands), starting with the
    shared tests.
    - Failure: provenance reached the hosted and in-memory stores first.
 1. **Bound the work, and say which bound was hit.** Limit rows, time, memory and
@@ -33,7 +28,7 @@ changed a decision, and say what it changed.
 1. **Build for a named user.** Park what nobody uses. Don't add a public seam
    for a consumer that doesn't exist.
    - Record: three stores parked, and the durable-backend seam removed
-     ([ARCHITECTURE.md](../../../ARCHITECTURE.md#parked-backends)).
+     ([ARCHITECTURE.md](../ARCHITECTURE.md#parked-backends)).
 1. **Measure against the best result, not the last version.** A speed claim
    names what limits it.
    - Record: three engine changes each added a cost elsewhere (sparql-engine
@@ -49,17 +44,14 @@ changed a decision, and say what it changed.
 A principle with a weak check is work to do. Prefer a test or a type to more
 prose.
 
-| Principle | Enforced by                                          | Gap                                                    |
-| --------- | ---------------------------------------------------- | ------------------------------------------------------ |
-| 1         | Tests of each refusal                                | Nothing catches a new silent drop                      |
-| 2         | Per-store tests, such as `deleted-text.test.ts`      | No shared case deletes a fact and then searches for it |
-| 3         | `run*ConformanceSuite` and `runParitySuite`          | Only for behaviour that has a shared case              |
-| 4         | Limit tests in `worlds-api`                          | No rule makes a new route declare its limits           |
-| 5         | Review                                               | Judgment                                               |
-| 6         | `bun run scorecard` in `sparql-engine`               | Stores have a benchmark gate only in `packages/sqlite` |
-| 7         | [empirical-research](../empirical-research/SKILL.md) | Judgment                                               |
+| Principle | Enforced by                                                                                              | Gap                                                    |
+| --------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| 1         | Tests of each refusal                                                                                    | Nothing catches a new silent drop                      |
+| 2         | Per-store tests, such as `deleted-text.test.ts`                                                          | No shared case deletes a fact and then searches for it |
+| 3         | `run*ConformanceSuite` and `runParitySuite`                                                              | Only for behaviour that has a shared case              |
+| 4         | Limit tests in `worlds-api`                                                                              | No rule makes a new route declare its limits           |
+| 5         | Review                                                                                                   | Judgment                                               |
+| 6         | `bun run scorecard` in `sparql-engine`                                                                   | Stores have a benchmark gate only in `packages/sqlite` |
+| 7         | [`empirical-research`](https://github.com/wazootech/wstack/blob/main/skills/empirical-research/SKILL.md) | Judgment                                               |
 
-## Changing this list
-
-Add a principle after the same mistake happens twice, with both cases. Delete
-one when a check makes the mistake impossible. A person approves changes.
+Kept with [`design-principles`](https://github.com/wazootech/wstack/blob/main/skills/design-principles/SKILL.md). A person approves changes.

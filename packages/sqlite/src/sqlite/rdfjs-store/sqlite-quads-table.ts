@@ -54,6 +54,9 @@ export function ensureSqliteQuadsTable(db: AnySyncSqliteHandle): void {
       "PRAGMA journal_mode = WAL;" +
       `${SQLITE_QUADS_TABLE_DDL};` +
       SQLITE_QUADS_INDEXES.map((ddl) => `${ddl};`).join("") +
+      // Retire the old single-column indexes only after their replacements exist.
+      "DROP INDEX IF EXISTS idx_quads_pkey;" +
+      "DROP INDEX IF EXISTS idx_quads_okey;" +
       "CREATE TABLE IF NOT EXISTS worlds_schema_version (" +
       "  name TEXT PRIMARY KEY, version INTEGER NOT NULL) STRICT;",
   );

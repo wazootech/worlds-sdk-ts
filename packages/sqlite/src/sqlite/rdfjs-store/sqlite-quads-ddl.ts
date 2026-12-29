@@ -15,8 +15,10 @@ export const SQLITE_QUADS_TABLE_DDL = `CREATE TABLE IF NOT EXISTS quads (
 
 /** SQLITE_QUADS_INDEXES are the quads table's term-key indexes. */
 export const SQLITE_QUADS_INDEXES = [
-  "CREATE INDEX IF NOT EXISTS idx_quads_pkey ON quads (pkey)",
-  "CREATE INDEX IF NOT EXISTS idx_quads_okey ON quads (okey)",
+  // Bound terms and graph come first. The remaining keys follow page order.
+  "CREATE INDEX IF NOT EXISTS idx_quads_pogs ON quads (pkey, okey, gkey, skey)",
+  "CREATE INDEX IF NOT EXISTS idx_quads_pgso ON quads (pkey, gkey, skey, okey)",
+  "CREATE INDEX IF NOT EXISTS idx_quads_ogsp ON quads (okey, gkey, skey, pkey)",
   "CREATE INDEX IF NOT EXISTS idx_quads_gkey ON quads (gkey)",
 ];
 

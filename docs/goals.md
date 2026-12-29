@@ -1,6 +1,6 @@
 # Worlds project goals
 
-Draft, kept with [`project-goals`](https://github.com/wazootech/wstack/blob/main/skills/project-goals/SKILL.md). A person owns the
+Kept with [`project-goals`](https://github.com/wazootech/wstack/blob/main/skills/project-goals/SKILL.md). A person owns the
 targets; an agent may update a baseline it measured.
 
 ## The whole project

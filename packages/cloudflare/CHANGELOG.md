@@ -1,5 +1,17 @@
 # @wazootech/worlds-cloudflare
 
+## 0.16.15
+
+### Patch Changes
+
+- e3ba1db: `backfillInference` writes only the inferred facts that are missing and removes only those that no longer follow. Before, it deleted and wrote all of them again. A run that finds nothing to change writes nothing. The `derivedRemoved` of its report now counts only facts that no longer follow, so it is 0 for such a run.
+- 0d98414: `D1RdfjsStore.matchAny()` no longer reads far more than it needs when other graphs of a world hold many facts about the same subjects or objects. It compares the two with short counts, and reads that graph's facts instead if that is cheaper.
+- f332e83: `D1RdfjsStore` has a new method, `matchAny()`, which finds the facts of many subjects or objects together, with about one query for each 1,000 facts. The next `@wazootech/sparql-engine` uses it so that a query that needs a few facts of a large world no longer reads every fact with the same predicate. With today's engine, nothing changes.
+- 9d23163: `D1RdfjsStore` has a new method, `readsNarrowly()`. It tells a SPARQL engine whether several small matches cost less than one read of the whole world: `true` when a database that worlds share has the four world indexes, and `false` without them or in a database of its own. It sends no query, and engines that don't know the method work as before.
+- Updated dependencies [2ba7936]
+  - @wazootech/worlds-sdk@0.16.15
+  - @wazootech/worlds-sqlite@0.16.15
+
 ## 0.16.14
 
 ### Patch Changes

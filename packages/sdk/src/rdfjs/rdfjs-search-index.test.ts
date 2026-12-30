@@ -170,3 +170,36 @@ test("RdfjsSearchIndex.search - ignores structured primitives to suppress search
   expect(response.results?.length).toStrictEqual(1);
   expect(response.results?.[0].text).toStrictEqual("The magic number is 42");
 });
+
+test("RdfjsSearchIndex.search - finds any word and puts texts with more words first", async () => {
+  const store = new Store();
+  const texts = [
+    "The card was declined",
+    "A timeout may still charge the card",
+    "Nothing to see here",
+    "Since covid-19, support is remote",
+  ];
+  texts.forEach((text, index) =>
+    store.addQuad(
+      DataFactory.namedNode(`urn:note:${index}`),
+      DataFactory.namedNode("urn:text"),
+      DataFactory.literal(text),
+    ),
+  );
+  const searchIndex = new RdfjsSearchIndex(store);
+  const find = async (query: string, topK?: number) =>
+    (await searchIndex.search({ query, topK })).results?.map(
+      ({ text, score }) => [text, score],
+    );
+
+  expect(await find("payment card timeout charge")).toStrictEqual([
+    [texts[1], 0.75],
+    [texts[0], 0.25],
+  ]);
+  expect(await find("payment card timeout charge", 1)).toStrictEqual([
+    [texts[1], 0.75],
+  ]);
+  expect(await find("COVID-19")).toStrictEqual([[texts[3], 1]]);
+  expect(await find("refund")).toStrictEqual([]);
+  expect(await find("!!!")).toStrictEqual([]);
+});

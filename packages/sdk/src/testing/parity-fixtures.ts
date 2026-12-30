@@ -191,6 +191,10 @@ export const typedLiteralsWorld: ParityFixture = {
   search: [
     { name: "widget label", request: { query: "Widget", topK: 10 } },
     {
+      name: "a query with a word no text holds",
+      request: { query: "missing Widget", topK: 10 },
+    },
+    {
       name: "arabic greeting (unicode)",
       request: { query: "\u0645\u0631\u062d\u0628\u0627", topK: 10 },
     },

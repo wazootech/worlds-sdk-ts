@@ -5,11 +5,16 @@ import type {
   SearchIndexInterface,
   SearchRequest,
   SearchResponse,
-  SearchResult,
 } from "@/client/search-index/mod.ts";
 import { buildSearchResultId } from "@/client/search-index/build-search-result-id.ts";
+import { queryWords } from "@/client/search-index/query-words.ts";
 import { filterQuads, isTextualLiteral } from "@/client/quad-store/mod.ts";
 import type { RdfjsStoreLike } from "@/client/quad-store/rdfjs-store-like.ts";
+
+/** normalizeText splits stored text where `queryWords` splits a query. */
+function normalizeText(text: string): string {
+  return text.toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, " ");
+}
 
 /**
  * RdfjsSearchIndex is the implementation of SearchIndexInterface that uses an RDF/JS store.
@@ -25,50 +30,41 @@ export class RdfjsSearchIndex implements SearchIndexInterface {
     private readonly store: RdfjsStoreLike & { size: number },
   ) {}
 
+  /**
+   * search finds the text literals that hold any word of the query. Texts with
+   * more of the words come first, and score is the share of the words found.
+   */
   public async search(request: SearchRequest): Promise<SearchResponse> {
-    const query = request.query.toLowerCase();
-    const stream = this.store.match(null, null, null, null);
-    const results: Array<SearchResult> = [];
-    const pendingSearchResultPromises: Array<Promise<void>> = [];
-
-    // 🛡️ Pre-compile the centralized O(1) execution gate from the request payload
+    const words = queryWords(request.query);
+    if (words.length === 0) return { results: [] };
     const matcher = filterQuads(request);
+    const hits: Array<{ quad: rdfjs.Quad; score: number }> = [];
 
+    const stream = this.store.match(null, null, null, null);
     await new Promise<void>((resolve, reject) => {
       stream.on("data", (quad: rdfjs.Quad) => {
-        // 1. Evaluate Centralized Boundary Filters
-        if (!matcher(quad)) {
-          return;
-        }
-
-        // 2. Text Filter: Match ONLY canonical textual physical literals
-        if (isTextualLiteral(quad.object)) {
-          const value = quad.object.value;
-          if (value.toLowerCase().includes(query)) {
-            pendingSearchResultPromises.push(
-              (async () => {
-                const searchResultBase = {
-                  subject: quad.subject.value,
-                  predicate: quad.predicate.value,
-                  graph: quad.graph.value,
-                  text: value,
-                };
-                results.push({
-                  id: await buildSearchResultId(searchResultBase),
-                  ...searchResultBase,
-                  score: 1.0,
-                });
-              })(),
-            );
-          }
-        }
+        if (!matcher(quad) || !isTextualLiteral(quad.object)) return;
+        const text = normalizeText(quad.object.value);
+        const found = words.filter((word) => text.includes(word)).length;
+        if (found > 0) hits.push({ quad, score: found / words.length });
       });
       stream.on("end", resolve);
       stream.on("error", reject);
     });
 
-    await Promise.all(pendingSearchResultPromises);
-
+    hits.sort((first, second) => second.score - first.score);
+    const results = await Promise.all(
+      hits.slice(0, request.topK).map(async ({ quad, score }) => {
+        const searchResultBase = {
+          subject: quad.subject.value,
+          predicate: quad.predicate.value,
+          graph: quad.graph.value,
+          text: quad.object.value,
+        };
+        const id = await buildSearchResultId(searchResultBase);
+        return { id, ...searchResultBase, score };
+      }),
+    );
     return { results };
   }
 

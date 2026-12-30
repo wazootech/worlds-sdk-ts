@@ -82,7 +82,7 @@ test("SqliteSearchIndex - FTS5 syntax in a query is plain text", async () => {
     ["(covid) AND (vaccine)", [VACCINE]],
     ["NEAR(covid dog, 5)", [DOG]],
     ["fts_value:covid", []],
-    ["{fts_value} : covid", []],
+    ["{no_column} : covid", [VACCINE]],
     ["covid\u0000vaccine", []],
     ["\\", []],
     ['"', []],

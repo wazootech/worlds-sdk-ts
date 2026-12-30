@@ -1,5 +1,14 @@
 # @wazootech/worlds-sqlite
 
+## 0.16.15
+
+### Patch Changes
+
+- 5748b74: Keyword search now finds a text that holds any word of the query, instead of requiring every word. "payment timeout" finds "a timeout may still charge the card", and texts that match more of the query rank higher. In-memory search now matches whole words too, instead of the whole query as one piece of text, and respects `topK` and `minScore`. A query searches for at most 32 distinct words.
+- Updated dependencies [5748b74]
+- Updated dependencies [2ba7936]
+  - @wazootech/worlds-sdk@0.16.15
+
 ## 0.16.14
 
 ### Patch Changes

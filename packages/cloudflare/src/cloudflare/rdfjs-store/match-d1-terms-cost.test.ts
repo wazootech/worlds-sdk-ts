@@ -8,8 +8,8 @@ import { namedNode } from "./d1-rdfjs-store-test-helpers.ts";
 import { D1RdfjsStore } from "./mod.ts";
 
 /** MOST_QUERIES and MOST_ROWS are how many times a whole read a lookup may cost. */
-const MOST_QUERIES = 4;
-const MOST_ROWS = 7;
+const MOST_QUERIES = 2;
+const MOST_ROWS = 2;
 
 const PAGE = 100;
 const LARGE = PAGE + 1;

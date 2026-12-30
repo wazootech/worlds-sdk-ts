@@ -1,3 +1,4 @@
+import type { D1Statement } from "@/cloudflare/d1/d1-connection-driver.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DataFactory } from "@wazootech/sparql-engine/data-model";
@@ -300,5 +301,33 @@ test("long texts of other graphs are not fetched", async () => {
     const stream = store.matchAny([namedNode("urn:a")], P, null, GRAPH)!;
     assert.equal((await collectQuads(stream)).length, 1);
     assert.ok(bytes < 100_000, `${bytes} bytes`);
+  });
+});
+
+test("destroy during a whole read stops before the next page even without matches", async () => {
+  const facts = [
+    { size: PAGE + 1, subject: "urn:a", graph: "urn:other" },
+    { size: PAGE + 1, subject: "urn:b" },
+  ];
+  await withQuads(facts, async (connection) => {
+    const options = { connection, worldId: "w", matchPageSize: PAGE };
+    const store = new D1RdfjsStore(options);
+    const stream = store.matchAny([namedNode("urn:a")], P, null, GRAPH)!;
+    const execute = connection.execute.bind(connection);
+    let pages = 0;
+    await new Promise<void>((resolve, reject) => {
+      connection.execute = <Row>(statement: D1Statement) => {
+        if (!statement.sql.includes("ORDER BY quad_id"))
+          return execute<Row>(statement);
+        pages++;
+        const pending = execute<Row>(statement);
+        stream.destroy();
+        pending.then(() => setImmediate(resolve), reject);
+        return pending;
+      };
+      stream.on("error", reject);
+      stream.on("end", () => reject(new Error("expected a whole read")));
+    });
+    assert.equal(pages, 1);
   });
 });

@@ -8,6 +8,7 @@ import type {
 } from "@/cloudflare/quad-store/d1-quad-sql-types.ts";
 import { D1_READ_BYTES, matchD1StoredPages } from "./match-d1-pages.ts";
 import type { TermsMatch } from "./terms-match.ts";
+import { compareText, orderedTermPages } from "./ordered-term-pages.ts";
 import { takeValues } from "./take-values.ts";
 import { WholeReadCheck } from "./whole-read-check.ts";
 import { wholeQuads } from "./whole-quads.ts";
@@ -24,8 +25,8 @@ export interface TermsRead {
  * with about one query for each `matchPageSize` quads. It compares the text of
  * the terms and not their type, so it can also give quads of a similar term.
  *
- * A query that stops early has read all quads of the terms before the one it
- * stopped at, so the next query starts there. If all its rows are of that one
+ * Unrestricted lookups with a direct index resume within a term in index order.
+ * Other lookups resume at the first incomplete term. If all rows are of that
  * term, the quads of the term come page by page, as do those of a term with too
  * long a text. Without the world indexes those pages would go through the whole
  * world, for this term and maybe for the next, so then one read of the whole
@@ -33,10 +34,12 @@ export interface TermsRead {
  * far more quads in other graphs than the pattern has in its own (WholeReadCheck).
  */
 export async function* matchD1Terms(
-  { connection, worldId, matchPageSize }: TermsRead,
+  read: TermsRead,
   { position, terms, pattern }: TermsMatch,
+  signal: AbortSignal,
 ): AsyncGenerator<rdfjs.Quad> {
-  const column = position === "subject" ? "s" : "o";
+  const { connection, worldId, matchPageSize } = read;
+  const column: "s" | "o" = position === "subject" ? "s" : "o";
   const byValue = new Map<string, rdfjs.Term[]>();
   for (const term of terms) {
     const value = textOf(term);
@@ -47,6 +50,11 @@ export async function* matchD1Terms(
   const direct = !worldId || connection.worldIndexed;
   // With a subject and an object, the whole pattern has no fewer quads to go through.
   const { subject, object, graph } = pattern;
+  const ordered = direct && !graph && !subject && !object && values.length > 1;
+  if (ordered) values.sort(compareText);
+  // Each term adds an expression to the ordered query. Bound the SQL size
+  // even when the caller requests more than a thousand rows.
+  const batchSize = ordered ? Math.min(1000, limit - 1) : limit - 1;
   const check =
     graph && direct && !subject && !object
       ? new WholeReadCheck({
@@ -54,6 +62,7 @@ export async function* matchD1Terms(
           worldId,
           pattern,
           pageSize: limit - 1,
+          signal,
         })
       : undefined;
   const pages = (
@@ -90,31 +99,44 @@ export async function* matchD1Terms(
     next: number,
     seen?: Set<string>,
   ): AsyncGenerator<rdfjs.Quad> {
+    if (signal.aborted) return;
     const left = new Set(values.slice(next));
     for await (const { quad, quadId } of pages(pattern)) {
+      if (signal.aborted) return;
       if (left.has(textOf(quad[position])) && !seen?.has(quadId)) yield quad;
     }
   }
 
-  for (let next = 0; next < values.length;) {
-    const some = takeValues(values, next, limit - 1);
+  for (let next = 0; next < values.length && !signal.aborted;) {
+    const some = takeValues(values, next, batchSize);
+    if (ordered && some.length) {
+      const batch = {
+        column,
+        values: some,
+        predicate: pattern.predicate?.value,
+      } as const;
+      next += yield* orderedTermPages(read, batch, signal);
+      continue;
+    }
     // Pages alone cost less for a single term, as none of its rows is read twice.
     // But they go through all that other graphs of a shared database say about it.
     const paged =
       some.length === 0 ||
       (values.length === 1 && direct && !(check && worldId));
     const rows = paged ? [] : await rowsOf(some);
+    if (signal.aborted) return;
     const isWhole = rows.length < limit;
     const last = rows.reduce((most, row) => Math.max(most, indexOf(row)), 0);
     const done = paged ? 0 : isWhole ? some.length : last;
     const found = rows.filter((row) => row.id !== null && indexOf(row) < done);
-    const read = wholeQuads(connection, found, worldId, D1_READ_BYTES);
-    for await (const { quad } of read) yield quad;
+    const matches = wholeQuads(connection, found, worldId, D1_READ_BYTES);
+    for await (const { quad } of matches) yield quad;
     next += done;
     if (next === values.length) return;
     const isLarge = !isWhole && rows.every((row) => indexOf(row) === last);
     const wasted = rows.filter((row) => row.id === null).length;
     if (await check?.isCheaper(wasted)) return yield* readWhole(next);
+    if (signal.aborted) return;
     if (!paged && !isLarge) continue;
     if (!direct) return yield* readWhole(next);
     // A row without a datatype can match two of them: "hi" and "hi"@en.
@@ -122,7 +144,9 @@ export async function* matchD1Terms(
     for (const term of byValue.get(values[next]!)!) {
       const one = { ...pattern, [position]: term };
       if (await check?.isCheaperThan(one)) return yield* readWhole(next, seen);
+      if (signal.aborted) return;
       for await (const { quad, quadId } of pages(one, isLarge)) {
+        if (signal.aborted) return;
         if (!seen.has(quadId)) yield quad;
         seen.add(quadId);
       }

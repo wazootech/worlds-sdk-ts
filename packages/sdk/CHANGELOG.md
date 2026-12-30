@@ -4,6 +4,7 @@
 
 ### Patch Changes
 
+- 5748b74: Keyword search now finds a text that holds any word of the query, instead of requiring every word. "payment timeout" finds "a timeout may still charge the card", and texts that match more of the query rank higher. In-memory search now matches whole words too, instead of the whole query as one piece of text, and respects `topK` and `minScore`. A query searches for at most 32 distinct words.
 - 2ba7936: The streams that the stores return from `match()` have `pause()` and `resume()`, as Node.js streams do. A paused stream asks its store for nothing more, so a reader that has seen enough for now can go on later without reading anything twice.
 
 ## 0.16.14

@@ -8,6 +8,8 @@
 - 0d98414: `D1RdfjsStore.matchAny()` no longer reads far more than it needs when other graphs of a world hold many facts about the same subjects or objects. It compares the two with short counts, and reads that graph's facts instead if that is cheaper.
 - f332e83: `D1RdfjsStore` has a new method, `matchAny()`, which finds the facts of many subjects or objects together, with about one query for each 1,000 facts. The next `@wazootech/sparql-engine` uses it so that a query that needs a few facts of a large world no longer reads every fact with the same predicate. With today's engine, nothing changes.
 - 9d23163: `D1RdfjsStore` has a new method, `readsNarrowly()`. It tells a SPARQL engine whether several small matches cost less than one read of the whole world: `true` when a database that worlds share has the four world indexes, and `false` without them or in a database of its own. It sends no query, and engines that don't know the method work as before.
+- 5748b74: Keyword search now finds a text that holds any word of the query, instead of requiring every word. "payment timeout" finds "a timeout may still charge the card", and texts that match more of the query rank higher. In-memory search now matches whole words too, instead of the whole query as one piece of text, and respects `topK` and `minScore`. A query searches for at most 32 distinct words.
+- Updated dependencies [5748b74]
 - Updated dependencies [2ba7936]
   - @wazootech/worlds-sdk@0.16.15
   - @wazootech/worlds-sqlite@0.16.15

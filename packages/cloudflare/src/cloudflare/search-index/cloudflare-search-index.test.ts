@@ -301,11 +301,11 @@ test("CloudflareSearchIndex - sanitizeFtsQuery strips stopwords and wraps tokens
   const builder = new D1SearchQueryBuilder(32);
   assert.deepStrictEqual(
     builder.sanitizeFtsQuery("the quick brown fox"),
-    '"quick" "brown" "fox"',
+    '"quick" OR "brown" OR "fox"',
   );
   assert.deepStrictEqual(builder.sanitizeFtsQuery("!!!"), "");
   assert.deepStrictEqual(
     builder.sanitizeFtsQuery("Memory SDK"),
-    '"memory" "sdk"',
+    '"memory" OR "sdk"',
   );
 });

@@ -11,9 +11,12 @@ import { queryWords } from "@/client/search-index/query-words.ts";
 import { filterQuads, isTextualLiteral } from "@/client/quad-store/mod.ts";
 import type { RdfjsStoreLike } from "@/client/quad-store/rdfjs-store-like.ts";
 
-/** normalizeText splits stored text where `queryWords` splits a query. */
+/**
+ * normalizeText splits stored text where `queryWords` splits a query, with a
+ * space around every word, so " cat " is not found in "catalog".
+ */
 function normalizeText(text: string): string {
-  return text.toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, " ");
+  return ` ${text.toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, " ")} `;
 }
 
 /**
@@ -45,8 +48,10 @@ export class RdfjsSearchIndex implements SearchIndexInterface {
       stream.on("data", (quad: rdfjs.Quad) => {
         if (!matcher(quad) || !isTextualLiteral(quad.object)) return;
         const text = normalizeText(quad.object.value);
-        const found = words.filter((word) => text.includes(word)).length;
-        if (found > 0) hits.push({ quad, score: found / words.length });
+        const found = words.filter((word) => text.includes(` ${word} `)).length;
+        const score = found / words.length;
+        if (found > 0 && score >= (request.minScore ?? 0))
+          hits.push({ quad, score });
       });
       stream.on("end", resolve);
       stream.on("error", reject);

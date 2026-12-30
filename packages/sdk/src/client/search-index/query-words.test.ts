@@ -21,3 +21,9 @@ test("FTS_STOPWORDS holds lowercase filler words", () => {
   expect(FTS_STOPWORDS.has("please")).toBe(true);
   expect(FTS_STOPWORDS.has("ethan")).toBe(false);
 });
+
+test("queryWords gives each word once and keeps the first 32", () => {
+  expect(queryWords("Cat dog cat CAT")).toStrictEqual(["cat", "dog"]);
+  const many = Array.from({ length: 40 }, (_, index) => `w${index}`);
+  expect(queryWords(`w0 ${many.join(" ")}`)).toStrictEqual(many.slice(0, 32));
+});

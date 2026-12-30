@@ -187,8 +187,8 @@ test("RdfjsSearchIndex.search - finds any word and puts texts with more words fi
     ),
   );
   const searchIndex = new RdfjsSearchIndex(store);
-  const find = async (query: string, topK?: number) =>
-    (await searchIndex.search({ query, topK })).results?.map(
+  const find = async (query: string, topK?: number, minScore?: number) =>
+    (await searchIndex.search({ query, topK, minScore })).results?.map(
       ({ text, score }) => [text, score],
     );
 
@@ -200,6 +200,12 @@ test("RdfjsSearchIndex.search - finds any word and puts texts with more words fi
     [texts[1], 0.75],
   ]);
   expect(await find("COVID-19")).toStrictEqual([[texts[3], 1]]);
+  expect(
+    await find("payment card timeout charge", undefined, 0.5),
+  ).toStrictEqual([[texts[1], 0.75]]);
+  // Whole words only: "car" is not in "card", nor the "c" of "C++" in "charge".
+  expect(await find("car")).toStrictEqual([]);
+  expect(await find("C++")).toStrictEqual([]);
   expect(await find("refund")).toStrictEqual([]);
   expect(await find("!!!")).toStrictEqual([]);
 });

@@ -4,7 +4,8 @@
 
 Before changing a D1 read, run `bun run d1:check` from the repository root
 after `bun run build`. Run it again after the change. It uses local Miniflare
-and compares query counts and rows read with `scripts/d1-scorecard/baseline.tsv`.
+and compares query counts and rows read with the inline snapshot in
+`scripts/d1-scorecard/run.ts`.
 The shared layouts have two worlds. Only `indexed` has the world indexes.
 
 CI fails on any count change, including improvements. For an intentional

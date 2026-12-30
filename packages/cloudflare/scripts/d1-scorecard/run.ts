@@ -1,14 +1,13 @@
+/// <reference types="bun-types/test" />
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
+import { expect, test } from "bun:test";
 import { createTestD1 } from "@/cloudflare/d1-test-substrate.ts";
 import { BilledConnection } from "@/cloudflare/rdfjs-store/billed-connection-test-helper.ts";
 import { fixture, type Layout } from "./fixture.ts";
 import { reads } from "./reads.ts";
 
-const file = new URL("./baseline.tsv", import.meta.url);
-const lines = ["database\tread\tqueries\trows_read"];
-
 async function measure(layout: Layout) {
+  const costs = new Map<string, string>();
   const d1 = await createTestD1();
   try {
     const connection = new BilledConnection(d1.database);
@@ -20,33 +19,48 @@ async function measure(layout: Layout) {
         Number.isSafeInteger(connection.rowsRead),
         "Missing D1 rows_read",
       );
-      lines.push(
-        [layout, name, connection.queries, connection.rowsRead].join("\t"),
-      );
+      costs.set(name, `${connection.queries}/${connection.rowsRead}`);
     });
+    return costs;
   } finally {
     await d1.dispose();
   }
 }
 
-for (const layout of ["standalone", "shared", "indexed"] as const)
-  await measure(layout);
-const current = lines.join("\n") + "\n";
-if (process.argv.includes("--update")) {
-  await writeFile(file, current);
-  console.log("Updated D1 scorecard. Review the changes in baseline.tsv.");
-} else {
-  const baseline = await readFile(file, "utf8");
-  const expected = baseline.trimEnd().split(/\r?\n/);
-  const removed = expected.filter((line) => !lines.includes(line));
-  const added = lines.filter((line) => !expected.includes(line));
-  if (added.length || removed.length) {
-    console.error(lines[0]);
-    for (const line of removed) console.error("- " + line);
-    for (const line of added) console.error("+ " + line);
-    throw new Error(
-      "D1 costs changed. Run bun run d1:update and review the diff.",
-    );
-  }
-  console.log(`D1 scorecard passed (${lines.length - 1} reads).`);
-}
+test("D1 queries and rows read for each layout", async () => {
+  const standalone = await measure("standalone");
+  const shared = await measure("shared");
+  const indexed = await measure("indexed");
+  const costs = Array.from(
+    standalone,
+    ([name, single]) =>
+      `${name}: ${single} ${shared.get(name)} ${indexed.get(name)}`,
+  );
+  // Each pair is queries/rows_read, in standalone, shared and indexed order.
+  expect(costs).toMatchInlineSnapshot(`
+    [
+      "subject: 1/36 1/64 1/8",
+      "predicate: 2/3003 2/42304 2/1002",
+      "object: 1/101 1/101 1/21",
+      "predicate + object: 1/101 1/101 1/21",
+      "missing: 1/3 1/3 1/0",
+      "page 999: 1/1999 1/42304 1/1000",
+      "page 1000: 2/3003 2/42304 2/1002",
+      "page 1001: 2/3006 2/42304 2/1003",
+      "uniform whole: 25/900001 25/42304 25/24025",
+      "uniform matchAny: 40/79357 26/43706 40/79358",
+      "uneven whole: 2/4202 2/42304 2/1302",
+      "uneven matchAny: 4/7608 4/45203 4/5604",
+      "sparse whole: 4/18028 4/42304 4/3007",
+      "sparse matchAny: 9/17691 5/44194 9/11679",
+      "join: 3/3009 3/42314 3/1003",
+      "team names: 3/3104 3/42405 3/1022",
+      "one type: 3/22003 3/47304 2/1001",
+      "exists: 43/42303 43/42304 43/42304",
+      "empty graph pattern: 0/0 0/0 0/0",
+      "named graph: 2/3006 2/42304 2/1002",
+      "path: 11/63 11/103 11/20",
+      "limit: 2/3003 2/42304 2/1001",
+    ]
+  `);
+}, 120_000);

@@ -189,7 +189,7 @@ export const typedLiteralsWorld: ParityFixture = {
   totalQuads: 9,
   graphSizes: { "": 9 },
   search: [
-    { name: "widget label", request: { query: "Widget", topK: 10 } },
+    { name: "widget label", request: { query: "Widget lost", topK: 10 } },
     {
       name: "arabic greeting (unicode)",
       request: { query: "\u0645\u0631\u062d\u0628\u0627", topK: 10 },

@@ -75,7 +75,10 @@ export function buildSqliteQuadPatternWhereClause(
     args.push(termKey(pattern.predicate));
   }
   if (pattern.object) {
-    conditions.push("okey = ?");
+    // With a subject alone, + keeps SQLite on the subject's few rows. It would
+    // pick the object index instead, and an object can have most of the table.
+    const bySubject = pattern.subject && !pattern.predicate && !pattern.graph;
+    conditions.push(bySubject ? "+okey = ?" : "okey = ?");
     args.push(termKey(pattern.object));
   }
   if (pattern.graph) {

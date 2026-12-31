@@ -22,7 +22,7 @@ test("SqliteQuadQueryBuilder - match SQL shape", () => {
     graph: null,
   };
   const { conditions, args } = buildSqliteQuadPatternWhereClause(pattern);
-  assertEquals(conditions, ["skey = ?", "okey = ?"]);
+  assertEquals(conditions, ["skey = ?", "+okey = ?"]);
   assertEquals(args.length, 2);
 
   const query = buildMatchQuadsQuery(pattern, { limit: 100 });

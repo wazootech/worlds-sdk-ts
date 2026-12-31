@@ -5,7 +5,11 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { DataFactory } from "n3";
 import { createNodeSqliteHandle } from "@/sqlite/node-sqlite-handle.ts";
-import { buildMatchQuadsQuery } from "@/sqlite/quad-store/sqlite-quad-query-builder.ts";
+import {
+  buildCountQuadsQuery,
+  buildMatchQuadsQuery,
+  buildSqliteQuadPatternWhereClause,
+} from "@/sqlite/quad-store/sqlite-quad-query-builder.ts";
 import { SQLITE_QUADS_TABLE_DDL } from "./sqlite-quads-ddl.ts";
 import { ensureSqliteQuadsTable } from "./sqlite-quads-table.ts";
 
@@ -66,3 +70,27 @@ for (const existing of [false, true]) {
     }
   });
 }
+
+test("SQLite reads the subject's facts, not the object's, for a subject and an object in any graph", () => {
+  const db = createNodeSqliteHandle(":memory:");
+  try {
+    ensureSqliteQuadsTable(db);
+    const subject = namedNode("urn:s");
+    const pattern = { subject, predicate: null, object, graph: null };
+    const { conditions, args } = buildSqliteQuadPatternWhereClause(pattern);
+    const remove = `DELETE FROM quads WHERE ${conditions.join(" AND ")} RETURNING payload`;
+    for (const query of [
+      buildMatchQuadsQuery(pattern, { limit: 1000 }),
+      buildCountQuadsQuery(pattern),
+      { sql: remove, args },
+    ]) {
+      const plan = db
+        .prepare("EXPLAIN QUERY PLAN " + query.sql)
+        .all(...query.args) as { detail: string }[];
+      assert.equal(plan.length, 1, query.sql);
+      assert.match(plan[0]!.detail, /sqlite_autoindex_quads_1 \(skey=\?\)/);
+    }
+  } finally {
+    db.close();
+  }
+});

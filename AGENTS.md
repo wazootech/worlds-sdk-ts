@@ -6,6 +6,9 @@ all AI Agents writing code in this repository.
 > For stable architecture documentation (package topology, runtime model, and
 > non-goals), see [ARCHITECTURE.md](ARCHITECTURE.md).
 
+Before changing a D1 read, run `bun run d1:check` after building. See the
+[Cloudflare scorecard instructions](packages/cloudflare/AGENTS.md#d1-read-costs).
+
 ## Repository layout
 
 This repository is the Worlds core monorepo, a Bun workspace. Each published package lives under `packages/`, and all of them

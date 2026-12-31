@@ -23,6 +23,8 @@ jobs:
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Run CI checks
         run: bun run ci
+      - name: Compare D1 query counts and rows read
+        run: bun run d1:check
       # Carried over from worlds-cloudflare's own CI: its source must not use the
       # legacy platform identity names.
       - name: Reject legacy platform identity names in packages/cloudflare

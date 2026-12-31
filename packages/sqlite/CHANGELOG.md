@@ -1,14 +1,5 @@
 # @wazootech/worlds-sqlite
 
-## 0.16.16
-
-### Patch Changes
-
-- 3d1ed41: The packages now need `@wazootech/sparql-engine` 0.6. Some queries return different results with it, such as those with invalid numbers, relative IRIs or annotations: read its [release notes](https://github.com/wazootech/sparql-engine/blob/main/CHANGELOG.md) and check a copy of your data first. If your app installs the engine itself, move it to 0.6 in the same step, so that only one copy is loaded.
-- 0ed69d5: SQLite now looks up a predicate, an object, or both within a graph without scanning and sorting the graph. Existing files build the new indexes on first open. This can take time and requires additional disk space, and other processes that use the file may get "database is locked" until it finishes.
-- Updated dependencies [3d1ed41]
-  - @wazootech/worlds-sdk@0.16.16
-
 ## 0.16.15
 
 ### Patch Changes

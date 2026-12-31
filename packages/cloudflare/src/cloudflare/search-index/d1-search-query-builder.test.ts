@@ -10,12 +10,12 @@ const builder = new D1SearchQueryBuilder(32);
 test("sanitizeFtsQuery - strips stopwords and punctuation, lowercases", () => {
   assert.deepStrictEqual(
     sanitizeFtsQuery("Ethan is the Explorer!"),
-    '"ethan" "explorer"',
+    '"ethan" OR "explorer"',
   );
   assert.deepStrictEqual(builder.sanitizeFtsQuery("!!!"), "");
   assert.deepStrictEqual(
     sanitizeFtsQuery('quote "phrase"'),
-    '"quote" "phrase"',
+    '"quote" OR "phrase"',
   );
 });
 

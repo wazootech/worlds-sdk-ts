@@ -5,7 +5,7 @@
 ### Patch Changes
 
 - c3d94aa: D1 multi-term lookups can now resume inside a term instead of reading its facts again. This reduces queries and rows read when matching many subjects or objects across all graphs in a standalone database or a shared database with world indexes.
-- 3d1ed41: The packages now need `@wazootech/sparql-engine` 0.6. Some queries return different results with it, such as those with invalid numbers, relative IRIs or annotations: read its [release notes](https://github.com/wazootech/sparql-engine/blob/main/CHANGELOG.md) and check a copy of your data first. If your app installs the engine itself, move it to 0.6 in the same step, so that only one copy is loaded.
+- 3d1ed41: The packages now need `@wazootech/sparql-engine` 0.6.1 or later. Some queries return different results with it, such as those with invalid numbers, relative IRIs or annotations: read its [release notes](https://github.com/wazootech/sparql-engine/blob/main/CHANGELOG.md) and check a copy of your data first. If your app installs the engine itself, move it to 0.6.1 in the same step, so that only one copy is loaded.
 - Updated dependencies [3d1ed41]
 - Updated dependencies [0ed69d5]
   - @wazootech/worlds-sdk@0.16.16

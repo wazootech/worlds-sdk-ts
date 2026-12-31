@@ -1,6 +1,6 @@
 {
   "name": "@wazootech/worlds-sqlite",
-  "version": "0.16.15",
+  "version": "0.16.16",
   "description": "Store a Worlds knowledge graph in one SQLite file, with keyword search, optional vector search and SPARQL. Works with node:sqlite and bun:sqlite.",
   "keywords": [
     "wazoo",
@@ -72,7 +72,7 @@
     "@langchain/core": "^1.0.0",
     "@langchain/textsplitters": "^1.0.1",
     "@rdfjs/types": "^2.0.1",
-    "@wazootech/sparql-engine": "^0.5.19",
+    "@wazootech/sparql-engine": "^0.6.0",
     "@wazootech/worlds-sdk": "workspace:*",
     "sqlite-vec": "^0.1.9"
   },

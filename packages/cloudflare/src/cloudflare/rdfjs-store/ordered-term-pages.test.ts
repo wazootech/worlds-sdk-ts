@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DataFactory } from "@wazootech/sparql-engine/data-model";
 import { hashQuad } from "@wazootech/worlds-sdk/quad-store";
+import type { D1Statement } from "@/cloudflare/d1/d1-connection-driver.ts";
+import { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import { createTestD1 } from "@/cloudflare/d1-test-substrate.ts";
 import { collectQuads } from "./d1-rdfjs-store-read.ts";
 import { D1RdfjsStore } from "./mod.ts";
@@ -109,6 +111,48 @@ test("a full page ending between terms resumes at the next term", async () => {
       "2",
       "3",
     ]);
+  } finally {
+    await d1.dispose();
+  }
+});
+
+test("facts with the same text come once if they are deleted and added again", async () => {
+  const d1 = await createTestD1();
+  try {
+    const writer = new D1RdfjsStore({ connection: d1.connection });
+    await writer.ensureSchema();
+    const subject = namedNode("urn:s");
+    const facts = ["en", "es", "fr", "de", "it"].map((language) =>
+      quad(subject, predicate, literal("x", language)),
+    );
+    // The last fact stays, so that no old rowid is used again.
+    const last = quad(namedNode("urn:other"), predicate, literal("x"));
+    await writer.applyPatch({ insertions: [...facts, last], deletions: [] });
+    let reads = 0;
+    class RewritingConnection extends D1ConnectionDriver {
+      public override async execute<Row>(statement: D1Statement) {
+        const result = await super.execute<Row>(statement);
+        // After the first page, the facts get new rowids.
+        if (++reads === 1) {
+          await writer.applyPatch({ insertions: [], deletions: facts });
+          await writer.applyPatch({ insertions: facts, deletions: [] });
+        }
+        return result;
+      }
+    }
+    const store = new D1RdfjsStore({
+      connection: new RewritingConnection(d1.database),
+      matchPageSize: 2,
+    });
+    const terms = [subject, namedNode("urn:missing")];
+    const found = await collectQuads(
+      store.matchAny(terms, predicate, null, null)!,
+    );
+    assert.ok(reads > 1);
+    assert.deepEqual(
+      found.map((item) => hashQuad(item)).sort(),
+      facts.map((item) => hashQuad(item)).sort(),
+    );
   } finally {
     await d1.dispose();
   }

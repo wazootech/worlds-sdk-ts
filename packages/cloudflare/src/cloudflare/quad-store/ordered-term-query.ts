@@ -17,7 +17,9 @@ interface TermPage {
 }
 
 /** orderedTermQuery uses the world subject/object index or the standalone
- * SPOG/OPSG index. SQLite appends rowid to break ties in the latter.
+ * SPOG/OPSG index. Quads that tie in the latter come in the order of their ids.
+ * Their rowids would need no sorting, but a quad that is deleted and added again
+ * gets a new one, so it could come twice.
  */
 export function orderedTermQuery(
   { column, values, predicate }: TermBatch,
@@ -27,7 +29,8 @@ export function orderedTermQuery(
   const other = column === "s" ? "o" : "s";
   const keys = [
     ...(predicate === undefined ? ["p"] : []),
-    ...(worldId ? ["quad_id"] : [other, "g", "rowid"]),
+    ...(worldId ? [] : [other, "g"]),
+    "quad_id",
   ];
   const order = keys.map((key) => "quads." + key).join(", ");
   const conditions: string[] = [];
@@ -56,7 +59,7 @@ export function orderedTermQuery(
     args.push(predicate);
   }
   return {
-    sql: `SELECT quads.rowid AS rowid, ${pageColumns(maxRowBytes)}
+    sql: `SELECT ${pageColumns(maxRowBytes)}
       FROM quads WHERE ${conditions.join(" AND ")}
       ORDER BY quads.${column}, ${order} LIMIT ${limit}`,
     args,

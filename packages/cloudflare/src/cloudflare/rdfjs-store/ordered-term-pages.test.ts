@@ -5,6 +5,7 @@ import { hashQuad } from "@wazootech/worlds-sdk/quad-store";
 import type { D1Statement } from "@/cloudflare/d1/d1-connection-driver.ts";
 import { D1ConnectionDriver } from "@/cloudflare/d1/d1-connection-driver.ts";
 import { createTestD1 } from "@/cloudflare/d1-test-substrate.ts";
+import { orderedTermQuery } from "@/cloudflare/quad-store/ordered-term-query.ts";
 import { collectQuads } from "./d1-rdfjs-store-read.ts";
 import { D1RdfjsStore } from "./mod.ts";
 import { compareText } from "./ordered-term-pages.ts";
@@ -16,6 +17,48 @@ test("term order matches SQLite for prefixes and supplementary characters", () =
   const values = ["", "a", "aa", "b", "\uE000", "😀"];
   assert.deepEqual([...values].reverse().sort(compareText), values);
   assert.equal(compareText("same", "same"), 0);
+});
+
+test("a large batch goes in many short lists, within D1's 100 parameters", () => {
+  const values = Array.from({ length: 1000 }, (_, i) => `urn:${i}`);
+  const { args = [] } = orderedTermQuery(
+    { column: "s", values, predicate: "urn:p" },
+    { limit: 1001, maxRowBytes: 1000 },
+    "w",
+  );
+  assert.ok(args.length <= 100, `${args.length} parameters`);
+  const lists = args
+    .slice(0, -2)
+    .map((list) => JSON.parse(String(list)) as string[]);
+  assert.deepEqual(lists.flat(), values);
+  assert.ok(Math.max(...lists.map((list) => list.length)) <= 20);
+});
+
+test("a batch that doesn't divide evenly finds the facts of every term", async () => {
+  const d1 = await createTestD1();
+  try {
+    const { connection } = d1;
+    const store = new D1RdfjsStore({ connection, worldId: "w" });
+    await store.ensureSchema();
+    connection.worldIndexed = true;
+    const facts = Array.from({ length: 101 }, (_, i) =>
+      quad(namedNode(`urn:${i}`), predicate, literal(String(i))),
+    );
+    await store.applyPatch({ insertions: facts, deletions: [] });
+    for (const count of [2, 49, 50, 51, 100, 101]) {
+      const some = facts.slice(0, count);
+      const subjects = some.map((fact) => fact.subject);
+      const found = await collectQuads(
+        store.matchAny(subjects, predicate, null, null)!,
+      );
+      assert.deepEqual(
+        found.map((item) => hashQuad(item)).sort(),
+        some.map((item) => hashQuad(item)).sort(),
+      );
+    }
+  } finally {
+    await d1.dispose();
+  }
 });
 
 for (const worldId of [undefined, "w"]) {

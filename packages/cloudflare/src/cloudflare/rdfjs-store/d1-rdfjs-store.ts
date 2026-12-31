@@ -269,9 +269,9 @@ export class D1RdfjsStore implements rdfjs.Store<rdfjs.Quad> {
    */
   public matchAny(...lists: MatchAnyTerms): AsyncQuadStream | null {
     const { connection, worldId, matchPageSize } = this;
-    const match = termsMatch(...lists);
+    const ask = termsMatch(...lists);
     const read = { connection, worldId, matchPageSize };
-    return match && new AsyncQuadStream(() => matchD1Terms(read, match));
+    return ask && new AsyncQuadStream((stop) => matchD1Terms(read, ask, stop));
   }
 
   /** getQuads collects the matching quads into an array. */

@@ -9,6 +9,8 @@ export interface WholeReadCheckOptions {
   pattern: D1QuadPattern;
   /** pageSize is how many quads a read of the whole pattern takes at a time. */
   pageSize: number;
+  /** signal stops further counts when a stream is destroyed. */
+  signal?: AbortSignal;
 }
 
 /** QUERY_ROWS is how many rows a query goes through in the time that one more query takes, on local D1. */
@@ -89,6 +91,7 @@ export class WholeReadCheck {
   }
 
   private async count(pattern: D1QuadPattern, most: number): Promise<number> {
+    this.options.signal?.throwIfAborted();
     if (most === 0) return 0;
     const { connection, worldId } = this.options;
     const { rows } = await connection.execute<{ count: number }>(

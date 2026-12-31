@@ -9,10 +9,15 @@ const { namedNode } = DataFactory;
 const user = namedNode("urn:u0");
 const team = namedNode("urn:team");
 const group = namedNode("urn:t0");
-const types = Array.from(
-  { length: 8 },
-  (_, i) => `{ ?u <urn:type> <urn:type${i}> }`,
-).join(" UNION ");
+
+/** existsWithTypes asks which of three users has any of the first `count` common types. */
+function existsWithTypes(count: number): string {
+  const types = Array.from(
+    { length: count },
+    (_, i) => `{ ?u <urn:type> <urn:type${i}> }`,
+  ).join(" UNION ");
+  return `VALUES ?u { <urn:u0> <urn:u7> <urn:absent> } FILTER EXISTS { ${types} }`;
+}
 
 type Query = [name: string, body: string, expected: number, limit?: number];
 
@@ -20,13 +25,10 @@ const queries: Query[] = [
   ["join", "<urn:u0> <urn:team> ?team . ?u <urn:team> ?team", 20],
   ["team names", "?u <urn:team> <urn:t0> ; <urn:name> ?name", 20],
   ["one type", "?u <urn:type> <urn:type0>", 1000],
-  [
-    "exists",
-    "VALUES ?u { <urn:u0> <urn:u7> <urn:absent> } FILTER EXISTS { " +
-      types +
-      " }",
-    2,
-  ],
+  // u0 has type0 and u7 has type7, so only eight types match both.
+  ["exists, one type", existsWithTypes(1), 1],
+  ["exists, two types", existsWithTypes(2), 1],
+  ["exists", existsWithTypes(8), 2],
   ["empty graph pattern", "GRAPH <urn:g> {}", 1],
   ["named graph", "GRAPH <urn:g> { ?s <urn:page1001> ?o }", 1001],
   ["path", "<urn:u990> <urn:next>+ ?u", 10],

@@ -10,7 +10,7 @@ from, and corrects it, and the developer comes back to do it again.**
 
 Targets and kill rules for activation, retention and payment are in the
 private
-[Failure Engineering Scorecard](https://github.com/wazootech/ops/blob/main/wiki/Failure_Engineering_Scorecard.md).
+[Failure Engineering Scorecard](https://github.com/wazootech/brain.wazoo.dev/blob/main/wiki/Failure_Engineering_Scorecard.md).
 They outrank every measure below. Nothing in the API or console records those
 events yet, so someone has to read them from account and world records.
 

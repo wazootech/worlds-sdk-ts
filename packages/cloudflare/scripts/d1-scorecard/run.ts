@@ -57,6 +57,8 @@ test("D1 queries and rows read for each layout", async () => {
       "join: 3/2108 3/9055 3/1044",
       "team names: 3/2182 3/1201 3/1101",
       "one type: 3/22003 3/47304 2/1001",
+      "exists, one type: 43/42303 43/42304 2/1001",
+      "exists, two types: 43/42303 43/42304 4/2002",
       "exists: 43/42303 43/42304 16/8008",
       "empty graph pattern: 1/6000 1/3000 1/1000",
       "named graph: 2/3006 2/42304 2/1002",

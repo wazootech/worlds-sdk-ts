@@ -54,7 +54,7 @@ test("SqliteSchemaBuilder - FTS5 external-content table and sync triggers", () =
   const triggers = builder.buildSqliteChunksTriggers().join("\n");
   assertMatch(triggers, /chunks_ai AFTER INSERT ON chunks/);
   assertMatch(triggers, /chunks_ad AFTER DELETE ON chunks/);
-  assertEquals(builder.buildIndexes().length, 4);
+  assertEquals(builder.buildIndexes().length, 5);
 });
 
 test("initializeSqliteSchema - idempotent and keyword-only without vec", async () => {

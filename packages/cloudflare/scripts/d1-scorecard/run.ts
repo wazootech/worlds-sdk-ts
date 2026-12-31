@@ -44,6 +44,7 @@ test("D1 queries and rows read for each layout", async () => {
       "object: 1/101 1/101 1/21",
       "predicate + object: 1/101 1/101 1/21",
       "missing: 1/3 1/3 1/0",
+      "graph: 4/18001 4/42304 4/3001",
       "page 999: 1/1999 1/42304 1/1000",
       "page 1000: 2/3003 2/42304 2/1002",
       "page 1001: 2/3006 2/42304 2/1003",
@@ -60,7 +61,7 @@ test("D1 queries and rows read for each layout", async () => {
       "empty graph pattern: 0/0 0/0 0/0",
       "named graph: 2/3006 2/42304 2/1002",
       "path: 11/63 11/103 11/20",
-      "limit: 2/3003 2/42304 2/1001",
+      "limit: 9/108010 9/42304 9/8001",
     ]
   `);
 }, 120_000);

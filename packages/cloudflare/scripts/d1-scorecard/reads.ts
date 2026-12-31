@@ -30,7 +30,8 @@ const queries: Query[] = [
   ["empty graph pattern", "GRAPH <urn:g> {}", 1],
   ["named graph", "GRAPH <urn:g> { ?s <urn:page1001> ?o }", 1001],
   ["path", "<urn:u990> <urn:next>+ ?u", 10],
-  ["limit", "?u <urn:name> ?name", 10, 10],
+  // 8,000 facts match, so whether a LIMIT stops early shows in the counts.
+  ["limit", "?u <urn:type> ?type", 10, 10],
 ];
 
 /** Measure runs one read and checks how many answers it gives. */
@@ -57,6 +58,7 @@ export async function reads(store: D1RdfjsStore, measure: Measure) {
   await match("object", 20, null, null, group);
   await match("predicate + object", 20, null, team, group);
   await match("missing", 0, user, team, namedNode("urn:t1"));
+  await match("graph", 3000, null, null, null, namedNode("urn:g"));
   for (const n of [999, 1000, 1001])
     await match("page " + n, n, null, namedNode("urn:page" + n));
   for (const [name, sizes] of Object.entries(groups)) {

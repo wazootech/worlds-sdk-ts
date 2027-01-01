@@ -1,10 +1,10 @@
 # @wazootech/worlds-sqlite
 
-[![npm](https://img.shields.io/npm/v/%40wazootech%2Fworlds-sqlite)](https://www.npmjs.com/package/@wazootech/worlds-sqlite)
-[![npm downloads](https://img.shields.io/npm/dm/%40wazootech%2Fworlds-sqlite)](https://www.npmjs.com/package/@wazootech/worlds-sqlite)
+[![npm](https://img.shields.io/npm/v/%40wazootech%2Fworlds-sqlite)](https://npmx.dev/package/@wazootech/worlds-sqlite)
+[![npm downloads](https://img.shields.io/npm/dm/%40wazootech%2Fworlds-sqlite)](https://npmx.dev/package/@wazootech/worlds-sqlite)
 
 Local synchronous-SQLite durable backend for the Worlds client
-([`@wazootech/worlds-sdk`](https://www.npmjs.com/package/@wazootech/worlds-sdk)) — single-process, local-file
+([`@wazootech/worlds-sdk`](https://npmx.dev/package/@wazootech/worlds-sdk)) — single-process, local-file
 storage over `node:sqlite` (Node/Deno) or `bun:sqlite` (Bun), with optional
 `sqlite-vec` extension for vector search.
 
@@ -31,7 +31,7 @@ Two layers (plan:
   `createSqliteWorldsSdk` factory.
 
 The `SqliteStore` quad primitive moved here from
-[`@wazootech/sparql-engine`](https://www.npmjs.com/package/@wazootech/sparql-engine) (the `./sqlite`
+[`@wazootech/sparql-engine`](https://npmx.dev/package/@wazootech/sparql-engine) (the `./sqlite`
 subpath it shipped in v0.3.x, graduated via
 [sparql-engine#56](https://github.com/wazootech/sparql-engine/issues/56)). It
 satisfies the engine's `createTransaction` hook with no cross-package import;

@@ -1,7 +1,7 @@
 # @wazootech/tools
 
-[![npm](https://img.shields.io/npm/v/%40wazootech%2Ftools)](https://www.npmjs.com/package/@wazootech/tools)
-[![npm downloads](https://img.shields.io/npm/dm/%40wazootech%2Ftools)](https://www.npmjs.com/package/@wazootech/tools)
+[![npm](https://img.shields.io/npm/v/%40wazootech%2Ftools)](https://npmx.dev/package/@wazootech/tools)
+[![npm downloads](https://img.shields.io/npm/dm/%40wazootech%2Ftools)](https://npmx.dev/package/@wazootech/tools)
 
 Vercel AI SDK tools integration for Wazoo and Worlds knowledge graphs.
 

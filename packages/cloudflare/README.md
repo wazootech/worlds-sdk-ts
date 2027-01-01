@@ -1,10 +1,10 @@
 # @wazootech/worlds-cloudflare
 
-[![npm](https://img.shields.io/npm/v/%40wazootech%2Fworlds-cloudflare)](https://www.npmjs.com/package/@wazootech/worlds-cloudflare)
-[![npm downloads](https://img.shields.io/npm/dm/%40wazootech%2Fworlds-cloudflare)](https://www.npmjs.com/package/@wazootech/worlds-cloudflare)
+[![npm](https://img.shields.io/npm/v/%40wazootech%2Fworlds-cloudflare)](https://npmx.dev/package/@wazootech/worlds-cloudflare)
+[![npm downloads](https://img.shields.io/npm/dm/%40wazootech%2Fworlds-cloudflare)](https://npmx.dev/package/@wazootech/worlds-cloudflare)
 
 Durable backend for the Worlds client
-([`@wazootech/worlds-sdk`](https://www.npmjs.com/package/@wazootech/worlds-sdk)) targeting Cloudflare-native
+([`@wazootech/worlds-sdk`](https://npmx.dev/package/@wazootech/worlds-sdk)) targeting Cloudflare-native
 deployments: **D1** first, with optional **Vectorize** (semantic search) and
 **Workers AI** (embeddings) integrations.
 
@@ -174,7 +174,7 @@ consumers:
   when embedding fails; `deferred` leaves quads without chunk rows.
 
 This package consumes the shared, driver-free SQL plan layer from
-[`@wazootech/worlds-sqlite/sql-core`](https://www.npmjs.com/package/@wazootech/worlds-sqlite) — the FTS5
+[`@wazootech/worlds-sqlite/sql-core`](https://npmx.dev/package/@wazootech/worlds-sqlite) — the FTS5
 sanitizer/stopwords, `buildChunkFtsValue`, `buildSearchResultId`, the
 `chunks_fts` DDL/triggers emitters, filter-clause helpers, and the keyword
 branch plan. The D1-specific pieces stay local: the `chunks` table's `F32_BLOB`
@@ -276,7 +276,7 @@ about one row per chunk (0.14 seconds for 100,000 short chunks in a local D1).
 ## Inference (opt-in, experimental)
 
 A world can opt in to OWL 2 RL materialization with
-[`@wazootech/reasoner`](https://www.npmjs.com/package/@wazootech/reasoner). It is off by default; a
+[`@wazootech/reasoner`](https://npmx.dev/package/@wazootech/reasoner). It is off by default; a
 world that does not set `inference` behaves exactly as before.
 
 ```ts
@@ -461,7 +461,7 @@ const { results } = await sdk.provenance({ subject });
 ## Patterns in SPARQL
 
 `REGEX` and `REPLACE` take patterns written like JavaScript's regular expressions.
-They run on [`re2js`](https://www.npmjs.com/package/re2js), so the time a match
+They run on [`re2js`](https://npmx.dev/package/re2js), so the time a match
 takes follows the length of the text.
 
 - Look-ahead, look-behind, back-references and very large patterns are not

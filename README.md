@@ -4,12 +4,12 @@ Give an agent a knowledge graph it can search and query with SPARQL. This
 repository holds the Worlds core packages, which release together at one
 version.
 
-| Package                        | Folder                                       | npm                                                                                          |
-| ------------------------------ | -------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `@wazootech/worlds-sdk`        | [`packages/sdk`](packages/sdk)               | [`@wazootech/worlds-sdk`](https://www.npmjs.com/package/@wazootech/worlds-sdk)               |
-| `@wazootech/tools`             | [`packages/tools`](packages/tools)           | [`@wazootech/tools`](https://www.npmjs.com/package/@wazootech/tools)                         |
-| `@wazootech/worlds-cloudflare` | [`packages/cloudflare`](packages/cloudflare) | [`@wazootech/worlds-cloudflare`](https://www.npmjs.com/package/@wazootech/worlds-cloudflare) |
-| `@wazootech/worlds-sqlite`     | [`packages/sqlite`](packages/sqlite)         | [`@wazootech/worlds-sqlite`](https://www.npmjs.com/package/@wazootech/worlds-sqlite)         |
+| Package                        | Folder                                       | npm                                                                                     |
+| ------------------------------ | -------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `@wazootech/worlds-sdk`        | [`packages/sdk`](packages/sdk)               | [`@wazootech/worlds-sdk`](https://npmx.dev/package/@wazootech/worlds-sdk)               |
+| `@wazootech/tools`             | [`packages/tools`](packages/tools)           | [`@wazootech/tools`](https://npmx.dev/package/@wazootech/tools)                         |
+| `@wazootech/worlds-cloudflare` | [`packages/cloudflare`](packages/cloudflare) | [`@wazootech/worlds-cloudflare`](https://npmx.dev/package/@wazootech/worlds-cloudflare) |
+| `@wazootech/worlds-sqlite`     | [`packages/sqlite`](packages/sqlite)         | [`@wazootech/worlds-sqlite`](https://npmx.dev/package/@wazootech/worlds-sqlite)         |
 
 Start with the [SDK's README](packages/sdk/README.md).
 

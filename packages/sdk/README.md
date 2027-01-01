@@ -5,8 +5,8 @@
   <br /><br />
   <em>Persistent, edge-native knowledge graph storage for agents.</em>
   <br /><br />
-  <a href="https://www.npmjs.com/package/@wazootech/worlds-sdk"><img src="https://img.shields.io/npm/v/%40wazootech%2Fworlds-sdk" alt="npm" /></a>
-  <a href="https://www.npmjs.com/package/@wazootech/worlds-sdk"><img src="https://img.shields.io/npm/dm/%40wazootech%2Fworlds-sdk" alt="npm downloads" /></a>
+  <a href="https://npmx.dev/package/@wazootech/worlds-sdk"><img src="https://img.shields.io/npm/v/%40wazootech%2Fworlds-sdk" alt="npm" /></a>
+  <a href="https://npmx.dev/package/@wazootech/worlds-sdk"><img src="https://img.shields.io/npm/dm/%40wazootech%2Fworlds-sdk" alt="npm downloads" /></a>
   <a href="https://github.com/wazootech/worlds-sdk-ts"><img src="https://img.shields.io/badge/GitHub-black?logo=github" alt="GitHub" /></a>
   <a href="https://deepwiki.com/wazootech/worlds-sdk-ts"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki" /></a>
 </p>
@@ -133,7 +133,7 @@ with vector similarity via an embedding service and quad chunker.
 
 **SPARQL engine**: Evaluates declarative queries and updates against the graph
 for structured traversal and reasoning, powered by the zero-dependency
-[`@wazootech/sparql-engine`](https://www.npmjs.com/package/@wazootech/sparql-engine).
+[`@wazootech/sparql-engine`](https://npmx.dev/package/@wazootech/sparql-engine).
 
 ## Module layout
 
@@ -150,7 +150,7 @@ for structured traversal and reasoning, powered by the zero-dependency
 | `@wazootech/worlds-sdk/ai-sdk`        | Vercel AI SDK tool bindings                          |
 
 The SPARQL engine is the external
-[`@wazootech/sparql-engine`](https://www.npmjs.com/package/@wazootech/sparql-engine) package, which
+[`@wazootech/sparql-engine`](https://npmx.dev/package/@wazootech/sparql-engine) package, which
 implements `SparqlEngineInterface`.
 
 For architecture documentation (package topology, runtime
@@ -162,11 +162,11 @@ conventions, see [AGENTS.md](../../AGENTS.md).
 This package provides the core in-memory RDF/JS backend. Durable backends are
 the other packages in this repository, released at the same version:
 
-| Package                                                                                                                                                                           | Persistence                | Search                           | Status                                                                                               |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `@wazootech/worlds-sdk` (this package)                                                                                                                                            | In-memory (`MemoryStore`)  | RDF/JS keyword                   | Core client + in-memory backend                                                                      |
-| [`@wazootech/worlds-sqlite`](https://www.npmjs.com/package/@wazootech/worlds-sqlite) ([source](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite))             | Local file (`node:sqlite`) | Hybrid FTS5 + sqlite-vec         | **Available** — full SDK factory (`createSqliteWorldsSdk`); SQLite-family `sql-core` source of truth |
-| [`@wazootech/worlds-cloudflare`](https://www.npmjs.com/package/@wazootech/worlds-cloudflare) ([source](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/cloudflare)) | D1 (miniflare)             | FTS5 keyword (Vectorize planned) | **Available** — full SDK factory (`createCloudflareWorldsSdk`)                                       |
+| Package                                                                                                                                                                      | Persistence                | Search                           | Status                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `@wazootech/worlds-sdk` (this package)                                                                                                                                       | In-memory (`MemoryStore`)  | RDF/JS keyword                   | Core client + in-memory backend                                                                      |
+| [`@wazootech/worlds-sqlite`](https://npmx.dev/package/@wazootech/worlds-sqlite) ([source](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/sqlite))             | Local file (`node:sqlite`) | Hybrid FTS5 + sqlite-vec         | **Available** — full SDK factory (`createSqliteWorldsSdk`); SQLite-family `sql-core` source of truth |
+| [`@wazootech/worlds-cloudflare`](https://npmx.dev/package/@wazootech/worlds-cloudflare) ([source](https://github.com/wazootech/worlds-sdk-ts/tree/main/packages/cloudflare)) | D1 (miniflare)             | FTS5 keyword (Vectorize planned) | **Available** — full SDK factory (`createCloudflareWorldsSdk`)                                       |
 
 **Choosing persistence:** use SQLite for a local file and D1 on Cloudflare. Both
 pass the same shared test suites.
